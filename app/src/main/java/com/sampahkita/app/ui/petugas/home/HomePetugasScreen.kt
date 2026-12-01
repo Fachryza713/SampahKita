@@ -51,7 +51,7 @@ fun HomePetugasScreen(
     onToggleTheme: () -> Unit,
     onScan: () -> Unit,
     onLihatSemuaPencairan: () -> Unit,
-    viewModel: HomePetugasViewModel = viewModel(),
+    viewModel: HomePetugasViewModel = viewModel(factory = HomePetugasViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 

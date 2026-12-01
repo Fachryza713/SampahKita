@@ -1,5 +1,7 @@
-package com.sampahkita.app.data.auth
+package com.sampahkita.app.data.fake
 
+import com.sampahkita.app.data.auth.AuthException
+import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.dummy.DummyData
 import com.sampahkita.app.data.model.User
 import com.sampahkita.app.data.preferences.SessionPreferences

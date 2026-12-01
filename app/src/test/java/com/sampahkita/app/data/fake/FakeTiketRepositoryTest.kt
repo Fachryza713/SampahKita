@@ -1,4 +1,4 @@
-package com.sampahkita.app.data.repository
+package com.sampahkita.app.data.fake
 
 import com.sampahkita.app.data.model.ItemSetor
 import com.sampahkita.app.data.model.StatusTiket

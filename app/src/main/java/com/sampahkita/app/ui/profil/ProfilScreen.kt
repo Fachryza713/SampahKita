@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Eco
+import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
@@ -43,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sampahkita.app.BuildConfig
 import com.sampahkita.app.data.model.Role
 import com.sampahkita.app.data.model.User
 import kotlinx.coroutines.launch
@@ -65,13 +68,21 @@ import kotlinx.coroutines.launch
 @Composable
 fun ProfilScreen(
     onLogoutSelesai: () -> Unit,
-    viewModel: ProfilViewModel = viewModel(),
+    viewModel: ProfilViewModel = viewModel(factory = ProfilViewModel.Factory),
 ) {
     val user by viewModel.user.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var dialogTentang by rememberSaveable { mutableStateOf(false) }
     var dialogKeluar by rememberSaveable { mutableStateOf(false) }
+    val sedangMengisiData by viewModel.sedangMengisiData.collectAsStateWithLifecycle()
+
+    LaunchedEffect(viewModel) {
+        viewModel.pesan.collect { pesan ->
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(pesan)
+        }
+    }
 
     fun segeraHadir() {
         scope.launch {
@@ -111,6 +122,18 @@ fun ProfilScreen(
                     judul = "Versi aplikasi",
                     nilai = viewModel.versiAplikasi,
                 )
+            }
+
+            // Alat pengembang: isi kategori & Bank Sampah awal ke Firestore (fitur 12).
+            if (BuildConfig.DEBUG && user?.role == Role.PETUGAS) {
+                JudulBagian("Pengembang")
+                KartuBagian {
+                    BarisMenu(
+                        icon = Icons.Outlined.CloudUpload,
+                        judul = if (sedangMengisiData) "Mengisi data awal…" else "Isi Data Awal",
+                        onClick = viewModel::mulaiIsiDataAwal.takeUnless { sedangMengisiData },
+                    )
+                }
             }
 
             Spacer(Modifier.height(24.dp))

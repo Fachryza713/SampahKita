@@ -1,11 +1,16 @@
 package com.sampahkita.app.ui.petugas.katalog
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.sampahkita.app.SampahKitaApp
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.KategoriSampah
+import com.sampahkita.app.data.repository.BankSampahRepository
+import com.sampahkita.app.data.repository.KategoriRepository
+import com.sampahkita.app.di.appContainer
 import com.sampahkita.app.ui.common.formatRupiah
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -49,9 +54,11 @@ data class KelolaKatalogUiState(
     val errorInput: String? get() = validasiHarga(inputHarga)
 }
 
-class KelolaKatalogViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val container = (application as SampahKitaApp).container
+class KelolaKatalogViewModel(
+    private val authRepository: AuthRepository,
+    private val kategoriRepository: KategoriRepository,
+    private val bankSampahRepository: BankSampahRepository,
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(KelolaKatalogUiState())
     val uiState: StateFlow<KelolaKatalogUiState> = _uiState.asStateFlow()
@@ -61,9 +68,9 @@ class KelolaKatalogViewModel(application: Application) : AndroidViewModel(applic
 
     init {
         viewModelScope.launch {
-            val petugas = container.authRepository.currentUser.first()
-            val unit = container.bankSampahRepository.getBankSampah().firstOrNull { it.id == petugas?.bankSampahId }
-            val kategori = container.kategoriRepository.getKategori(unit?.id)
+            val petugas = authRepository.currentUser.first()
+            val unit = bankSampahRepository.getBankSampah().firstOrNull { it.id == petugas?.bankSampahId }
+            val kategori = kategoriRepository.getKategori(unit?.id)
             _uiState.update { it.copy(unit = unit, kategori = kategori) }
         }
     }
@@ -90,10 +97,23 @@ class KelolaKatalogViewModel(application: Application) : AndroidViewModel(applic
         if (!s.adaPerubahan || s.isMenyimpan) return
         _uiState.update { it.copy(isMenyimpan = true) }
         viewModelScope.launch {
-            container.kategoriRepository.simpanHarga(unit.id, s.draft)
-            val kategori = container.kategoriRepository.getKategori(unit.id)
+            kategoriRepository.simpanHarga(unit.id, s.draft)
+            val kategori = kategoriRepository.getKategori(unit.id)
             _uiState.update { it.copy(kategori = kategori, draft = emptyMap(), isMenyimpan = false) }
             _pesan.send("Harga hari ini disimpan")
+        }
+    }
+
+    companion object {
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val c = appContainer()
+                KelolaKatalogViewModel(
+                    authRepository = c.authRepository,
+                    kategoriRepository = c.kategoriRepository,
+                    bankSampahRepository = c.bankSampahRepository,
+                )
+            }
         }
     }
 }

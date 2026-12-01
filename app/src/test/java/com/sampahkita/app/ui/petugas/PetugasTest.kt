@@ -4,9 +4,9 @@ import com.sampahkita.app.data.model.ItemSetor
 import com.sampahkita.app.data.model.StatusTiket
 import com.sampahkita.app.data.model.StatusTransaksi
 import com.sampahkita.app.data.model.TiketSetor
-import com.sampahkita.app.data.repository.FakeKategoriRepository
-import com.sampahkita.app.data.repository.FakeTransaksiRepository
-import com.sampahkita.app.data.repository.FakeUserRepository
+import com.sampahkita.app.data.fake.FakeKategoriRepository
+import com.sampahkita.app.data.fake.FakeTransaksiRepository
+import com.sampahkita.app.data.fake.FakeUserRepository
 import com.sampahkita.app.ui.petugas.katalog.validasiHarga
 import com.sampahkita.app.ui.petugas.scan.parseBerat
 import com.sampahkita.app.ui.petugas.scan.periksaTiket

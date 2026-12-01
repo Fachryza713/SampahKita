@@ -79,7 +79,7 @@ import kotlin.math.roundToLong
 @Composable
 fun TiketSetorScreen(
     onKembaliKeBeranda: () -> Unit,
-    viewModel: TiketSetorViewModel = viewModel(),
+    viewModel: TiketSetorViewModel = viewModel(factory = TiketSetorViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val tiket = state.tiketAktif

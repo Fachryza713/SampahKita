@@ -1,14 +1,21 @@
 package com.sampahkita.app.ui.tiket
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
-import com.sampahkita.app.SampahKitaApp
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.ItemSetor
 import com.sampahkita.app.data.model.KategoriSampah
 import com.sampahkita.app.data.model.TiketSetor
+import com.sampahkita.app.data.repository.BankSampahRepository
+import com.sampahkita.app.data.repository.KategoriRepository
+import com.sampahkita.app.data.repository.TiketRepository
+import com.sampahkita.app.di.appContainer
 import com.sampahkita.app.navigation.Screen
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -46,12 +53,12 @@ data class TiketSetorUiState(
 }
 
 class TiketSetorViewModel(
-    application: Application,
+    private val authRepository: AuthRepository,
+    private val kategoriRepository: KategoriRepository,
+    private val bankSampahRepository: BankSampahRepository,
+    private val tiketRepository: TiketRepository,
     savedStateHandle: SavedStateHandle,
-) : AndroidViewModel(application) {
-
-    private val container = (application as SampahKitaApp).container
-    private val tiketRepository = container.tiketRepository
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TiketSetorUiState())
     val uiState: StateFlow<TiketSetorUiState> = _uiState.asStateFlow()
@@ -63,7 +70,7 @@ class TiketSetorViewModel(
             .mapValues { it.value.coerceIn(LANGKAH_KG, MAKS_KG) }
 
         viewModelScope.launch {
-            val bankList = container.bankSampahRepository.getBankSampah()
+            val bankList = bankSampahRepository.getBankSampah()
             val bank = bankList.firstOrNull { it.id == bankIdAwal } ?: bankList.firstOrNull()
             _uiState.update { it.copy(bankList = bankList, dipilih = itemsAwal, isLoading = false) }
             bank?.let { pilihBank(it) }
@@ -80,7 +87,7 @@ class TiketSetorViewModel(
     fun pilihBank(bank: BankSampah) {
         _uiState.update { it.copy(bankTerpilih = bank) }
         viewModelScope.launch {
-            val kategori = container.kategoriRepository.getKategori(bank.id)
+            val kategori = kategoriRepository.getKategori(bank.id)
             _uiState.update { it.copy(kategori = kategori) }
         }
     }
@@ -105,7 +112,7 @@ class TiketSetorViewModel(
             val items = s.kategori.mapNotNull { k ->
                 s.dipilih[k.id]?.let { ItemSetor(kategoriId = k.id, perkiraanKg = it) }
             }
-            val nasabahId = container.authRepository.currentUser.first()?.id.orEmpty()
+            val nasabahId = authRepository.currentUser.first()?.id.orEmpty()
             tiketRepository.buatTiket(nasabahId, bank.id, items)
             _uiState.update { it.copy(isMembuat = false, dipilih = emptyMap()) }
         }
@@ -124,5 +131,18 @@ class TiketSetorViewModel(
     companion object {
         const val MIN_KG = LANGKAH_KG
         const val MAX_KG = MAKS_KG
+
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val c = appContainer()
+                TiketSetorViewModel(
+                    authRepository = c.authRepository,
+                    kategoriRepository = c.kategoriRepository,
+                    bankSampahRepository = c.bankSampahRepository,
+                    tiketRepository = c.tiketRepository,
+                    savedStateHandle = createSavedStateHandle(),
+                )
+            }
+        }
     }
 }

@@ -1,11 +1,17 @@
 package com.sampahkita.app.ui.petugas.home
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.sampahkita.app.SampahKitaApp
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.User
+import com.sampahkita.app.data.repository.BankSampahRepository
+import com.sampahkita.app.data.repository.TransaksiRepository
+import com.sampahkita.app.data.repository.UserRepository
+import com.sampahkita.app.di.appContainer
 import com.sampahkita.app.ui.petugas.PengajuanItem
 import com.sampahkita.app.ui.petugas.StatHarian
 import com.sampahkita.app.ui.petugas.pengajuanMenunggu
@@ -26,19 +32,23 @@ data class HomePetugasUiState(
     val pengajuan: List<PengajuanItem> = emptyList(),
 )
 
-class HomePetugasViewModel(application: Application) : AndroidViewModel(application) {
+class HomePetugasViewModel(
+    private val authRepository: AuthRepository,
+    private val userRepository: UserRepository,
+    private val bankSampahRepository: BankSampahRepository,
+    private val transaksiRepository: TransaksiRepository,
+) : ViewModel() {
 
-    private val container = (application as SampahKitaApp).container
     private val banks = MutableStateFlow<List<BankSampah>>(emptyList())
 
     init {
-        viewModelScope.launch { banks.value = container.bankSampahRepository.getBankSampah() }
+        viewModelScope.launch { banks.value = bankSampahRepository.getBankSampah() }
     }
 
     val uiState: StateFlow<HomePetugasUiState> = combine(
-        container.authRepository.currentUser,
-        container.transaksiRepository.riwayat,
-        container.userRepository.semuaUser,
+        authRepository.currentUser,
+        transaksiRepository.riwayat,
+        userRepository.semuaUser,
         banks,
     ) { petugas, transaksi, users, bankList ->
         HomePetugasUiState(
@@ -48,4 +58,18 @@ class HomePetugasViewModel(application: Application) : AndroidViewModel(applicat
             pengajuan = pengajuanMenunggu(transaksi, users, bankList),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomePetugasUiState())
+
+    companion object {
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val c = appContainer()
+                HomePetugasViewModel(
+                    authRepository = c.authRepository,
+                    userRepository = c.userRepository,
+                    bankSampahRepository = c.bankSampahRepository,
+                    transaksiRepository = c.transaksiRepository,
+                )
+            }
+        }
+    }
 }

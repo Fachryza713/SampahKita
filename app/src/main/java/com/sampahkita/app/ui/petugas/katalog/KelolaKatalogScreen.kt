@@ -57,7 +57,7 @@ import com.sampahkita.app.ui.common.kategoriIcon
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun KelolaKatalogScreen(viewModel: KelolaKatalogViewModel = viewModel()) {
+fun KelolaKatalogScreen(viewModel: KelolaKatalogViewModel = viewModel(factory = KelolaKatalogViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 

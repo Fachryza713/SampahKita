@@ -1,11 +1,14 @@
 package com.sampahkita.app.ui.peta
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.sampahkita.app.SampahKitaApp
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.isBukaPada
+import com.sampahkita.app.data.repository.BankSampahRepository
+import com.sampahkita.app.di.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,9 +40,9 @@ data class PetaUiState(
         }
 }
 
-class PetaViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val bankSampahRepository = (application as SampahKitaApp).container.bankSampahRepository
+class PetaViewModel(
+    private val bankSampahRepository: BankSampahRepository,
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PetaUiState())
     val uiState: StateFlow<PetaUiState> = _uiState.asStateFlow()
@@ -59,4 +62,15 @@ class PetaViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleBukaSekarang() = _uiState.update { it.copy(filterBukaSekarang = !it.filterBukaSekarang) }
 
     fun pilih(item: BankSampahItem?) = _uiState.update { it.copy(terpilih = item) }
+
+    companion object {
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val c = appContainer()
+                PetaViewModel(
+                    bankSampahRepository = c.bankSampahRepository,
+                )
+            }
+        }
+    }
 }

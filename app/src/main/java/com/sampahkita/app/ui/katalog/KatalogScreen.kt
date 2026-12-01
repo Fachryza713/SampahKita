@@ -73,7 +73,7 @@ import com.sampahkita.app.ui.common.kategoriIcon
 fun KatalogScreen(
     onBack: () -> Unit,
     onBuatTiket: (bankSampahId: String?, items: Map<String, Double>) -> Unit,
-    viewModel: KatalogViewModel = viewModel(),
+    viewModel: KatalogViewModel = viewModel(factory = KatalogViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 

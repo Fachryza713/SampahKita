@@ -1,13 +1,21 @@
 package com.sampahkita.app.ui.petugas.scan
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.sampahkita.app.SampahKitaApp
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.model.ItemSetor
 import com.sampahkita.app.data.model.KategoriSampah
 import com.sampahkita.app.data.model.StatusTiket
 import com.sampahkita.app.data.model.TiketSetor
+import com.sampahkita.app.data.repository.BankSampahRepository
+import com.sampahkita.app.data.repository.KategoriRepository
+import com.sampahkita.app.data.repository.TiketRepository
+import com.sampahkita.app.data.repository.TransaksiRepository
+import com.sampahkita.app.data.repository.UserRepository
+import com.sampahkita.app.di.appContainer
 import com.sampahkita.app.ui.common.formatAngkaKg
 import com.sampahkita.app.ui.common.formatKg
 import com.sampahkita.app.ui.common.formatTanggal
@@ -96,9 +104,14 @@ data class ScanUiState(
     val bisaKonfirmasi: Boolean get() = beratValid != null && !isMenyimpan
 }
 
-class ScanViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val container = (application as SampahKitaApp).container
+class ScanViewModel(
+    private val authRepository: AuthRepository,
+    private val userRepository: UserRepository,
+    private val kategoriRepository: KategoriRepository,
+    private val bankSampahRepository: BankSampahRepository,
+    private val transaksiRepository: TransaksiRepository,
+    private val tiketRepository: TiketRepository,
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ScanUiState())
     val uiState: StateFlow<ScanUiState> = _uiState.asStateFlow()
@@ -113,9 +126,9 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
         }
         _uiState.update { it.copy(isMencari = true) }
         viewModelScope.launch {
-            val petugas = container.authRepository.currentUser.first()
-            val tiket = container.tiketRepository.cariByKode(kode)
-            val banks = container.bankSampahRepository.getBankSampah()
+            val petugas = authRepository.currentUser.first()
+            val tiket = tiketRepository.cariByKode(kode)
+            val banks = bankSampahRepository.getBankSampah()
             val error = periksaTiket(
                 tiket = tiket,
                 kode = kode,
@@ -127,8 +140,8 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update { it.copy(isMencari = false, hasil = HasilScan.Gagal(error.orEmpty())) }
                 return@launch
             }
-            val nasabah = container.userRepository.getUser(tiket.nasabahId)
-            val kategori = container.kategoriRepository.getKategori(tiket.bankSampahId)
+            val nasabah = userRepository.getUser(tiket.nasabahId)
+            val kategori = kategoriRepository.getKategori(tiket.bankSampahId)
             _uiState.update {
                 it.copy(
                     isMencari = false,
@@ -153,14 +166,14 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(isMenyimpan = true) }
         viewModelScope.launch {
             // Cek ulang: tiket mungkin sudah dipakai/dibatalkan sejak dicari.
-            val terbaru = container.tiketRepository.cariByKode(d.tiket.kodeQr)
+            val terbaru = tiketRepository.cariByKode(d.tiket.kodeQr)
             if (terbaru?.status != StatusTiket.MENUNGGU) {
                 _uiState.update {
                     it.copy(isMenyimpan = false, hasil = HasilScan.Gagal("Status tiket berubah. Silakan cari ulang."))
                 }
                 return@launch
             }
-            val petugas = container.authRepository.currentUser.first()
+            val petugas = authRepository.currentUser.first()
             val nominal = s.total
             val totalKg = berat.values.sum()
             val rincian = d.tiket.items.map { ItemSetor(it.kategoriId, it.perkiraanKg, berat[it.kategoriId]) }
@@ -169,8 +182,8 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                 "$nama ${formatKg(item.beratAktualKg ?: item.perkiraanKg)}"
             }
 
-            container.tiketRepository.selesaikan(d.tiket.id, berat)
-            container.transaksiRepository.catatSetoran(
+            tiketRepository.selesaikan(d.tiket.id, berat)
+            transaksiRepository.catatSetoran(
                 nasabahId = d.tiket.nasabahId,
                 nominal = nominal,
                 rincian = rincian,
@@ -178,7 +191,7 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                 petugas = petugas?.nama ?: "Petugas",
                 keterangan = keterangan,
             )
-            container.userRepository.ubahSaldo(d.tiket.nasabahId, nominal, totalKg)
+            userRepository.ubahSaldo(d.tiket.nasabahId, nominal, totalKg)
 
             _uiState.update {
                 it.copy(
@@ -191,4 +204,20 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Kembali ke kondisi awal untuk memindai tiket berikutnya. */
     fun reset() = _uiState.update { ScanUiState() }
+
+    companion object {
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val c = appContainer()
+                ScanViewModel(
+                    authRepository = c.authRepository,
+                    userRepository = c.userRepository,
+                    kategoriRepository = c.kategoriRepository,
+                    bankSampahRepository = c.bankSampahRepository,
+                    transaksiRepository = c.transaksiRepository,
+                    tiketRepository = c.tiketRepository,
+                )
+            }
+        }
+    }
 }

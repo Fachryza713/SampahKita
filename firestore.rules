@@ -1,0 +1,70 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function isPetugas() { return signedIn() && me().role == 'PETUGAS'; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isPetugas());
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.role == 'NASABAH'
+        && request.resource.data.saldo == 0
+        && request.resource.data.totalKg == 0;
+      allow update: if signedIn() && (
+        (request.auth.uid == uid && !changed().hasAny(['role', 'saldo', 'totalKg', 'email', 'bankSampahId']))
+        || (isPetugas() && changed().hasOnly(['saldo', 'totalKg', 'updatedAt'])));
+
+      match /notifikasi/{notifId} {
+        allow read, update, delete: if signedIn() && request.auth.uid == uid;
+        allow create: if signedIn() && request.resource.data.dibaca == false;
+      }
+    }
+
+    match /usernames/{username} {
+      // Hanya baca per dokumen (login pakai username, cek username tersedia).
+      // List dimatikan agar daftar semua username + email tidak bisa diunduh siapa pun.
+      allow get: if true;
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    match /kategori/{id} {
+      allow read: if true;
+      allow write: if isPetugas();
+    }
+
+    match /bankSampah/{bankId} {
+      allow read: if true;
+      allow write: if isPetugas();
+      match /harga/{kategoriId} {
+        allow read: if true;
+        allow write: if isPetugas();
+      }
+    }
+
+    match /tiket/{tiketId} {
+      allow read: if signedIn() && (resource.data.nasabahId == request.auth.uid || isPetugas());
+      allow create: if signedIn()
+        && request.resource.data.nasabahId == request.auth.uid
+        && request.resource.data.status == 'MENUNGGU';
+      allow update: if signedIn() && (
+        (resource.data.nasabahId == request.auth.uid
+          && resource.data.status == 'MENUNGGU'
+          && request.resource.data.status == 'BATAL')
+        || (isPetugas() && resource.data.status == 'MENUNGGU'));
+    }
+
+    match /transaksi/{transaksiId} {
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isPetugas());
+      allow create: if signedIn() && (
+        (request.resource.data.userId == request.auth.uid
+          && request.resource.data.jenis == 'PENCAIRAN'
+          && request.resource.data.status == 'MENUNGGU')
+        || isPetugas());
+      allow update: if isPetugas();
+    }
+  }
+}

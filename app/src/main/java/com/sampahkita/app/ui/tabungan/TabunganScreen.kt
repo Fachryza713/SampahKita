@@ -72,7 +72,7 @@ private val formatBulan = DateTimeFormatter.ofPattern("MMMM yyyy", LocaleIndones
 @Composable
 fun TabunganScreen(
     onSetorSampah: () -> Unit,
-    viewModel: TabunganViewModel = viewModel(),
+    viewModel: TabunganViewModel = viewModel(factory = TabunganViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 

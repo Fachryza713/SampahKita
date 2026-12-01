@@ -1,0 +1,139 @@
+package com.sampahkita.app.data.remote
+
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentId
+import com.google.firebase.firestore.ServerTimestamp
+
+/*
+ * DTO = bentuk dokumen di Firestore, terpisah dari model domain di data/model.
+ * Semua properti punya nilai bawaan agar bisa dibaca dengan `snapshot.toObject<XDto>()`.
+ *
+ * Aturan:
+ * - Uang selalu Long (rupiah), berat Double (kg).
+ * - Properti ber-@DocumentId diisi dari id dokumen saat dibaca dan TIDAK ikut ditulis.
+ * - Properti ber-@ServerTimestamp yang bernilai null diisi waktu server saat ditulis.
+ *   Untuk update sebagian, pakai `update(Field.X, ...)` agar createdAt tidak tertimpa.
+ * - Saldo hanya boleh berubah di dalam `runTransaction` (fitur 15).
+ */
+
+/** users/{uid} */
+data class UserDto(
+    @DocumentId val id: String = "",
+    val nama: String = "",
+    val username: String = "",
+    val email: String = "",
+    val noHp: String = "",
+    /** "NASABAH" | "PETUGAS" */
+    val role: String = "NASABAH",
+    val saldo: Long = 0,
+    val totalKg: Double = 0.0,
+    /** Khusus petugas: unit Bank Sampah tempat bertugas. */
+    val bankSampahId: String? = null,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+/** users/{uid}/notifikasi/{notifId} */
+data class NotifikasiDto(
+    @DocumentId val id: String = "",
+    val judul: String = "",
+    val isi: String = "",
+    /** "SETOR" | "PENCAIRAN" | "TIKET" | "INFO" */
+    val tipe: String = "INFO",
+    val refId: String? = null,
+    val dibaca: Boolean = false,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+)
+
+/** usernames/{username} — id dokumen = username huruf kecil. */
+data class UsernameDto(
+    val uid: String = "",
+    val email: String = "",
+)
+
+/** kategori/{kategoriId} — harga ada per Bank Sampah, lihat [HargaDto]. */
+data class KategoriDto(
+    @DocumentId val id: String = "",
+    val nama: String = "",
+    /** Kunci ikon, dipetakan ke ImageVector di UI (lihat ui/common/KategoriIcon.kt). */
+    val ikon: String = "",
+    val urutan: Int = 0,
+)
+
+/** bankSampah/{bankId} */
+data class BankSampahDto(
+    @DocumentId val id: String = "",
+    val nama: String = "",
+    val alamat: String = "",
+    val lat: Double = 0.0,
+    val lng: Double = 0.0,
+    /** Format "08:00". */
+    val jamBuka: String = "",
+    /** Format "16:00". */
+    val jamTutup: String = "",
+    val kontak: String = "",
+    /** Uid petugas unit ini, untuk mengirim notifikasi. */
+    val petugasIds: List<String> = emptyList(),
+)
+
+/** bankSampah/{bankId}/harga/{kategoriId} */
+data class HargaDto(
+    /** = kategoriId */
+    @DocumentId val id: String = "",
+    val hargaPerKg: Long = 0,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+    /** Uid petugas yang terakhir mengubah. */
+    val updatedBy: String? = null,
+)
+
+/** Elemen array `items` di dokumen tiket. */
+data class ItemTiketDto(
+    val kategoriId: String = "",
+    val nama: String = "",
+    val perkiraanKg: Double = 0.0,
+    /** Diisi petugas saat konfirmasi setoran. */
+    val beratAktualKg: Double? = null,
+    val hargaPerKg: Long? = null,
+    val subtotal: Long? = null,
+)
+
+/** tiket/{tiketId} */
+data class TiketDto(
+    @DocumentId val id: String = "",
+    /** Contoh "SK-20261201-0001". */
+    val kode: String = "",
+    val nasabahId: String = "",
+    val nasabahNama: String = "",
+    val bankSampahId: String = "",
+    val items: List<ItemTiketDto> = emptyList(),
+    val estimasiTotal: Long = 0,
+    val total: Long? = null,
+    /** "MENUNGGU" | "SELESAI" | "BATAL" | "KEDALUWARSA" */
+    val status: String = "MENUNGGU",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    /** createdAt + 24 jam, diisi aplikasi saat membuat tiket. */
+    val expiresAt: Timestamp? = null,
+    val petugasId: String? = null,
+    val selesaiAt: Timestamp? = null,
+)
+
+/** transaksi/{transaksiId} */
+data class TransaksiDto(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    /** "SETOR" | "PENCAIRAN" */
+    val jenis: String = "SETOR",
+    val nominal: Long = 0,
+    /** Lihat [StatusTransaksiFirestore]. */
+    val status: String = "MENUNGGU",
+    val keterangan: String = "",
+    val tiketId: String? = null,
+    val bankSampahId: String = "",
+    val petugasId: String? = null,
+    val alasanTolak: String? = null,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+/** Nilai `transaksi.status` di Firestore (berbeda dari StatusTransaksi di domain). */
+enum class StatusTransaksiFirestore { MENUNGGU, DISETUJUI, DITOLAK, SELESAI }

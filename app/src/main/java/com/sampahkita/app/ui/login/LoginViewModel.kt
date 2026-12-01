@@ -1,10 +1,13 @@
 package com.sampahkita.app.ui.login
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.sampahkita.app.SampahKitaApp
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.model.User
+import com.sampahkita.app.di.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,9 +33,9 @@ data class LoginUiState(
     val isLoading: Boolean get() = status is LoginStatus.Loading
 }
 
-class LoginViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val authRepository = (application as SampahKitaApp).container.authRepository
+class LoginViewModel(
+    private val authRepository: AuthRepository,
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
@@ -79,4 +82,15 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
         onSuccess = { LoginStatus.Sukses(it) },
         onFailure = { LoginStatus.Error(it.message ?: "Gagal masuk, coba lagi") },
     )
+
+    companion object {
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val c = appContainer()
+                LoginViewModel(
+                    authRepository = c.authRepository,
+                )
+            }
+        }
+    }
 }

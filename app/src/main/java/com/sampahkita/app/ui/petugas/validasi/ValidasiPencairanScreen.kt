@@ -54,7 +54,7 @@ import com.sampahkita.app.ui.petugas.PengajuanItem
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ValidasiPencairanScreen(viewModel: ValidasiPencairanViewModel = viewModel()) {
+fun ValidasiPencairanScreen(viewModel: ValidasiPencairanViewModel = viewModel(factory = ValidasiPencairanViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 

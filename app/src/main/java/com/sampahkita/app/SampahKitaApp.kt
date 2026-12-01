@@ -1,7 +1,12 @@
 package com.sampahkita.app
 
 import android.app.Application
-import com.sampahkita.app.data.AppContainer
+import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
+import com.google.firebase.firestore.firestore
+import com.google.firebase.firestore.firestoreSettings
+import com.google.firebase.firestore.persistentCacheSettings
+import com.sampahkita.app.di.AppContainer
 
 class SampahKitaApp : Application() {
     lateinit var container: AppContainer
@@ -9,6 +14,13 @@ class SampahKitaApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Harus sebelum Firestore dipakai: cache lokal agar data terakhir tetap tampil
+        // dan penulisan diantre saat offline. Dilewati jika google-services.json belum ada.
+        if (FirebaseApp.getApps(this).isNotEmpty()) {
+            Firebase.firestore.firestoreSettings = firestoreSettings {
+                setLocalCacheSettings(persistentCacheSettings {})
+            }
+        }
         container = AppContainer(this)
     }
 }

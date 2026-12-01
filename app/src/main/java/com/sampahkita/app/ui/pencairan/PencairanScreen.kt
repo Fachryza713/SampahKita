@@ -64,7 +64,7 @@ import com.sampahkita.app.ui.common.formatTanggal
 @Composable
 fun PencairanScreen(
     onBack: () -> Unit,
-    viewModel: PencairanViewModel = viewModel(),
+    viewModel: PencairanViewModel = viewModel(factory = PencairanViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }

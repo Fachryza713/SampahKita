@@ -1,14 +1,20 @@
 package com.sampahkita.app.ui.tabungan
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.sampahkita.app.SampahKitaApp
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.JenisTransaksi
 import com.sampahkita.app.data.model.KategoriSampah
 import com.sampahkita.app.data.model.Transaksi
 import com.sampahkita.app.data.model.User
+import com.sampahkita.app.data.repository.BankSampahRepository
+import com.sampahkita.app.data.repository.KategoriRepository
+import com.sampahkita.app.data.repository.TransaksiRepository
+import com.sampahkita.app.di.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -65,24 +71,27 @@ fun kelompokkanPerBulan(transaksi: List<Transaksi>): List<KelompokBulan> =
 fun jumlahSetoranBulan(transaksi: List<Transaksi>, bulan: YearMonth): Int =
     transaksi.count { it.jenis == JenisTransaksi.SETOR && it.tanggal.startsWith(bulan.toString()) }
 
-class TabunganViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val container = (application as SampahKitaApp).container
+class TabunganViewModel(
+    private val authRepository: AuthRepository,
+    private val kategoriRepository: KategoriRepository,
+    private val bankSampahRepository: BankSampahRepository,
+    private val transaksiRepository: TransaksiRepository,
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TabunganUiState())
     val uiState: StateFlow<TabunganUiState> = _uiState.asStateFlow()
 
     init {
         viewModelScope.launch {
-            val user = container.authRepository.currentUser.first()
-            val kategori = container.kategoriRepository.getKategori()
-            val bankList = container.bankSampahRepository.getBankSampah()
+            val user = authRepository.currentUser.first()
+            val kategori = kategoriRepository.getKategori()
+            val bankList = bankSampahRepository.getBankSampah()
             _uiState.update { it.copy(user = user, kategori = kategori, bankList = bankList) }
         }
         // Ikuti perubahan riwayat (mis. pengajuan pencairan baru dari fitur 09).
         viewModelScope.launch {
-            val nasabahId = container.authRepository.currentUser.first()?.id.orEmpty()
-            container.transaksiRepository.riwayatNasabah(nasabahId).collect { transaksi ->
+            val nasabahId = authRepository.currentUser.first()?.id.orEmpty()
+            transaksiRepository.riwayatNasabah(nasabahId).collect { transaksi ->
                 _uiState.update { it.copy(isLoading = false, semua = transaksi) }
             }
         }
@@ -91,4 +100,18 @@ class TabunganViewModel(application: Application) : AndroidViewModel(application
     fun pilihFilter(filter: FilterTabungan) = _uiState.update { it.copy(filter = filter) }
 
     fun pilihTransaksi(transaksi: Transaksi?) = _uiState.update { it.copy(terpilih = transaksi) }
+
+    companion object {
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val c = appContainer()
+                TabunganViewModel(
+                    authRepository = c.authRepository,
+                    kategoriRepository = c.kategoriRepository,
+                    bankSampahRepository = c.bankSampahRepository,
+                    transaksiRepository = c.transaksiRepository,
+                )
+            }
+        }
+    }
 }

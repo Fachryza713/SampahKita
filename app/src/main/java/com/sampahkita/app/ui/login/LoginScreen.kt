@@ -67,7 +67,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun LoginScreen(
     onLoginBerhasil: (User) -> Unit,
-    viewModel: LoginViewModel = viewModel(),
+    viewModel: LoginViewModel = viewModel(factory = LoginViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }

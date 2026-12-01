@@ -1,11 +1,15 @@
 package com.sampahkita.app.ui.katalog
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.sampahkita.app.SampahKitaApp
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.KategoriSampah
+import com.sampahkita.app.data.repository.BankSampahRepository
+import com.sampahkita.app.data.repository.KategoriRepository
+import com.sampahkita.app.di.appContainer
 import com.sampahkita.app.ui.common.formatAngkaKg
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,16 +41,17 @@ data class KatalogUiState(
         get() = berat.filterValues { it > 0.0 }
 }
 
-class KatalogViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val container = (application as SampahKitaApp).container
+class KatalogViewModel(
+    private val kategoriRepository: KategoriRepository,
+    private val bankSampahRepository: BankSampahRepository,
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(KatalogUiState())
     val uiState: StateFlow<KatalogUiState> = _uiState.asStateFlow()
 
     init {
         viewModelScope.launch {
-            val bankList = container.bankSampahRepository.getBankSampah()
+            val bankList = bankSampahRepository.getBankSampah()
             _uiState.update { it.copy(bankList = bankList) }
             bankList.firstOrNull()?.let { pilihBank(it) }
         }
@@ -55,7 +60,7 @@ class KatalogViewModel(application: Application) : AndroidViewModel(application)
     fun pilihBank(bank: BankSampah) {
         _uiState.update { it.copy(bankTerpilih = bank) }
         viewModelScope.launch {
-            val kategori = container.kategoriRepository.getKategori(bank.id)
+            val kategori = kategoriRepository.getKategori(bank.id)
             _uiState.update { it.copy(kategori = kategori) }
         }
     }
@@ -89,6 +94,18 @@ class KatalogViewModel(application: Application) : AndroidViewModel(application)
                 inputTeks = s.inputTeks + (kategoriId to if (baru == 0.0) "" else formatAngkaKg(baru)),
                 melebihiMaks = s.melebihiMaks - kategoriId,
             )
+        }
+    }
+
+    companion object {
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val c = appContainer()
+                KatalogViewModel(
+                    kategoriRepository = c.kategoriRepository,
+                    bankSampahRepository = c.bankSampahRepository,
+                )
+            }
         }
     }
 }

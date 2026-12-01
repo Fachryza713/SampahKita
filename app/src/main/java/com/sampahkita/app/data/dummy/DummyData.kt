@@ -8,6 +8,7 @@ import com.sampahkita.app.data.model.Role
 import com.sampahkita.app.data.model.StatusTransaksi
 import com.sampahkita.app.data.model.Transaksi
 import com.sampahkita.app.data.model.User
+import kotlin.math.roundToLong
 
 /** Akun demo beserta password-nya (hanya untuk simulasi, tanpa backend). */
 data class AkunDemo(val user: User, val password: String)
@@ -91,6 +92,12 @@ object DummyData {
         "bs-03" to 0.95,
         "bs-04" to 1.10,
     )
+
+    /** Harga per kg di satu Bank Sampah: harga dasar × faktor bank, dibulatkan ke kelipatan Rp50. */
+    fun hargaDiBank(hargaDasar: Long, bankSampahId: String?): Long {
+        val faktor = bankSampahId?.let { faktorHargaBank[it] } ?: 1.0
+        return (hargaDasar * faktor / 50).roundToLong() * 50
+    }
 
     /** Riwayat transaksi nasabah demo, urut dari yang terbaru. */
     /**

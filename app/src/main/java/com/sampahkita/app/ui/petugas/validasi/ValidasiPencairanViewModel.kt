@@ -1,10 +1,16 @@
 package com.sampahkita.app.ui.petugas.validasi
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.sampahkita.app.SampahKitaApp
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.model.BankSampah
+import com.sampahkita.app.data.repository.BankSampahRepository
+import com.sampahkita.app.data.repository.TransaksiRepository
+import com.sampahkita.app.data.repository.UserRepository
+import com.sampahkita.app.di.appContainer
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.petugas.PengajuanItem
 import com.sampahkita.app.ui.petugas.pengajuanMenunggu
@@ -29,9 +35,13 @@ data class ValidasiUiState(
     val diproses: String? = null,
 )
 
-class ValidasiPencairanViewModel(application: Application) : AndroidViewModel(application) {
+class ValidasiPencairanViewModel(
+    private val authRepository: AuthRepository,
+    private val userRepository: UserRepository,
+    private val bankSampahRepository: BankSampahRepository,
+    private val transaksiRepository: TransaksiRepository,
+) : ViewModel() {
 
-    private val container = (application as SampahKitaApp).container
     private val banks = MutableStateFlow<List<BankSampah>>(emptyList())
     private val lokal = MutableStateFlow(ValidasiUiState())
 
@@ -39,12 +49,12 @@ class ValidasiPencairanViewModel(application: Application) : AndroidViewModel(ap
     val pesan: Flow<String> = _pesan.receiveAsFlow()
 
     init {
-        viewModelScope.launch { banks.value = container.bankSampahRepository.getBankSampah() }
+        viewModelScope.launch { banks.value = bankSampahRepository.getBankSampah() }
     }
 
     val uiState: StateFlow<ValidasiUiState> = combine(
-        container.transaksiRepository.riwayat,
-        container.userRepository.semuaUser,
+        transaksiRepository.riwayat,
+        userRepository.semuaUser,
         banks,
         lokal,
     ) { transaksi, users, bankList, l ->
@@ -56,15 +66,15 @@ class ValidasiPencairanViewModel(application: Application) : AndroidViewModel(ap
         lokal.update { it.copy(diproses = item.transaksi.id) }
         viewModelScope.launch {
             val t = item.transaksi
-            val nasabah = container.userRepository.getUser(t.nasabahId)
+            val nasabah = userRepository.getUser(t.nasabahId)
             if (nasabah == null || nasabah.saldo < t.nominal) {
                 _pesan.send("Saldo ${item.namaNasabah} tidak cukup untuk pencairan ${formatRupiah(t.nominal)}.")
             } else {
-                val petugas = container.authRepository.currentUser.first()?.nama ?: "Petugas"
-                val hasil = container.transaksiRepository.setujuiPencairan(t.id, petugas)
+                val petugas = authRepository.currentUser.first()?.nama ?: "Petugas"
+                val hasil = transaksiRepository.setujuiPencairan(t.id, petugas)
                 if (hasil != null) {
                     // Saldo nasabah baru berkurang saat pencairan disetujui.
-                    container.userRepository.ubahSaldo(t.nasabahId, -t.nominal)
+                    userRepository.ubahSaldo(t.nasabahId, -t.nominal)
                     _pesan.send("Pencairan ${formatRupiah(t.nominal)} untuk ${item.namaNasabah} disetujui.")
                 }
             }
@@ -85,10 +95,24 @@ class ValidasiPencairanViewModel(application: Application) : AndroidViewModel(ap
         if (alasan.isEmpty()) return
         lokal.update { it.copy(ditolak = null, alasan = "", diproses = item.transaksi.id) }
         viewModelScope.launch {
-            val petugas = container.authRepository.currentUser.first()?.nama ?: "Petugas"
-            container.transaksiRepository.tolakPencairan(item.transaksi.id, petugas, alasan)
+            val petugas = authRepository.currentUser.first()?.nama ?: "Petugas"
+            transaksiRepository.tolakPencairan(item.transaksi.id, petugas, alasan)
             _pesan.send("Pengajuan ${item.namaNasabah} ditolak.")
             lokal.update { it.copy(diproses = null) }
+        }
+    }
+
+    companion object {
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val c = appContainer()
+                ValidasiPencairanViewModel(
+                    authRepository = c.authRepository,
+                    userRepository = c.userRepository,
+                    bankSampahRepository = c.bankSampahRepository,
+                    transaksiRepository = c.transaksiRepository,
+                )
+            }
         }
     }
 }

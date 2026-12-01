@@ -1,14 +1,21 @@
 package com.sampahkita.app.ui.home
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.sampahkita.app.SampahKitaApp
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.KategoriSampah
 import com.sampahkita.app.data.model.TiketSetor
 import com.sampahkita.app.data.model.Transaksi
 import com.sampahkita.app.data.model.User
+import com.sampahkita.app.data.repository.BankSampahRepository
+import com.sampahkita.app.data.repository.KategoriRepository
+import com.sampahkita.app.data.repository.TiketRepository
+import com.sampahkita.app.data.repository.TransaksiRepository
+import com.sampahkita.app.di.appContainer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,9 +37,13 @@ data class HomeUiState(
     val tiketAktif: TiketSetor? = null,
 )
 
-class HomeViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val container = (application as SampahKitaApp).container
+class HomeViewModel(
+    private val authRepository: AuthRepository,
+    private val kategoriRepository: KategoriRepository,
+    private val bankSampahRepository: BankSampahRepository,
+    private val transaksiRepository: TransaksiRepository,
+    private val tiketRepository: TiketRepository,
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
@@ -42,7 +53,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     init {
         load()
         viewModelScope.launch {
-            container.tiketRepository.tiketAktif.collect { tiket ->
+            tiketRepository.tiketAktif.collect { tiket ->
                 _uiState.update { it.copy(tiketAktif = tiket) }
             }
         }
@@ -58,10 +69,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             delay(500) // simulasi jaringan
-            val user = container.authRepository.currentUser.first()
-            val kategori = container.kategoriRepository.getKategori()
-            val semuaBank = container.bankSampahRepository.getBankSampah()
-            val transaksi = container.transaksiRepository.riwayatNasabah(user?.id.orEmpty()).first().take(3)
+            val user = authRepository.currentUser.first()
+            val kategori = kategoriRepository.getKategori()
+            val semuaBank = bankSampahRepository.getBankSampah()
+            val transaksi = transaksiRepository.riwayatNasabah(user?.id.orEmpty()).first().take(3)
             _uiState.update {
                 it.copy(
                     isLoading = false,
@@ -71,6 +82,21 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     bankTerdekat = semuaBank.firstOrNull(),
                     semuaBank = semuaBank,
                     transaksiTerakhir = transaksi,
+                )
+            }
+        }
+    }
+
+    companion object {
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val c = appContainer()
+                HomeViewModel(
+                    authRepository = c.authRepository,
+                    kategoriRepository = c.kategoriRepository,
+                    bankSampahRepository = c.bankSampahRepository,
+                    transaksiRepository = c.transaksiRepository,
+                    tiketRepository = c.tiketRepository,
                 )
             }
         }

@@ -81,7 +81,7 @@ fun HomeScreen(
     isDark: Boolean,
     onToggleTheme: () -> Unit,
     onNavigate: (Screen) -> Unit,
-    viewModel: HomeViewModel = viewModel(),
+    viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 

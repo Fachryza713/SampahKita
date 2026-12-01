@@ -2,7 +2,7 @@ package com.sampahkita.app.ui.pencairan
 
 import com.sampahkita.app.data.model.JenisTransaksi
 import com.sampahkita.app.data.model.StatusTransaksi
-import com.sampahkita.app.data.repository.FakeTransaksiRepository
+import com.sampahkita.app.data.fake.FakeTransaksiRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals

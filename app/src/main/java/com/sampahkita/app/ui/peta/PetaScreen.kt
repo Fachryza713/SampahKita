@@ -72,7 +72,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun PetaScreen(
     onSetorKeSini: (bankSampahId: String) -> Unit,
-    viewModel: PetaViewModel = viewModel(),
+    viewModel: PetaViewModel = viewModel(factory = PetaViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }

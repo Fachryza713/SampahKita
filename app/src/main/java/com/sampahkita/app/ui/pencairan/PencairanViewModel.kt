@@ -1,13 +1,18 @@
 package com.sampahkita.app.ui.pencairan
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.sampahkita.app.SampahKitaApp
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.JenisTransaksi
 import com.sampahkita.app.data.model.StatusTransaksi
 import com.sampahkita.app.data.model.Transaksi
+import com.sampahkita.app.data.repository.BankSampahRepository
+import com.sampahkita.app.data.repository.TransaksiRepository
+import com.sampahkita.app.di.appContainer
 import com.sampahkita.app.ui.common.formatRupiah
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -60,10 +65,11 @@ data class PencairanUiState(
     val bisaAjukan: Boolean get() = error == null && bankTerpilih != null && !isMengirim
 }
 
-class PencairanViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val container = (application as SampahKitaApp).container
-    private val transaksiRepository = container.transaksiRepository
+class PencairanViewModel(
+    private val authRepository: AuthRepository,
+    private val bankSampahRepository: BankSampahRepository,
+    private val transaksiRepository: TransaksiRepository,
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PencairanUiState())
     val uiState: StateFlow<PencairanUiState> = _uiState.asStateFlow()
@@ -74,14 +80,14 @@ class PencairanViewModel(application: Application) : AndroidViewModel(applicatio
 
     init {
         viewModelScope.launch {
-            val user = container.authRepository.currentUser.first()
-            val bankList = container.bankSampahRepository.getBankSampah()
+            val user = authRepository.currentUser.first()
+            val bankList = bankSampahRepository.getBankSampah()
             _uiState.update {
                 it.copy(saldo = user?.saldo ?: 0, bankList = bankList, bankTerpilih = bankList.firstOrNull())
             }
         }
         viewModelScope.launch {
-            val nasabahId = container.authRepository.currentUser.first()?.id.orEmpty()
+            val nasabahId = authRepository.currentUser.first()?.id.orEmpty()
             transaksiRepository.riwayatNasabah(nasabahId).collect { list ->
                 _uiState.update { s -> s.copy(pengajuan = list.filter { it.jenis == JenisTransaksi.PENCAIRAN }) }
             }
@@ -117,13 +123,26 @@ class PencairanViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { it.copy(konfirmasi = false, isMengirim = true) }
         viewModelScope.launch {
             transaksiRepository.ajukanPencairan(
-                nasabahId = container.authRepository.currentUser.first()?.id.orEmpty(),
+                nasabahId = authRepository.currentUser.first()?.id.orEmpty(),
                 nominal = nominal,
                 bankSampahId = bank.id,
                 keterangan = "Pencairan tunai di ${bank.nama}",
             )
             _uiState.update { it.copy(isMengirim = false, inputNominal = "", tampilkanError = false) }
             _pesan.send("Pengajuan ${formatRupiah(nominal)} terkirim. Menunggu validasi petugas.")
+        }
+    }
+
+    companion object {
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val c = appContainer()
+                PencairanViewModel(
+                    authRepository = c.authRepository,
+                    bankSampahRepository = c.bankSampahRepository,
+                    transaksiRepository = c.transaksiRepository,
+                )
+            }
         }
     }
 }

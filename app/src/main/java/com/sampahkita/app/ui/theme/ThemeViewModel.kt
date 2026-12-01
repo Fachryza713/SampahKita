@@ -1,18 +1,19 @@
 package com.sampahkita.app.ui.theme
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.sampahkita.app.data.preferences.ThemeMode
 import com.sampahkita.app.data.preferences.ThemePreferences
+import com.sampahkita.app.di.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-class ThemeViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val preferences = ThemePreferences(application)
+class ThemeViewModel(private val preferences: ThemePreferences) : ViewModel() {
 
     private val _themeMode = MutableStateFlow(ThemeMode.SISTEM)
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
@@ -36,5 +37,11 @@ class ThemeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { preferences.setThemeMode(mode) }
+    }
+
+    companion object {
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer { ThemeViewModel(appContainer().themePreferences) }
+        }
     }
 }

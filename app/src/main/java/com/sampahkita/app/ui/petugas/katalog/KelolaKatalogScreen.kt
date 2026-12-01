@@ -107,7 +107,8 @@ fun KelolaKatalogScreen(viewModel: KelolaKatalogViewModel = viewModel()) {
                     Text(
                         text = "Ada perubahan yang belum disimpan.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.tertiary,
+                        // tertiary (kuning) tidak terbaca sebagai teks di latar terang.
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }

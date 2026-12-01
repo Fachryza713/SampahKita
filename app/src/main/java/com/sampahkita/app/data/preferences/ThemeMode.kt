@@ -1,7 +1,4 @@
 package com.sampahkita.app.data.preferences
 
-enum class ThemeMode(val label: String) {
-    TERANG("Terang"),
-    GELAP("Gelap"),
-    SISTEM("Ikuti Sistem"),
-}
+/** [SISTEM] hanya nilai awal; setelah ikon tema diketuk, pilihan selalu [TERANG] atau [GELAP]. */
+enum class ThemeMode { TERANG, GELAP, SISTEM }

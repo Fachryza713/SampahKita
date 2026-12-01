@@ -59,15 +59,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.model.Role
 import com.sampahkita.app.data.model.User
-import com.sampahkita.app.data.preferences.ThemeMode
-import com.sampahkita.app.ui.theme.ThemeSettingSection
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfilScreen(
-    themeMode: ThemeMode,
-    onThemeModeChange: (ThemeMode) -> Unit,
     onLogoutSelesai: () -> Unit,
     viewModel: ProfilViewModel = viewModel(),
 ) {
@@ -105,16 +101,7 @@ fun ProfilScreen(
                 BarisMenu(Icons.Outlined.Lock, "Ubah Password", onClick = ::segeraHadir)
             }
 
-            Spacer(Modifier.height(20.dp))
-            KartuBagian {
-                // Judul "Tampilan" sudah ada di dalam ThemeSettingSection (fitur 02).
-                ThemeSettingSection(
-                    selected = themeMode,
-                    onSelect = onThemeModeChange,
-                    modifier = Modifier.padding(16.dp),
-                )
-            }
-
+            // Kontrol tema hanya ada di ikon TopAppBar Beranda (fitur 02), tidak di Profil.
             JudulBagian("Tentang")
             KartuBagian {
                 BarisMenu(Icons.Outlined.Info, "Tentang SampahKita", onClick = { dialogTentang = true })

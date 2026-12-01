@@ -7,4 +7,6 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <!-- Sama dengan LightBackground di ui/theme/Color.kt -->
+    <color name="latar_jendela">#FFF6FBF2</color>
 </resources>

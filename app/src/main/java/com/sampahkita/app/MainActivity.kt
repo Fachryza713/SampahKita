@@ -10,10 +10,13 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.sampahkita.app.navigation.AppNavHost
 import com.sampahkita.app.ui.theme.SampahKitaTheme
 import com.sampahkita.app.ui.theme.ThemeViewModel
 import com.sampahkita.app.ui.theme.isDarkTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -22,6 +25,15 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Tunda UI sampai pilihan tema terbaca dari DataStore, supaya frame pertama
+        // langsung memakai tema tersimpan (tanpa kilasan tema sistem saat dibuka ulang).
+        lifecycleScope.launch {
+            themeViewModel.sudahDimuat.first { it }
+            tampilkanKonten()
+        }
+    }
+
+    private fun tampilkanKonten() {
         setContent {
             val themeMode by themeViewModel.themeMode.collectAsStateWithLifecycle()
             val darkTheme = themeMode.isDarkTheme()

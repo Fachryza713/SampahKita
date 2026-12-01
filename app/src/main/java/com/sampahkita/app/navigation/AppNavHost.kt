@@ -201,8 +201,6 @@ fun AppNavHost(
             composable(Screen.ValidasiPencairan.route) { ValidasiPencairanScreen() }
             composable(Screen.Profil.route) {
                 ProfilScreen(
-                    themeMode = themeMode,
-                    onThemeModeChange = onThemeModeChange,
                     onLogoutSelesai = {
                         navController.navigate(Screen.Login.route) {
                             popUpTo(navController.graph.id) { inclusive = true }

@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.SampahKita" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Latar jendela = background Compose, supaya tidak ada kilasan putih saat app dibuka. -->
+    <style name="Theme.SampahKita" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/latar_jendela</item>
+    </style>
 </resources>

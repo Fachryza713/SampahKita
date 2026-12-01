@@ -205,11 +205,26 @@ fun AppNavHost(
                         navController.navigate(Screen.Login.route) {
                             popUpTo(navController.graph.id) { inclusive = true }
                         }
+                        navController.hapusStateTabTersimpan()
                     },
                 )
             }
         }
     }
+}
+
+/**
+ * Buang state tab yang disimpan `saveState` (beserta ViewModel-nya) saat logout, supaya akun
+ * berikutnya tidak melihat layar/data sesi lama ketika tab dibuka dengan `restoreState`.
+ *
+ * Rute beranda sengaja dilewati: state yang dipetakan ke beranda selalu diawali layar lain
+ * (mis. Katalog), dan ikut terhapus saat rute layar itu dibersihkan. Memanggil
+ * clearBackStack(beranda) justru akan memulihkan layar tersebut tanpa bisa mem-pop-nya.
+ */
+private fun NavHostController.hapusStateTabTersimpan() {
+    val dilewati = setOf(Screen.Splash.route, Screen.Login.route, Screen.Home.route, Screen.HomePetugas.route)
+    graph.filter { it.route?.substringBefore('?') !in dilewati }
+        .forEach { clearBackStack(it.id) }
 }
 
 /** Buka route sebagai tab bottom nav (state tab lain tetap tersimpan). */

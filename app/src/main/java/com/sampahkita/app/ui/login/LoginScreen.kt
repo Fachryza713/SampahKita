@@ -191,7 +191,7 @@ fun LoginScreen(
                     .fillMaxWidth()
                     .height(48.dp),
             ) {
-                if (status is LoginStatus.Loading && !status.viaGoogle) {
+                if (status is LoginStatus.Loading) {
                     ButtonProgress()
                 } else {
                     Text("Masuk")
@@ -214,24 +214,26 @@ fun LoginScreen(
             }
 
             OutlinedButton(
-                onClick = viewModel::loginWithGoogle,
+                // TODO: Credential Manager + Firebase GoogleAuthProvider
+                onClick = {
+                    scope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar("Login Google segera hadir")
+                    }
+                },
                 enabled = !state.isLoading,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
             ) {
-                if (status is LoginStatus.Loading && status.viaGoogle) {
-                    ButtonProgress()
-                } else {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_google),
-                        contentDescription = null,
-                        tint = Color.Unspecified, // logo merek tetap berwarna asli
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Text("Masuk dengan Google")
-                }
+                Icon(
+                    painter = painterResource(R.drawable.ic_google),
+                    contentDescription = null,
+                    tint = Color.Unspecified, // logo merek tetap berwarna asli
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(12.dp))
+                Text("Masuk dengan Google")
             }
 
             Spacer(Modifier.height(8.dp))
@@ -247,14 +249,6 @@ fun LoginScreen(
                     },
                 ) { Text("Daftar") }
             }
-
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = "Akun demo: nasabah / 123456 · petugas / 123456",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
         }
     }
 }

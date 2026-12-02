@@ -4,21 +4,25 @@ import com.sampahkita.app.data.auth.AuthException
 import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.dummy.DummyData
 import com.sampahkita.app.data.model.User
-import com.sampahkita.app.data.preferences.SessionPreferences
 import com.sampahkita.app.data.repository.UserRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 
-/** Autentikasi palsu berbasis [DummyData]; sesi (id user) disimpan di DataStore. */
+/**
+ * Autentikasi palsu berbasis [DummyData] untuk preview/uji (USE_FAKE_DATA).
+ * Sesi hanya di memori: hilang saat aplikasi ditutup. Sesi asli disimpan Firebase Auth.
+ */
 class FakeAuthRepository(
-    private val session: SessionPreferences,
     private val userRepository: UserRepository,
 ) : AuthRepository {
 
+    private val userId = MutableStateFlow<String?>(null)
+
     /** Selalu berisi data user terbaru (mis. saldo setelah setoran). */
     override val currentUser: Flow<User?> =
-        combine(session.userId, userRepository.semuaUser) { id, users ->
+        combine(userId, userRepository.semuaUser) { id, users ->
             id?.let { users.firstOrNull { u -> u.id == it } }
         }
 
@@ -32,7 +36,7 @@ class FakeAuthRepository(
         if (akun == null || akun.password != password) {
             return Result.failure(AuthException("Username/email atau password salah"))
         }
-        session.saveUserId(akun.user.id)
+        userId.value = akun.user.id
         return Result.success(userRepository.getUser(akun.user.id) ?: akun.user)
     }
 
@@ -40,11 +44,11 @@ class FakeAuthRepository(
         // TODO: ganti dengan Credential Manager + Firebase Auth
         delay(1_000)
         val id = DummyData.nasabah.id
-        session.saveUserId(id)
+        userId.value = id
         return Result.success(userRepository.getUser(id) ?: DummyData.nasabah)
     }
 
     override suspend fun logout() {
-        session.clear()
+        userId.value = null
     }
 }

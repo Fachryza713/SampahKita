@@ -16,8 +16,7 @@ import kotlinx.coroutines.launch
 
 sealed interface LoginStatus {
     data object Idle : LoginStatus
-    /** @param viaGoogle tombol mana yang menampilkan progress. */
-    data class Loading(val viaGoogle: Boolean) : LoginStatus
+    data object Loading : LoginStatus
     data class Error(val pesan: String) : LoginStatus
     data class Sukses(val user: User) : LoginStatus
 }
@@ -59,18 +58,9 @@ class LoginViewModel(
             _uiState.update { it.copy(identifierError = identifierError, passwordError = passwordError) }
             return
         }
-        _uiState.update { it.copy(status = LoginStatus.Loading(viaGoogle = false)) }
+        _uiState.update { it.copy(status = LoginStatus.Loading) }
         viewModelScope.launch {
             val hasil = authRepository.login(state.identifier, state.password)
-            _uiState.update { it.copy(status = hasil.toStatus()) }
-        }
-    }
-
-    fun loginWithGoogle() {
-        if (_uiState.value.isLoading) return
-        _uiState.update { it.copy(status = LoginStatus.Loading(viaGoogle = true)) }
-        viewModelScope.launch {
-            val hasil = authRepository.loginWithGoogle()
             _uiState.update { it.copy(status = hasil.toStatus()) }
         }
     }

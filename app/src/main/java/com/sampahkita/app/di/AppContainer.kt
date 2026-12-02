@@ -17,22 +17,27 @@ import com.sampahkita.app.data.fake.FakeKategoriRepository
 import com.sampahkita.app.data.fake.FakeTiketRepository
 import com.sampahkita.app.data.fake.FakeTransaksiRepository
 import com.sampahkita.app.data.fake.FakeUserRepository
-import com.sampahkita.app.data.preferences.SessionPreferences
 import com.sampahkita.app.data.preferences.ThemePreferences
+import com.sampahkita.app.data.remote.FirebaseAuthRepository
 import com.sampahkita.app.data.remote.seedIfEmpty
 import com.sampahkita.app.data.repository.BankSampahRepository
 import com.sampahkita.app.data.repository.KategoriRepository
 import com.sampahkita.app.data.repository.TiketRepository
 import com.sampahkita.app.data.repository.TransaksiRepository
 import com.sampahkita.app.data.repository.UserRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /**
- * true = semua repository memakai data palsu ([com.sampahkita.app.data.dummy.DummyData]) di memori.
+ * true = semua repository memakai data palsu ([com.sampahkita.app.data.dummy.DummyData]) di memori,
+ * termasuk login dengan akun demo `nasabah` / `petugas` (123456).
  *
- * Implementasi Firestore menyusul: AuthRepository di fitur 13, repository lain di fitur 15.
- * Ubah ke false setelah itu. Selama google-services.json belum ada, data palsu tetap dipakai.
+ * false = repository yang sudah punya implementasi Firebase memakainya: AuthRepository (fitur 13).
+ * Repository lain tetap palsu sampai implementasi Firestore-nya dibuat (fitur 15).
+ * Selama google-services.json belum ada, data palsu tetap dipakai apa pun nilai flag ini.
  */
-const val USE_FAKE_DATA = true
+const val USE_FAKE_DATA = false
 
 /**
  * DI manual: membuat Firebase dan semua repository satu kali untuk seluruh aplikasi.
@@ -56,10 +61,16 @@ class AppContainer(context: Context) {
 
     val themePreferences = ThemePreferences(appContext)
 
-    // Fitur 13: jika !pakaiDataPalsu → FirebaseAuthRepository(firebaseAuth, firestore).
+    /** Umur = umur aplikasi; dipakai untuk membagikan listener Firebase ke semua layar. */
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     // Fitur 15: jika !pakaiDataPalsu → implementasi Firestore untuk repository di bawah ini.
     val userRepository: UserRepository = FakeUserRepository()
-    val authRepository: AuthRepository = FakeAuthRepository(SessionPreferences(appContext), userRepository)
+    val authRepository: AuthRepository = if (pakaiDataPalsu) {
+        FakeAuthRepository(userRepository)
+    } else {
+        FirebaseAuthRepository(firebaseAuth, firestore, appScope)
+    }
     val kategoriRepository: KategoriRepository = FakeKategoriRepository()
     val bankSampahRepository: BankSampahRepository = FakeBankSampahRepository()
     val transaksiRepository: TransaksiRepository = FakeTransaksiRepository()

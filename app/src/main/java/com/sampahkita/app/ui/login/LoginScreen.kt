@@ -67,6 +67,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun LoginScreen(
     onLoginBerhasil: (User) -> Unit,
+    onDaftar: () -> Unit,
     viewModel: LoginViewModel = viewModel(factory = LoginViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -244,9 +245,8 @@ fun LoginScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 TextButton(
-                    onClick = {
-                        scope.launch { snackbarHostState.showSnackbar("Pendaftaran segera hadir") }
-                    },
+                    onClick = onDaftar,
+                    enabled = !state.isLoading,
                 ) { Text("Daftar") }
             }
         }

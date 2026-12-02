@@ -6,11 +6,17 @@ import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import com.google.firebase.auth.FirebaseAuthUserCollisionException
+import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.toObject
 import com.sampahkita.app.data.auth.AuthException
 import com.sampahkita.app.data.auth.AuthRepository
+import com.sampahkita.app.data.auth.DataPendaftaran
+import com.sampahkita.app.data.auth.PESAN_USERNAME_DIPAKAI
+import com.sampahkita.app.data.model.Role
 import com.sampahkita.app.data.model.User
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,6 +45,21 @@ fun pesanErrorAuth(e: Throwable): String = when {
     e is FirebaseAuthInvalidUserException || e is FirebaseAuthInvalidCredentialsException -> PESAN_KREDENSIAL_SALAH
     e is AuthException -> e.message ?: PESAN_KREDENSIAL_SALAH
     else -> "Gagal masuk, coba lagi"
+}
+
+/** Petakan exception saat mendaftar ke pesan ramah berbahasa Indonesia. */
+fun pesanErrorDaftar(e: Throwable): String = when {
+    e is FirebaseAuthUserCollisionException -> "Email sudah terdaftar, silakan masuk"
+    e is FirebaseAuthWeakPasswordException -> "Password terlalu lemah"
+    e is FirebaseAuthInvalidCredentialsException -> "Format email tidak valid"
+    e is FirebaseNetworkException -> "Tidak ada koneksi internet"
+    e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.UNAVAILABLE ->
+        "Tidak ada koneksi internet"
+    e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.ALREADY_EXISTS ->
+        PESAN_USERNAME_DIPAKAI
+    e is FirebaseTooManyRequestsException -> "Terlalu banyak percobaan, coba lagi beberapa menit lagi"
+    e is AuthException -> e.message ?: "Gagal mendaftar, coba lagi"
+    else -> "Gagal mendaftar, coba lagi"
 }
 
 /** Username yang boleh dicari di `usernames/{username}` (juga mencegah path Firestore tidak valid). */
@@ -118,6 +139,86 @@ class FirebaseAuthRepository(
         if (!POLA_USERNAME.matches(username) || username == "." || username == "..") return null
         return db.collection(FirestorePaths.USERNAMES).document(username).get().await()
             .toObject<UsernameDto>()?.email?.takeIf { it.isNotBlank() }
+    }
+
+    override suspend fun register(data: DataPendaftaran): Result<User> {
+        val username = data.username.lowercase()
+        // 1. Akun Auth (langsung login).
+        val akun = try {
+            auth.createUserWithEmailAndPassword(data.email, data.password).await().user
+                ?: return Result.failure(AuthException("Gagal mendaftar, coba lagi"))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "createUser gagal", e)
+            return Result.failure(AuthException(pesanErrorDaftar(e)))
+        }
+
+        val user = User(
+            id = akun.uid,
+            nama = data.nama,
+            username = username,
+            email = data.email,
+            role = Role.NASABAH,
+            saldo = 0,
+            totalKg = 0.0,
+        )
+        return try {
+            // 2. Satu transaksi: klaim username + profil + notifikasi selamat datang.
+            db.runTransaction { tx ->
+                val usernameRef = db.collection(FirestorePaths.USERNAMES).document(username)
+                if (tx.get(usernameRef).exists()) {
+                    // Direbut orang lain sejak dicek di form.
+                    throw FirebaseFirestoreException(PESAN_USERNAME_DIPAKAI, FirebaseFirestoreException.Code.ALREADY_EXISTS)
+                }
+                tx.set(usernameRef, UsernameDto(uid = akun.uid, email = data.email))
+                tx.set(db.collection(FirestorePaths.USERS).document(akun.uid), user.toDto(noHp = data.noHp))
+                tx.set(
+                    db.collection(FirestorePaths.notifikasi(akun.uid)).document(),
+                    NotifikasiDto(
+                        judul = "Selamat datang di SampahKita",
+                        isi = "Akunmu sudah aktif. Yuk buat tiket setor pertamamu!",
+                        tipe = "INFO",
+                    ),
+                )
+            }.await()
+
+            // 3. Email verifikasi (belum wajib); gagal kirim tidak membatalkan pendaftaran.
+            try {
+                auth.setLanguageCode("id")
+                akun.sendEmailVerification().await()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Email verifikasi gagal dikirim", e)
+            }
+            Result.success(user)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Membuat profil gagal, akun Auth dihapus", e)
+            // Langkah 2 gagal → jangan tinggalkan akun Auth tanpa profil.
+            try {
+                akun.delete().await()
+            } catch (hapus: Exception) {
+                Log.w(TAG, "Gagal menghapus akun Auth", hapus)
+                auth.signOut()
+            }
+            Result.failure(AuthException(pesanErrorDaftar(e)))
+        }
+    }
+
+    override suspend fun cekUsernameTersedia(username: String): Result<Boolean> {
+        val u = username.lowercase()
+        if (!POLA_USERNAME.matches(u) || u == "." || u == "..") return Result.success(false)
+        return try {
+            // Source.SERVER: jangan percaya cache untuk keputusan "tersedia".
+            Result.success(!db.collection(FirestorePaths.USERNAMES).document(u).get(Source.SERVER).await().exists())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(AuthException(pesanErrorDaftar(e)))
+        }
     }
 
     override suspend fun loginWithGoogle(): Result<User> =

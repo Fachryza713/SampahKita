@@ -24,6 +24,7 @@ import com.sampahkita.app.ui.tiket.TiketSetorScreen
 import com.sampahkita.app.ui.tabungan.TabunganScreen
 import com.sampahkita.app.ui.pencairan.PencairanScreen
 import com.sampahkita.app.ui.profil.ProfilScreen
+import com.sampahkita.app.ui.register.RegisterScreen
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.sampahkita.app.ui.login.LoginScreen
@@ -100,6 +101,20 @@ fun AppNavHost(
             composable(Screen.Login.route) {
                 LoginScreen(
                     onLoginBerhasil = { user ->
+                        navController.navigate(homeRouteFor(user.role)) {
+                            popUpTo(Screen.Login.route) { inclusive = true }
+                        }
+                    },
+                    onDaftar = {
+                        navController.navigate(Screen.Register.route) { launchSingleTop = true }
+                    },
+                )
+            }
+            composable(Screen.Register.route) {
+                RegisterScreen(
+                    onKembali = { navController.popBackStack() },
+                    onDaftarBerhasil = { user ->
+                        // Hapus Login & Daftar dari back stack.
                         navController.navigate(homeRouteFor(user.role)) {
                             popUpTo(Screen.Login.route) { inclusive = true }
                         }

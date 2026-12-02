@@ -12,8 +12,30 @@ interface AuthRepository {
 
     suspend fun loginWithGoogle(): Result<User>
 
+    /**
+     * Buat akun baru, selalu sebagai NASABAH (petugas dibuat lewat Console).
+     * Berhasil → sudah dalam keadaan login.
+     */
+    suspend fun register(data: DataPendaftaran): Result<User>
+
+    /** true jika username belum dipakai. Gagal (mis. offline) → Result.failure. */
+    suspend fun cekUsernameTersedia(username: String): Result<Boolean>
+
     suspend fun logout()
 }
 
+/** Isi form pendaftaran yang sudah divalidasi dan dinormalisasi. */
+data class DataPendaftaran(
+    val nama: String,
+    /** Huruf kecil. */
+    val username: String,
+    val email: String,
+    /** Tanpa spasi/tanda hubung, mis. "081234567890" atau "+6281234567890". */
+    val noHp: String,
+    val password: String,
+)
+
 /** Error autentikasi dengan pesan siap tampil ke pengguna. */
 class AuthException(message: String) : Exception(message)
+
+const val PESAN_USERNAME_DIPAKAI = "Username sudah dipakai"

@@ -28,6 +28,14 @@ interface AuthRepository {
      */
     suspend fun ubahPassword(passwordLama: String, passwordBaru: String): Result<Unit>
 
+    /**
+     * Kirim email link reset password (berbahasa Indonesia).
+     * @param identifier email, atau username yang dicari emailnya di `usernames/{username}`.
+     * Akun tidak terdaftar tetap dianggap berhasil, agar tidak membocorkan email/username mana
+     * yang terdaftar. Failure hanya untuk masalah jaringan/batas percobaan.
+     */
+    suspend fun kirimLinkResetPassword(identifier: String): Result<Unit>
+
     suspend fun logout()
 }
 

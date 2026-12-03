@@ -30,6 +30,7 @@ import com.sampahkita.app.ui.register.RegisterScreen
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.sampahkita.app.ui.login.LoginScreen
+import com.sampahkita.app.ui.lupapassword.LupaPasswordScreen
 import com.sampahkita.app.ui.splash.SplashScreen
 import com.sampahkita.app.ui.petugas.home.HomePetugasScreen
 import com.sampahkita.app.ui.petugas.katalog.KelolaKatalogScreen
@@ -113,6 +114,14 @@ fun AppNavHost(
                     onDaftar = {
                         navController.navigate(Screen.Register.route) { launchSingleTop = true }
                     },
+                    onLupaPassword = {
+                        navController.navigate(Screen.LupaPassword.route) { launchSingleTop = true }
+                    },
+                )
+            }
+            composable(Screen.LupaPassword.route) {
+                LupaPasswordScreen(
+                    onKembali = { navController.popBackStack(Screen.LupaPassword.route, inclusive = true) },
                 )
             }
             composable(Screen.Register.route) {

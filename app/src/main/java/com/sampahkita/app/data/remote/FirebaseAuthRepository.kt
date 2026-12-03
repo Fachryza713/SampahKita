@@ -273,6 +273,35 @@ class FirebaseAuthRepository(
         return Result.success(Unit)
     }
 
+    override suspend fun kirimLinkResetPassword(identifier: String): Result<Unit> {
+        return try {
+            val email = emailDari(identifier.trim())
+            if (email == null) {
+                // Username tidak terdaftar: pura-pura terkirim.
+                Log.i(TAG, "Reset password: username tidak terdaftar")
+            } else {
+                auth.setLanguageCode("id")
+                auth.sendPasswordResetEmail(email).await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Kirim reset password gagal", e)
+            when {
+                // Email tidak terdaftar (jika email enumeration protection mati): jangan dibocorkan.
+                e is FirebaseAuthInvalidUserException -> Result.success(Unit)
+                e is FirebaseNetworkException ||
+                    (e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.UNAVAILABLE) ->
+                    Result.failure(AuthException("Tidak ada koneksi internet"))
+                e is FirebaseTooManyRequestsException ->
+                    Result.failure(AuthException("Terlalu banyak percobaan, coba lagi beberapa menit lagi"))
+                e is FirebaseAuthInvalidCredentialsException -> Result.failure(AuthException("Format email tidak valid"))
+                else -> Result.failure(AuthException("Gagal mengirim link reset, coba lagi"))
+            }
+        }
+    }
+
     override suspend fun loginWithGoogle(): Result<User> =
         // TODO: Credential Manager + Firebase GoogleAuthProvider
         Result.failure(AuthException("Login Google segera hadir"))

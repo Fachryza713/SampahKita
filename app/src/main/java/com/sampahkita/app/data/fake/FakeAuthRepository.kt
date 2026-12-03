@@ -107,6 +107,12 @@ class FakeAuthRepository(
         return Result.success(Unit)
     }
 
+    /** Tidak ada email sungguhan; selalu "terkirim" seperti versi Firebase. */
+    override suspend fun kirimLinkResetPassword(identifier: String): Result<Unit> {
+        delay(jedaMs)
+        return Result.success(Unit)
+    }
+
     override suspend fun logout() {
         userId.value = null
     }

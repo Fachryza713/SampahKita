@@ -68,6 +68,7 @@ import kotlinx.coroutines.launch
 fun LoginScreen(
     onLoginBerhasil: (User) -> Unit,
     onDaftar: () -> Unit,
+    onLupaPassword: () -> Unit,
     viewModel: LoginViewModel = viewModel(factory = LoginViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -180,7 +181,12 @@ fun LoginScreen(
                         .padding(top = 4.dp, start = 16.dp),
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            TextButton(
+                onClick = onLupaPassword,
+                enabled = !state.isLoading,
+                modifier = Modifier.align(Alignment.End),
+            ) { Text("Lupa password?") }
+            Spacer(Modifier.height(8.dp))
 
             Button(
                 onClick = {

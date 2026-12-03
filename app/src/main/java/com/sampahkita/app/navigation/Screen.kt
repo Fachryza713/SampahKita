@@ -6,6 +6,7 @@ sealed class Screen(val route: String, val judul: String) {
     data object Splash : Screen("splash", "Splash")
     data object Login : Screen("login", "Masuk")
     data object Register : Screen("register", "Daftar")
+    data object LupaPassword : Screen("lupa_password", "Lupa Password")
 
     // Nasabah
     data object Home : Screen("home", "Beranda")

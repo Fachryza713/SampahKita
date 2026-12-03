@@ -51,6 +51,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.model.KategoriSampah
+import com.sampahkita.app.ui.common.KontenUiState
+import com.sampahkita.app.ui.common.PesanKosong
+import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggalPanjang
 import com.sampahkita.app.ui.common.kategoriIcon
@@ -58,7 +61,8 @@ import com.sampahkita.app.ui.common.kategoriIcon
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KelolaKatalogScreen(viewModel: KelolaKatalogViewModel = viewModel(factory = KelolaKatalogViewModel.Factory)) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val state = uiState.dataOrNull() ?: KelolaKatalogUiState()
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) { viewModel.pesan.collect { snackbarHostState.showSnackbar(it) } }
@@ -84,42 +88,52 @@ fun KelolaKatalogScreen(viewModel: KelolaKatalogViewModel = viewModel(factory = 
             }
         },
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item {
-                Text(
-                    text = state.unit?.nama ?: "",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onBackground,
+        KontenUiState(
+            uiState = uiState,
+            onCobaLagi = viewModel::cobaLagi,
+            modifier = Modifier.padding(innerPadding),
+            kosong = {
+                PesanKosong(
+                    judul = "Belum ada kategori",
+                    deskripsi = "Isi data awal lewat tombol \"Isi Data Awal\" di Profil.",
                 )
-                Text(
-                    text = "Harga per kg · ${formatTanggalPanjang()}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (state.adaPerubahan) {
+            },
+        ) { state ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item {
                     Text(
-                        text = "Ada perubahan yang belum disimpan.",
+                        text = state.unit?.nama ?: "",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    Text(
+                        text = "Harga per kg · ${formatTanggalPanjang()}",
                         style = MaterialTheme.typography.bodySmall,
-                        // tertiary (kuning) tidak terbaca sebagai teks di latar terang.
-                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                        modifier = Modifier.padding(top = 4.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (state.adaPerubahan) {
+                        Text(
+                            text = "Ada perubahan yang belum disimpan.",
+                            style = MaterialTheme.typography.bodySmall,
+                            // tertiary (kuning) tidak terbaca sebagai teks di latar terang.
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                }
+                items(state.kategori, key = { it.id }) { k ->
+                    HargaItem(
+                        kategori = k,
+                        hargaBaru = state.draft[k.id]?.takeIf { it != k.hargaPerKg },
+                        onEdit = { viewModel.mulaiEdit(k) },
                     )
                 }
-                Spacer(Modifier.height(4.dp))
-            }
-            items(state.kategori, key = { it.id }) { k ->
-                HargaItem(
-                    kategori = k,
-                    hargaBaru = state.draft[k.id]?.takeIf { it != k.hargaPerKg },
-                    onEdit = { viewModel.mulaiEdit(k) },
-                )
             }
         }
     }

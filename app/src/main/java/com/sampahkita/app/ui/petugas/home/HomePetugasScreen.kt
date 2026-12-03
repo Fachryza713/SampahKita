@@ -36,6 +36,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sampahkita.app.ui.common.KontenUiState
+import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatKg
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
@@ -53,7 +55,8 @@ fun HomePetugasScreen(
     onLihatSemuaPencairan: () -> Unit,
     viewModel: HomePetugasViewModel = viewModel(factory = HomePetugasViewModel.Factory),
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val judul = uiState.dataOrNull()
 
     Scaffold(
         topBar = {
@@ -61,7 +64,7 @@ fun HomePetugasScreen(
                 title = {
                     Column {
                         Text(
-                            text = "Halo, ${state.petugas?.nama?.substringBefore(' ') ?: "Petugas"} 👋",
+                            text = "Halo, ${judul?.petugas?.nama?.substringBefore(' ') ?: "Petugas"} 👋",
                             style = MaterialTheme.typography.titleLarge,
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -73,7 +76,7 @@ fun HomePetugasScreen(
                             )
                             Spacer(Modifier.width(4.dp))
                             Text(
-                                text = state.unit?.nama ?: "Unit Bank Sampah",
+                                text = judul?.unit?.nama ?: "Unit Bank Sampah",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -86,81 +89,85 @@ fun HomePetugasScreen(
             )
         },
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                        Text("Statistik hari ini", style = MaterialTheme.typography.labelLarge)
-                        Spacer(Modifier.height(12.dp))
-                        Row {
-                            Stat("Setoran", "${state.stat.jumlahSetoran}", Modifier.weight(1f))
-                            Stat("Total berat", formatKg(state.stat.totalKg), Modifier.weight(1f))
-                            Stat("Dibayarkan", formatRupiah(state.stat.totalRupiah), Modifier.weight(1.3f))
+        KontenUiState(
+            uiState = uiState,
+            onCobaLagi = viewModel::cobaLagi,
+            modifier = Modifier.padding(innerPadding),
+        ) { state ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                            Text("Statistik hari ini", style = MaterialTheme.typography.labelLarge)
+                            Spacer(Modifier.height(12.dp))
+                            Row {
+                                Stat("Setoran", "${state.stat.jumlahSetoran}", Modifier.weight(1f))
+                                Stat("Total berat", formatKg(state.stat.totalKg), Modifier.weight(1f))
+                                Stat("Dibayarkan", formatRupiah(state.stat.totalRupiah), Modifier.weight(1.3f))
+                            }
                         }
                     }
                 }
-            }
-            item {
-                Button(
-                    onClick = onScan,
-                    contentPadding = PaddingValues(vertical = 20.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(32.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Text("Scan QR Nasabah", style = MaterialTheme.typography.titleMedium)
-                }
-            }
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                    Text(
-                        text = "Pencairan menunggu validasi",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = onLihatSemuaPencairan) { Text("Lihat semua") }
-                }
-            }
-            if (state.pengajuan.isEmpty()) {
                 item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Outlined.CheckCircle,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "Tidak ada pengajuan yang menunggu.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    Button(
+                        onClick = onScan,
+                        contentPadding = PaddingValues(vertical = 20.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(32.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text("Scan QR Nasabah", style = MaterialTheme.typography.titleMedium)
                     }
                 }
-            } else {
-                items(state.pengajuan.take(MAKS_PENGAJUAN_DI_BERANDA), key = { it.transaksi.id }) {
-                    PengajuanRingkas(it)
-                }
-                if (state.pengajuan.size > MAKS_PENGAJUAN_DI_BERANDA) {
-                    item {
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                         Text(
-                            text = "+${state.pengajuan.size - MAKS_PENGAJUAN_DI_BERANDA} pengajuan lainnya",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = "Pencairan menunggu validasi",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.weight(1f),
                         )
+                        TextButton(onClick = onLihatSemuaPencairan) { Text("Lihat semua") }
+                    }
+                }
+                if (state.pengajuan.isEmpty()) {
+                    item {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Outlined.CheckCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "Tidak ada pengajuan yang menunggu.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                } else {
+                    items(state.pengajuan.take(MAKS_PENGAJUAN_DI_BERANDA), key = { it.transaksi.id }) {
+                        PengajuanRingkas(it)
+                    }
+                    if (state.pengajuan.size > MAKS_PENGAJUAN_DI_BERANDA) {
+                        item {
+                            Text(
+                                text = "+${state.pengajuan.size - MAKS_PENGAJUAN_DI_BERANDA} pengajuan lainnya",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }

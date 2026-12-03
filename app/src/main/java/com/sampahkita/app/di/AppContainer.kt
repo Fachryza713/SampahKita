@@ -17,11 +17,19 @@ import com.sampahkita.app.data.fake.FakeKategoriRepository
 import com.sampahkita.app.data.fake.FakeTiketRepository
 import com.sampahkita.app.data.fake.FakeTransaksiRepository
 import com.sampahkita.app.data.fake.FakeUserRepository
+import com.sampahkita.app.data.lokasi.LokasiProvider
 import com.sampahkita.app.data.preferences.ThemePreferences
 import com.sampahkita.app.data.remote.FirebaseAuthRepository
+import com.sampahkita.app.data.remote.FirestoreBankSampahRepository
+import com.sampahkita.app.data.remote.FirestoreKategoriRepository
+import com.sampahkita.app.data.remote.FirestorePencairanRepository
+import com.sampahkita.app.data.remote.FirestoreTiketRepository
+import com.sampahkita.app.data.remote.FirestoreTransaksiRepository
+import com.sampahkita.app.data.remote.FirestoreUserRepository
 import com.sampahkita.app.data.remote.seedIfEmpty
 import com.sampahkita.app.data.repository.BankSampahRepository
 import com.sampahkita.app.data.repository.KategoriRepository
+import com.sampahkita.app.data.repository.PencairanRepository
 import com.sampahkita.app.data.repository.TiketRepository
 import com.sampahkita.app.data.repository.TransaksiRepository
 import com.sampahkita.app.data.repository.UserRepository
@@ -33,8 +41,7 @@ import kotlinx.coroutines.SupervisorJob
  * true = semua repository memakai data palsu ([com.sampahkita.app.data.dummy.DummyData]) di memori,
  * termasuk login dengan akun demo `nasabah` / `petugas` (123456).
  *
- * false = repository yang sudah punya implementasi Firebase memakainya: AuthRepository (fitur 13).
- * Repository lain tetap palsu sampai implementasi Firestore-nya dibuat (fitur 15).
+ * false = Firebase Auth + Cloud Firestore untuk semua data (fitur 15).
  * Selama google-services.json belum ada, data palsu tetap dipakai apa pun nilai flag ini.
  */
 const val USE_FAKE_DATA = false
@@ -64,17 +71,21 @@ class AppContainer(context: Context) {
     /** Umur = umur aplikasi; dipakai untuk membagikan listener Firebase ke semua layar. */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    // Fitur 15: jika !pakaiDataPalsu → implementasi Firestore untuk repository di bawah ini.
-    val userRepository: UserRepository = FakeUserRepository()
-    val authRepository: AuthRepository = if (pakaiDataPalsu) {
-        FakeAuthRepository(userRepository)
-    } else {
-        FirebaseAuthRepository(firebaseAuth, firestore, appScope)
-    }
-    val kategoriRepository: KategoriRepository = FakeKategoriRepository()
-    val bankSampahRepository: BankSampahRepository = FakeBankSampahRepository()
-    val transaksiRepository: TransaksiRepository = FakeTransaksiRepository()
-    val tiketRepository: TiketRepository = FakeTiketRepository()
+    /** Lokasi HP untuk menghitung jarak ke Bank Sampah (jika izin diberikan). */
+    val lokasiProvider = LokasiProvider(appContext)
+
+    /** Satu set repository palsu yang saling terhubung; null jika memakai Firebase. */
+    private val palsu: DataPalsu? = if (pakaiDataPalsu) DataPalsu() else null
+
+    val userRepository: UserRepository = palsu?.users ?: FirestoreUserRepository(firestore)
+    val authRepository: AuthRepository = palsu?.auth ?: FirebaseAuthRepository(firebaseAuth, firestore, appScope)
+    val kategoriRepository: KategoriRepository =
+        palsu?.kategori ?: FirestoreKategoriRepository(firestore, uidSaatIni = { firebaseAuth.currentUser?.uid })
+    val bankSampahRepository: BankSampahRepository =
+        palsu?.bankSampah ?: FirestoreBankSampahRepository(firestore, lokasiProvider)
+    val transaksiRepository: TransaksiRepository = palsu?.transaksi ?: FirestoreTransaksiRepository(firestore)
+    val pencairanRepository: PencairanRepository = palsu?.transaksi ?: FirestorePencairanRepository(firestore)
+    val tiketRepository: TiketRepository = palsu?.tiket ?: FirestoreTiketRepository(firestore)
 
     /**
      * Tulis kategori dan Bank Sampah awal ke Firestore (tombol debug "Isi Data Awal" di Profil petugas).
@@ -89,3 +100,13 @@ class AppContainer(context: Context) {
 /** Ambil [AppContainer] di dalam `viewModelFactory { initializer { ... } }`. */
 fun CreationExtras.appContainer(): AppContainer =
     (this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as SampahKitaApp).container
+
+/** Repository palsu yang berbagi data: setoran/pencairan mengubah saldo user yang sama. */
+private class DataPalsu {
+    val users = FakeUserRepository()
+    val auth = FakeAuthRepository(users)
+    val kategori = FakeKategoriRepository()
+    val bankSampah = FakeBankSampahRepository()
+    val transaksi = FakeTransaksiRepository(users)
+    val tiket = FakeTiketRepository(users, transaksi, kategori)
+}

@@ -1,12 +1,14 @@
 package com.sampahkita.app.ui.petugas
 
+import com.sampahkita.app.data.dummy.DummyData
+import com.sampahkita.app.data.fake.FakeKategoriRepository
+import com.sampahkita.app.data.fake.FakeTransaksiRepository
+import com.sampahkita.app.data.fake.FakeUserRepository
 import com.sampahkita.app.data.model.ItemSetor
 import com.sampahkita.app.data.model.StatusTiket
 import com.sampahkita.app.data.model.StatusTransaksi
 import com.sampahkita.app.data.model.TiketSetor
-import com.sampahkita.app.data.fake.FakeKategoriRepository
-import com.sampahkita.app.data.fake.FakeTransaksiRepository
-import com.sampahkita.app.data.fake.FakeUserRepository
+import com.sampahkita.app.data.repository.OperasiGagalException
 import com.sampahkita.app.ui.petugas.katalog.validasiHarga
 import com.sampahkita.app.ui.petugas.scan.parseBerat
 import com.sampahkita.app.ui.petugas.scan.periksaTiket
@@ -16,6 +18,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -59,29 +62,50 @@ class PetugasTest {
     @Test
     fun setoranTercatatDiStatistikHarian() = runBlocking {
         val repo = FakeTransaksiRepository(sekarang = { sekarang })
-        repo.catatSetoran("u-001", 7_750, listOf(ItemSetor("k-01", 1.5, 1.5), ItemSetor("k-02", 1.0, 1.0)), "bs-01", "Budi", "Setor")
-        val stat = statHarian(repo.riwayat.first(), "bs-01", LocalDate.of(2026, 11, 20))
+        repo.catatSetoran(
+            DummyData.nasabah, 7_750, listOf(ItemSetor("k-01", 1.5, 1.5), ItemSetor("k-02", 1.0, 1.0)),
+            "bs-01", "Budi", "Setor",
+        )
+        val hariIni = LocalDate.of(2026, 11, 20)
+        val stat = statHarian(repo.setoranUnit("bs-01", hariIni).first(), "bs-01", hariIni)
         assertEquals(1, stat.jumlahSetoran)
         assertEquals(2.5, stat.totalKg, 0.001)
         assertEquals(7_750L, stat.totalRupiah)
         // Unit lain tidak ikut terhitung
-        assertEquals(0, statHarian(repo.riwayat.first(), "bs-02", LocalDate.of(2026, 11, 20)).jumlahSetoran)
+        assertEquals(0, statHarian(repo.setoranUnit("bs-02", hariIni).first(), "bs-02", hariIni).jumlahSetoran)
     }
 
     @Test
     fun setujuiDanTolakHanyaUntukPengajuanMenunggu() = runBlocking {
-        val repo = FakeTransaksiRepository(sekarang = { sekarang })
-        val a = repo.ajukanPencairan("u-001", 10_000, "bs-01", "Pencairan")
-        val b = repo.ajukanPencairan("u-001", 15_000, "bs-01", "Pencairan")
-
-        assertEquals(StatusTransaksi.BERHASIL, repo.setujuiPencairan(a.id, "Budi")?.status)
-        assertNull(repo.setujuiPencairan(a.id, "Budi")) // tidak bisa disetujui dua kali
-        val ditolak = repo.tolakPencairan(b.id, "Budi", "Kas kosong")
-        assertEquals(StatusTransaksi.DITOLAK, ditolak?.status)
-        assertEquals("Kas kosong", ditolak?.alasanDitolak)
-
         val users = FakeUserRepository()
-        assertEquals(0, pengajuanMenunggu(repo.riwayat.first(), users.semuaUser.first(), emptyList()).size)
+        val repo = FakeTransaksiRepository(users, sekarang = { sekarang })
+        val bank = DummyData.bankSampah.first()
+        repo.ajukan(DummyData.nasabah, 10_000, bank)
+        repo.ajukan(DummyData.nasabah, 15_000, bank)
+        val (a, b) = repo.daftarMenunggu().first().sortedBy { it.nominal }
+        assertEquals(DummyData.nasabah.nama, pengajuanMenunggu(listOf(a), listOf(bank)).single().namaNasabah)
+
+        repo.setujui(a.id, DummyData.petugas)
+        assertEquals(DummyData.nasabah.saldo - 10_000, users.getUser(DummyData.nasabah.id)!!.saldo)
+        gagalDengan("Pengajuan sudah diproses petugas lain") { repo.setujui(a.id, DummyData.petugas) } // tidak dua kali
+
+        repo.tolak(b.id, DummyData.petugas, "Kas kosong")
+        val ditolak = repo.pengajuanSaya(DummyData.nasabah.id).first().first { it.id == b.id }
+        assertEquals(StatusTransaksi.DITOLAK, ditolak.status)
+        assertEquals("Kas kosong", ditolak.alasanDitolak)
+        assertEquals(0, pengajuanMenunggu(repo.daftarMenunggu().first(), emptyList()).size)
+    }
+
+    @Test
+    fun setujuiGagalJikaSaldoNasabahTidakCukup() = runBlocking {
+        val users = FakeUserRepository()
+        val repo = FakeTransaksiRepository(users, sekarang = { sekarang })
+        repo.ajukan(DummyData.nasabah, DummyData.nasabah.saldo + 1, DummyData.bankSampah.first())
+        val t = repo.daftarMenunggu().first().single()
+
+        gagalDengan("Saldo nasabah tidak mencukupi") { repo.setujui(t.id, DummyData.petugas) }
+        assertEquals(DummyData.nasabah.saldo, users.getUser(DummyData.nasabah.id)!!.saldo)
+        assertEquals(StatusTransaksi.MENUNGGU_VALIDASI, repo.daftarMenunggu().first().single().status)
     }
 
     @Test
@@ -97,8 +121,17 @@ class PetugasTest {
     @Test
     fun simpanHargaMengubahKatalog() = runBlocking {
         val repo = FakeKategoriRepository()
-        repo.simpanHarga("bs-01", mapOf("k-01" to 3_000L))
-        assertEquals(3_000L, repo.getKategori("bs-01").first { it.id == "k-01" }.hargaPerKg)
-        assertEquals(3_000L, repo.getKategori().first { it.id == "k-01" }.hargaPerKg)
+        repo.updateHarga("bs-01", "k-01", 3_000L)
+        assertEquals(3_000L, repo.kategori("bs-01").first().first { it.id == "k-01" }.hargaPerKg)
+        assertEquals(3_000L, repo.kategori(null).first().first { it.id == "k-01" }.hargaPerKg)
+    }
+
+    private suspend fun gagalDengan(pesan: String, blok: suspend () -> Unit) {
+        try {
+            blok()
+            fail("Seharusnya gagal: $pesan")
+        } catch (e: OperasiGagalException) {
+            assertEquals(pesan, e.message)
+        }
     }
 }

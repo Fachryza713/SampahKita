@@ -48,6 +48,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sampahkita.app.ui.common.KontenUiState
+import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
 import com.sampahkita.app.ui.petugas.PengajuanItem
@@ -55,7 +57,7 @@ import com.sampahkita.app.ui.petugas.PengajuanItem
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ValidasiPencairanScreen(viewModel: ValidasiPencairanViewModel = viewModel(factory = ValidasiPencairanViewModel.Factory)) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) { viewModel.pesan.collect { snackbarHostState.showSnackbar(it) } }
@@ -64,13 +66,14 @@ fun ValidasiPencairanScreen(viewModel: ValidasiPencairanViewModel = viewModel(fa
         topBar = { TopAppBar(title = { Text("Validasi Pencairan") }) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
-        if (state.pengajuan.isEmpty()) {
-            Kosong(Modifier.padding(innerPadding))
-        } else {
+        KontenUiState(
+            uiState = uiState,
+            onCobaLagi = viewModel::cobaLagi,
+            modifier = Modifier.padding(innerPadding),
+            kosong = { Kosong() },
+        ) { state ->
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -94,6 +97,7 @@ fun ValidasiPencairanScreen(viewModel: ValidasiPencairanViewModel = viewModel(fa
         }
     }
 
+    val state = uiState.dataOrNull() ?: return
     state.ditolak?.let { item ->
         AlertDialog(
             onDismissRequest = viewModel::batalTolak,

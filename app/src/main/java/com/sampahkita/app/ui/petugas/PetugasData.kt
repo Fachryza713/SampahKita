@@ -4,7 +4,6 @@ import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.JenisTransaksi
 import com.sampahkita.app.data.model.StatusTransaksi
 import com.sampahkita.app.data.model.Transaksi
-import com.sampahkita.app.data.model.User
 import java.time.LocalDate
 
 /** Pengajuan pencairan yang menunggu validasi, siap ditampilkan. */
@@ -23,7 +22,6 @@ data class StatHarian(
 
 fun pengajuanMenunggu(
     transaksi: List<Transaksi>,
-    users: List<User>,
     banks: List<BankSampah>,
 ): List<PengajuanItem> =
     transaksi
@@ -32,7 +30,7 @@ fun pengajuanMenunggu(
         .map { t ->
             PengajuanItem(
                 transaksi = t,
-                namaNasabah = users.firstOrNull { it.id == t.nasabahId }?.nama ?: "Nasabah",
+                namaNasabah = t.nasabahNama.ifBlank { "Nasabah" },
                 namaBank = banks.firstOrNull { it.id == t.bankSampahId }?.nama ?: "-",
             )
         }

@@ -47,10 +47,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,6 +71,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.TiketSetor
+import com.sampahkita.app.ui.common.KontenUiState
+import com.sampahkita.app.ui.common.PesanKosong
+import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatJarak
 import com.sampahkita.app.ui.common.formatKg
 import com.sampahkita.app.ui.common.formatRupiah
@@ -81,36 +87,48 @@ fun TiketSetorScreen(
     onKembaliKeBeranda: () -> Unit,
     viewModel: TiketSetorViewModel = viewModel(factory = TiketSetorViewModel.Factory),
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val tiket = state.tiketAktif
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val tiket = uiState.dataOrNull()?.tiketAktif
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(Unit) {
+        viewModel.pesan.collect { snackbarHostState.showSnackbar(it) }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(title = { Text(if (tiket == null) "Setor Sampah" else "Drop-Off Pass") })
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
-        AnimatedContent(
-            targetState = tiket,
-            contentKey = { it?.id },
+        KontenUiState(
+            uiState = uiState,
+            onCobaLagi = viewModel::cobaLagi,
             modifier = Modifier.padding(innerPadding),
-            label = "langkahTiket",
-        ) { tiketSaatIni ->
-            if (tiketSaatIni == null) {
-                FormTiket(
-                    state = state,
-                    onPilihBank = viewModel::pilihBank,
-                    onToggleKategori = viewModel::toggleKategori,
-                    onTambah = viewModel::tambah,
-                    onKurangi = viewModel::kurangi,
-                    onBuatTiket = viewModel::buatTiket,
-                )
-            } else {
-                DropOffPass(
-                    tiket = tiketSaatIni,
-                    state = state,
-                    onBatalkan = viewModel::batalkanTiket,
-                    onKembaliKeBeranda = onKembaliKeBeranda,
-                )
+            kosong = { PesanKosong(judul = "Belum ada Bank Sampah", deskripsi = "Tiket setor belum bisa dibuat.") },
+        ) { state ->
+            AnimatedContent(
+                targetState = state.tiketAktif,
+                contentKey = { it?.id },
+                label = "langkahTiket",
+            ) { tiketSaatIni ->
+                if (tiketSaatIni == null) {
+                    FormTiket(
+                        state = state,
+                        onPilihBank = viewModel::pilihBank,
+                        onToggleKategori = viewModel::toggleKategori,
+                        onTambah = viewModel::tambah,
+                        onKurangi = viewModel::kurangi,
+                        onBuatTiket = viewModel::buatTiket,
+                    )
+                } else {
+                    DropOffPass(
+                        tiket = tiketSaatIni,
+                        state = state,
+                        onBatalkan = viewModel::batalkanTiket,
+                        onKembaliKeBeranda = onKembaliKeBeranda,
+                    )
+                }
             }
         }
     }

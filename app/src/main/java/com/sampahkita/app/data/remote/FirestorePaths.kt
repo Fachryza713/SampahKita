@@ -90,6 +90,8 @@ object Field {
 
     // transaksi
     const val USER_ID = "userId"
+    const val USER_NAMA = "userNama"
+    const val PETUGAS_NAMA = "petugasNama"
     const val JENIS = "jenis"
     const val NOMINAL = "nominal"
     const val KETERANGAN = "keterangan"

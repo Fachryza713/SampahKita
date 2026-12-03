@@ -23,6 +23,7 @@ data class Transaksi(
     val bankSampahId: String? = null,
     /** Nasabah pemilik transaksi. */
     val nasabahId: String = "",
+    val nasabahNama: String = "",
     /** Diisi petugas saat pencairan ditolak. */
     val alasanDitolak: String? = null,
 )

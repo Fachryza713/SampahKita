@@ -10,17 +10,30 @@ import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.KategoriSampah
 import com.sampahkita.app.data.repository.BankSampahRepository
 import com.sampahkita.app.data.repository.KategoriRepository
+import com.sampahkita.app.data.repository.OperasiGagalException
 import com.sampahkita.app.di.appContainer
+import com.sampahkita.app.ui.common.UiState
+import com.sampahkita.app.ui.common.asUiState
+import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatRupiah
+import com.sampahkita.app.ui.common.map
+import com.sampahkita.app.ui.common.toPesanIndonesia
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 const val HARGA_MAKS: Long = 1_000_000
 
@@ -54,53 +67,76 @@ data class KelolaKatalogUiState(
     val errorInput: String? get() = validasiHarga(inputHarga)
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class KelolaKatalogViewModel(
     private val authRepository: AuthRepository,
     private val kategoriRepository: KategoriRepository,
     private val bankSampahRepository: BankSampahRepository,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(KelolaKatalogUiState())
-    val uiState: StateFlow<KelolaKatalogUiState> = _uiState.asStateFlow()
+    /** Draft harga dan dialog edit (bukan dari database). */
+    private val lokal = MutableStateFlow(KelolaKatalogUiState())
+    private val muatUlang = MutableStateFlow(0)
 
     private val _pesan = Channel<String>(Channel.BUFFERED)
     val pesan: Flow<String> = _pesan.receiveAsFlow()
 
-    init {
-        viewModelScope.launch {
-            val petugas = authRepository.currentUser.first()
-            val unit = bankSampahRepository.getBankSampah().firstOrNull { it.id == petugas?.bankSampahId }
-            val kategori = kategoriRepository.getKategori(unit?.id)
-            _uiState.update { it.copy(unit = unit, kategori = kategori) }
-        }
-    }
+    /** Harga unit petugas real-time. */
+    val uiState: StateFlow<UiState<KelolaKatalogUiState>> = combine(
+        muatUlang.flatMapLatest { dataUnit().asUiState { (_, kategori) -> kategori.isEmpty() } },
+        lokal,
+    ) { hasil, l -> hasil.map { (unit, kategori) -> l.copy(unit = unit, kategori = kategori) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
-    fun mulaiEdit(k: KategoriSampah) = _uiState.update {
+    private fun dataUnit(): Flow<Pair<BankSampah?, List<KategoriSampah>>> =
+        authRepository.currentUser.map { it?.bankSampahId }.distinctUntilChanged().flatMapLatest { unitId ->
+            if (unitId == null) {
+                flow { throw OperasiGagalException("Akun petugas belum terhubung ke Bank Sampah (bankSampahId kosong).") }
+            } else {
+                combine(
+                    bankSampahRepository.bankSampah().map { list -> list.firstOrNull { it.id == unitId } },
+                    kategoriRepository.kategori(unitId),
+                ) { unit, kategori -> unit to kategori }
+            }
+        }
+
+    fun cobaLagi() = muatUlang.update { it + 1 }
+
+    fun mulaiEdit(k: KategoriSampah) = lokal.update {
         it.copy(sedangDiedit = k, inputHarga = it.hargaTampil(k).toString())
     }
 
-    fun onInputHarga(teks: String) = _uiState.update {
+    fun onInputHarga(teks: String) = lokal.update {
         it.copy(inputHarga = teks.filter(Char::isDigit).trimStart('0').take(7))
     }
 
-    fun batalEdit() = _uiState.update { it.copy(sedangDiedit = null, inputHarga = "") }
+    fun batalEdit() = lokal.update { it.copy(sedangDiedit = null, inputHarga = "") }
 
-    fun terapkanEdit() = _uiState.update { s ->
+    fun terapkanEdit() = lokal.update { s ->
         val k = s.sedangDiedit ?: return@update s
         if (s.errorInput != null) return@update s
         s.copy(draft = s.draft + (k.id to s.inputHarga.toLong()), sedangDiedit = null, inputHarga = "")
     }
 
     fun simpan() {
-        val s = _uiState.value
+        val s = uiState.value.dataOrNull() ?: return
         val unit = s.unit ?: return
         if (!s.adaPerubahan || s.isMenyimpan) return
-        _uiState.update { it.copy(isMenyimpan = true) }
+        // Hanya harga yang benar-benar berubah.
+        val berubah = s.draft.filter { (id, harga) -> s.kategori.firstOrNull { it.id == id }?.hargaPerKg != harga }
+        lokal.update { it.copy(isMenyimpan = true) }
         viewModelScope.launch {
-            kategoriRepository.simpanHarga(unit.id, s.draft)
-            val kategori = kategoriRepository.getKategori(unit.id)
-            _uiState.update { it.copy(kategori = kategori, draft = emptyMap(), isMenyimpan = false) }
-            _pesan.send("Harga hari ini disimpan")
+            try {
+                kategoriRepository.simpanHarga(unit.id, berubah)
+                lokal.update { it.copy(draft = emptyMap()) }
+                _pesan.send("Harga hari ini disimpan")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _pesan.send("Gagal menyimpan harga: ${e.toPesanIndonesia()}")
+            } finally {
+                lokal.update { it.copy(isMenyimpan = false) }
+            }
         }
     }
 

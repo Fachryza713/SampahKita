@@ -7,22 +7,36 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.model.BankSampah
-import com.sampahkita.app.data.model.JenisTransaksi
 import com.sampahkita.app.data.model.StatusTransaksi
 import com.sampahkita.app.data.model.Transaksi
+import com.sampahkita.app.data.model.User
 import com.sampahkita.app.data.repository.BankSampahRepository
-import com.sampahkita.app.data.repository.TransaksiRepository
+import com.sampahkita.app.data.repository.OperasiGagalException
+import com.sampahkita.app.data.repository.PencairanRepository
 import com.sampahkita.app.di.appContainer
+import com.sampahkita.app.ui.common.UiState
+import com.sampahkita.app.ui.common.asUiState
+import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatRupiah
+import com.sampahkita.app.ui.common.map
+import com.sampahkita.app.ui.common.toPesanIndonesia
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 /** Nominal minimal satu kali pencairan. Ubah di sini saja. */
 const val MIN_PENCAIRAN: Long = 10_000
@@ -65,71 +79,103 @@ data class PencairanUiState(
     val bisaAjukan: Boolean get() = error == null && bankTerpilih != null && !isMengirim
 }
 
+/** Bagian layar pencairan yang berasal dari database. */
+private data class DataPencairan(
+    val user: User?,
+    val pengajuan: List<Transaksi>,
+    val bankList: List<BankSampah>,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
 class PencairanViewModel(
     private val authRepository: AuthRepository,
     private val bankSampahRepository: BankSampahRepository,
-    private val transaksiRepository: TransaksiRepository,
+    private val pencairanRepository: PencairanRepository,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(PencairanUiState())
-    val uiState: StateFlow<PencairanUiState> = _uiState.asStateFlow()
+    /** Isian form (bukan dari database). */
+    private val lokal = MutableStateFlow(PencairanUiState())
+    private val muatUlang = MutableStateFlow(0)
 
     private val _pesan = Channel<String>(Channel.BUFFERED)
     /** Pesan sekali tampil untuk Snackbar. */
     val pesan: Flow<String> = _pesan.receiveAsFlow()
 
-    init {
-        viewModelScope.launch {
-            val user = authRepository.currentUser.first()
-            val bankList = bankSampahRepository.getBankSampah()
-            _uiState.update {
-                it.copy(saldo = user?.saldo ?: 0, bankList = bankList, bankTerpilih = bankList.firstOrNull())
-            }
+    /** Saldo dan status pengajuan real-time: persetujuan petugas langsung terlihat. */
+    val uiState: StateFlow<UiState<PencairanUiState>> = combine(
+        muatUlang.flatMapLatest { dataPencairan().asUiState() },
+        lokal,
+    ) { hasil, l ->
+        hasil.map { d ->
+            l.copy(
+                saldo = d.user?.saldo ?: 0,
+                pengajuan = d.pengajuan,
+                bankList = d.bankList,
+                bankTerpilih = d.bankList.firstOrNull { it.id == l.bankTerpilih?.id } ?: d.bankList.firstOrNull(),
+            )
         }
-        viewModelScope.launch {
-            val nasabahId = authRepository.currentUser.first()?.id.orEmpty()
-            transaksiRepository.riwayatNasabah(nasabahId).collect { list ->
-                _uiState.update { s -> s.copy(pengajuan = list.filter { it.jenis == JenisTransaksi.PENCAIRAN }) }
-            }
-        }
-    }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
-    fun onNominalChange(teks: String) = _uiState.update {
+    private fun dataPencairan(): Flow<DataPencairan> =
+        authRepository.currentUser.map { it?.id }.distinctUntilChanged().flatMapLatest { uid ->
+            combine(
+                authRepository.currentUser,
+                if (uid == null) flowOf(emptyList()) else pencairanRepository.pengajuanSaya(uid),
+                bankSampahRepository.bankSampah(),
+            ) { user, pengajuan, bankList -> DataPencairan(user, pengajuan, bankList) }
+        }
+
+    /** Form lengkap (saldo, pengajuan, bank) saat ini. */
+    private val sekarang: PencairanUiState? get() = uiState.value.dataOrNull()
+
+    fun cobaLagi() = muatUlang.update { it + 1 }
+
+    fun onNominalChange(teks: String) = lokal.update {
         it.copy(inputNominal = teks.filter(Char::isDigit).trimStart('0').take(9), tampilkanError = true)
     }
 
-    fun pilihNominalCepat(nominal: Long) = _uiState.update {
+    fun pilihNominalCepat(nominal: Long) = lokal.update {
         it.copy(inputNominal = nominal.toString(), tampilkanError = true)
     }
 
-    fun pilihSemuaSaldo() = _uiState.update {
-        it.copy(inputNominal = it.saldoTersedia.takeIf { s -> s > 0 }?.toString().orEmpty(), tampilkanError = true)
+    fun pilihSemuaSaldo() {
+        val tersedia = sekarang?.saldoTersedia ?: return
+        lokal.update {
+            it.copy(inputNominal = tersedia.takeIf { s -> s > 0 }?.toString().orEmpty(), tampilkanError = true)
+        }
     }
 
-    fun pilihBank(bank: BankSampah) = _uiState.update { it.copy(bankTerpilih = bank) }
+    fun pilihBank(bank: BankSampah) = lokal.update { it.copy(bankTerpilih = bank) }
 
     /** Tombol "Ajukan Pencairan": validasi dulu, lalu tampilkan dialog konfirmasi. */
-    fun mintaKonfirmasi() = _uiState.update {
-        if (it.bisaAjukan) it.copy(konfirmasi = true) else it.copy(tampilkanError = true)
+    fun mintaKonfirmasi() {
+        val bisa = sekarang?.bisaAjukan == true
+        lokal.update { if (bisa) it.copy(konfirmasi = true) else it.copy(tampilkanError = true) }
     }
 
-    fun batalKonfirmasi() = _uiState.update { it.copy(konfirmasi = false) }
+    fun batalKonfirmasi() = lokal.update { it.copy(konfirmasi = false) }
 
     fun ajukan() {
-        val s = _uiState.value
+        val s = sekarang ?: return
         val nominal = s.nominal ?: return
         val bank = s.bankTerpilih ?: return
+        // Cek di HP: nominal ≤ saldo − pengajuan yang masih menunggu (lihat saldoTersedia).
         if (!s.bisaAjukan) return
-        _uiState.update { it.copy(konfirmasi = false, isMengirim = true) }
+        lokal.update { it.copy(konfirmasi = false, isMengirim = true) }
         viewModelScope.launch {
-            transaksiRepository.ajukanPencairan(
-                nasabahId = authRepository.currentUser.first()?.id.orEmpty(),
-                nominal = nominal,
-                bankSampahId = bank.id,
-                keterangan = "Pencairan tunai di ${bank.nama}",
-            )
-            _uiState.update { it.copy(isMengirim = false, inputNominal = "", tampilkanError = false) }
-            _pesan.send("Pengajuan ${formatRupiah(nominal)} terkirim. Menunggu validasi petugas.")
+            try {
+                val nasabah = authRepository.currentUser.first()
+                    ?: throw OperasiGagalException("Sesi berakhir, silakan masuk lagi")
+                pencairanRepository.ajukan(nasabah, nominal, bank)
+                lokal.update { it.copy(inputNominal = "", tampilkanError = false) }
+                _pesan.send("Pengajuan ${formatRupiah(nominal)} terkirim. Menunggu validasi petugas.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _pesan.send("Gagal mengajukan: ${e.toPesanIndonesia()}")
+            } finally {
+                lokal.update { it.copy(isMengirim = false) }
+            }
         }
     }
 
@@ -140,7 +186,7 @@ class PencairanViewModel(
                 PencairanViewModel(
                     authRepository = c.authRepository,
                     bankSampahRepository = c.bankSampahRepository,
-                    transaksiRepository = c.transaksiRepository,
+                    pencairanRepository = c.pencairanRepository,
                 )
             }
         }

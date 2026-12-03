@@ -6,19 +6,17 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.sampahkita.app.data.auth.AuthRepository
-import com.sampahkita.app.data.model.ItemSetor
 import com.sampahkita.app.data.model.KategoriSampah
 import com.sampahkita.app.data.model.StatusTiket
 import com.sampahkita.app.data.model.TiketSetor
 import com.sampahkita.app.data.repository.BankSampahRepository
 import com.sampahkita.app.data.repository.KategoriRepository
+import com.sampahkita.app.data.repository.OperasiGagalException
 import com.sampahkita.app.data.repository.TiketRepository
-import com.sampahkita.app.data.repository.TransaksiRepository
-import com.sampahkita.app.data.repository.UserRepository
 import com.sampahkita.app.di.appContainer
 import com.sampahkita.app.ui.common.formatAngkaKg
-import com.sampahkita.app.ui.common.formatKg
 import com.sampahkita.app.ui.common.formatTanggal
+import com.sampahkita.app.ui.common.toPesanIndonesia
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,6 +25,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToLong
 
 const val MAKS_BERAT_KG = 100.0
@@ -106,10 +105,8 @@ data class ScanUiState(
 
 class ScanViewModel(
     private val authRepository: AuthRepository,
-    private val userRepository: UserRepository,
     private val kategoriRepository: KategoriRepository,
     private val bankSampahRepository: BankSampahRepository,
-    private val transaksiRepository: TransaksiRepository,
     private val tiketRepository: TiketRepository,
 ) : ViewModel() {
 
@@ -124,30 +121,40 @@ class ScanViewModel(
             _uiState.update { it.copy(hasil = HasilScan.Gagal("Masukkan kode tiket terlebih dahulu.")) }
             return
         }
+        if (_uiState.value.isMencari) return
         _uiState.update { it.copy(isMencari = true) }
         viewModelScope.launch {
-            val petugas = authRepository.currentUser.first()
-            val tiket = tiketRepository.cariByKode(kode)
-            val banks = bankSampahRepository.getBankSampah()
-            val error = periksaTiket(
-                tiket = tiket,
-                kode = kode,
-                unitBankId = petugas?.bankSampahId,
-                namaBankTiket = banks.firstOrNull { it.id == tiket?.bankSampahId }?.nama,
-                sekarang = LocalDateTime.now(),
-            )
-            if (tiket == null || error != null) {
-                _uiState.update { it.copy(isMencari = false, hasil = HasilScan.Gagal(error.orEmpty())) }
-                return@launch
+            val hasil = try {
+                val petugas = authRepository.currentUser.first()
+                val tiket = tiketRepository.cariByKode(kode)
+                val banks = bankSampahRepository.bankSampah().first()
+                val error = periksaTiket(
+                    tiket = tiket,
+                    kode = kode,
+                    unitBankId = petugas?.bankSampahId,
+                    namaBankTiket = banks.firstOrNull { it.id == tiket?.bankSampahId }?.nama,
+                    sekarang = LocalDateTime.now(),
+                )
+                if (tiket == null || error != null) {
+                    HasilScan.Gagal(error.orEmpty())
+                } else {
+                    // Harga hari ini di unit tiket, untuk pratinjau total.
+                    val kategori = kategoriRepository.kategori(tiket.bankSampahId).first()
+                    HasilScan.Ditemukan(tiket, tiket.nasabahNama.ifBlank { "Nasabah" }, kategori)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                HasilScan.Gagal(e.toPesanIndonesia())
             }
-            val nasabah = userRepository.getUser(tiket.nasabahId)
-            val kategori = kategoriRepository.getKategori(tiket.bankSampahId)
             _uiState.update {
                 it.copy(
                     isMencari = false,
-                    hasil = HasilScan.Ditemukan(tiket, nasabah?.nama ?: "Nasabah", kategori),
+                    hasil = hasil,
                     // Isi awal dengan perkiraan berat; petugas mengganti dengan hasil timbangan.
-                    beratInput = tiket.items.associate { i -> i.kategoriId to formatAngkaKg(i.perkiraanKg) },
+                    beratInput = (hasil as? HasilScan.Ditemukan)?.tiket?.items
+                        ?.associate { i -> i.kategoriId to formatAngkaKg(i.perkiraanKg) }
+                        .orEmpty(),
                 )
             }
         }
@@ -165,40 +172,19 @@ class ScanViewModel(
         if (s.isMenyimpan) return
         _uiState.update { it.copy(isMenyimpan = true) }
         viewModelScope.launch {
-            // Cek ulang: tiket mungkin sudah dipakai/dibatalkan sejak dicari.
-            val terbaru = tiketRepository.cariByKode(d.tiket.kodeQr)
-            if (terbaru?.status != StatusTiket.MENUNGGU) {
-                _uiState.update {
-                    it.copy(isMenyimpan = false, hasil = HasilScan.Gagal("Status tiket berubah. Silakan cari ulang."))
-                }
-                return@launch
+            val hasil = try {
+                val petugas = authRepository.currentUser.first()
+                    ?: throw OperasiGagalException("Sesi berakhir, silakan masuk lagi")
+                // Satu transaksi Firestore: cek status tiket, tambah saldo, catat transaksi & notifikasi.
+                // Jika petugas lain lebih dulu, gagal dengan "Tiket sudah dipakai".
+                val setoran = tiketRepository.konfirmasiSetoran(d.tiket.id, berat, petugas)
+                HasilScan.Sukses(setoran.kode, setoran.namaNasabah, setoran.totalKg, setoran.total)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                HasilScan.Gagal(e.toPesanIndonesia())
             }
-            val petugas = authRepository.currentUser.first()
-            val nominal = s.total
-            val totalKg = berat.values.sum()
-            val rincian = d.tiket.items.map { ItemSetor(it.kategoriId, it.perkiraanKg, berat[it.kategoriId]) }
-            val keterangan = "Setor " + rincian.joinToString(" & ") { item ->
-                val nama = d.kategori.firstOrNull { it.id == item.kategoriId }?.nama ?: item.kategoriId
-                "$nama ${formatKg(item.beratAktualKg ?: item.perkiraanKg)}"
-            }
-
-            tiketRepository.selesaikan(d.tiket.id, berat)
-            transaksiRepository.catatSetoran(
-                nasabahId = d.tiket.nasabahId,
-                nominal = nominal,
-                rincian = rincian,
-                bankSampahId = d.tiket.bankSampahId,
-                petugas = petugas?.nama ?: "Petugas",
-                keterangan = keterangan,
-            )
-            userRepository.ubahSaldo(d.tiket.nasabahId, nominal, totalKg)
-
-            _uiState.update {
-                it.copy(
-                    isMenyimpan = false,
-                    hasil = HasilScan.Sukses(d.tiket.kodeQr, d.namaNasabah, totalKg, nominal),
-                )
-            }
+            _uiState.update { it.copy(isMenyimpan = false, hasil = hasil) }
         }
     }
 
@@ -211,10 +197,8 @@ class ScanViewModel(
                 val c = appContainer()
                 ScanViewModel(
                     authRepository = c.authRepository,
-                    userRepository = c.userRepository,
                     kategoriRepository = c.kategoriRepository,
                     bankSampahRepository = c.bankSampahRepository,
-                    transaksiRepository = c.transaksiRepository,
                     tiketRepository = c.tiketRepository,
                 )
             }

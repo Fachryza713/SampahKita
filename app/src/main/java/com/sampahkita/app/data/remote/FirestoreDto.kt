@@ -13,7 +13,8 @@ import com.google.firebase.firestore.ServerTimestamp
  * - Properti ber-@DocumentId diisi dari id dokumen saat dibaca dan TIDAK ikut ditulis.
  * - Properti ber-@ServerTimestamp yang bernilai null diisi waktu server saat ditulis.
  *   Untuk update sebagian, pakai `update(Field.X, ...)` agar createdAt tidak tertimpa.
- * - Saldo hanya boleh berubah di dalam `runTransaction` (fitur 15).
+ * - Saldo hanya boleh berubah di dalam `runTransaction` (lihat FirestoreTiketRepository &
+ *   FirestorePencairanRepository).
  */
 
 /** users/{uid} */
@@ -100,7 +101,7 @@ data class ItemTiketDto(
 /** tiket/{tiketId} */
 data class TiketDto(
     @DocumentId val id: String = "",
-    /** Contoh "SK-20261201-0001". */
+    /** Contoh "SK-20261201-A7K2"; sama dengan id dokumen. */
     val kode: String = "",
     val nasabahId: String = "",
     val nasabahNama: String = "",
@@ -121,6 +122,8 @@ data class TiketDto(
 data class TransaksiDto(
     @DocumentId val id: String = "",
     val userId: String = "",
+    /** Nama nasabah saat transaksi dibuat (petugas tidak perlu membaca users/{userId}). */
+    val userNama: String = "",
     /** "SETOR" | "PENCAIRAN" */
     val jenis: String = "SETOR",
     val nominal: Long = 0,
@@ -130,7 +133,11 @@ data class TransaksiDto(
     val tiketId: String? = null,
     val bankSampahId: String = "",
     val petugasId: String? = null,
+    /** Nama petugas yang memproses (nasabah tidak boleh membaca users/{petugasId}). */
+    val petugasNama: String? = null,
     val alasanTolak: String? = null,
+    /** Khusus SETOR: salinan item tiket dengan berat aktual, harga, dan subtotal. */
+    val items: List<ItemTiketDto> = emptyList(),
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )

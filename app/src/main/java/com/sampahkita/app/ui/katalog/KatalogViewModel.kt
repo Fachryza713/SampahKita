@@ -10,12 +10,22 @@ import com.sampahkita.app.data.model.KategoriSampah
 import com.sampahkita.app.data.repository.BankSampahRepository
 import com.sampahkita.app.data.repository.KategoriRepository
 import com.sampahkita.app.di.appContainer
+import com.sampahkita.app.ui.common.UiState
+import com.sampahkita.app.ui.common.asUiState
 import com.sampahkita.app.ui.common.formatAngkaKg
+import com.sampahkita.app.ui.common.map
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlin.math.roundToLong
 
 const val LANGKAH_KG = 0.5
@@ -41,29 +51,45 @@ data class KatalogUiState(
         get() = berat.filterValues { it > 0.0 }
 }
 
+/** Bagian layar katalog yang berasal dari database. */
+private data class DataKatalog(
+    val bankList: List<BankSampah>,
+    val bankTerpilih: BankSampah?,
+    val kategori: List<KategoriSampah>,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
 class KatalogViewModel(
     private val kategoriRepository: KategoriRepository,
     private val bankSampahRepository: BankSampahRepository,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(KatalogUiState())
-    val uiState: StateFlow<KatalogUiState> = _uiState.asStateFlow()
+    /** Isian simulasi (bukan dari database). */
+    private val lokal = MutableStateFlow(KatalogUiState())
+    private val bankDipilihId = MutableStateFlow<String?>(null)
+    private val muatUlang = MutableStateFlow(0)
 
-    init {
-        viewModelScope.launch {
-            val bankList = bankSampahRepository.getBankSampah()
-            _uiState.update { it.copy(bankList = bankList) }
-            bankList.firstOrNull()?.let { pilihBank(it) }
-        }
+    /** Daftar bank & harga real-time: harga baru dari petugas langsung terlihat. */
+    val uiState: StateFlow<UiState<KatalogUiState>> = combine(
+        muatUlang.flatMapLatest { dataKatalog().asUiState { it.bankList.isEmpty() || it.kategori.isEmpty() } },
+        lokal,
+    ) { hasil, l ->
+        hasil.map { d -> l.copy(bankList = d.bankList, bankTerpilih = d.bankTerpilih, kategori = d.kategori) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
+
+    private fun dataKatalog(): Flow<DataKatalog> {
+        val banks = bankSampahRepository.bankSampah()
+        val terpilih = combine(banks, bankDipilihId) { list, id -> list.firstOrNull { it.id == id } ?: list.firstOrNull() }
+        val kategori = terpilih.map { it?.id }.distinctUntilChanged()
+            .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else kategoriRepository.kategori(id) }
+        return combine(banks, terpilih, kategori) { list, bank, k -> DataKatalog(list, bank, k) }
     }
 
     fun pilihBank(bank: BankSampah) {
-        _uiState.update { it.copy(bankTerpilih = bank) }
-        viewModelScope.launch {
-            val kategori = kategoriRepository.getKategori(bank.id)
-            _uiState.update { it.copy(kategori = kategori) }
-        }
+        bankDipilihId.value = bank.id
     }
+
+    fun cobaLagi() = muatUlang.update { it + 1 }
 
     fun tambah(kategoriId: String) = ubahBerat(kategoriId) { it + LANGKAH_KG }
 
@@ -75,7 +101,7 @@ class KatalogViewModel(
         val angka = bersih.replace(',', '.').toDoubleOrNull() ?: 0.0
         val melebihi = angka > MAKS_KG
         val berat = angka.coerceIn(0.0, MAKS_KG)
-        _uiState.update { s ->
+        lokal.update { s ->
             s.copy(
                 berat = s.berat + (kategoriId to berat),
                 inputTeks = s.inputTeks + (kategoriId to if (melebihi) formatAngkaKg(MAKS_KG) else bersih),
@@ -84,10 +110,10 @@ class KatalogViewModel(
         }
     }
 
-    fun reset() = _uiState.update { it.copy(berat = emptyMap(), inputTeks = emptyMap(), melebihiMaks = emptySet()) }
+    fun reset() = lokal.update { it.copy(berat = emptyMap(), inputTeks = emptyMap(), melebihiMaks = emptySet()) }
 
     private fun ubahBerat(kategoriId: String, ubah: (Double) -> Double) {
-        _uiState.update { s ->
+        lokal.update { s ->
             val baru = ubah(s.berat[kategoriId] ?: 0.0).coerceIn(0.0, MAKS_KG)
             s.copy(
                 berat = s.berat + (kategoriId to baru),

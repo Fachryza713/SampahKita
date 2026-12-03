@@ -1,5 +1,7 @@
 package com.sampahkita.app.ui.peta
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,6 +53,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -65,6 +68,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sampahkita.app.data.lokasi.LokasiProvider
+import com.sampahkita.app.ui.common.PesanError
+import com.sampahkita.app.ui.common.PesanKosong
+import com.sampahkita.app.ui.common.SkeletonBox
+import com.sampahkita.app.ui.common.UiState
+import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatJarak
 import kotlinx.coroutines.launch
 
@@ -74,8 +83,22 @@ fun PetaScreen(
     onSetorKeSini: (bankSampahId: String) -> Unit,
     viewModel: PetaViewModel = viewModel(factory = PetaViewModel.Factory),
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val state = uiState.dataOrNull() ?: PetaUiState()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // Jarak ke Bank Sampah dihitung di HP jika izin lokasi diberikan; tanpa izin daftar urut nama.
+    val izinLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { hasil ->
+        if (hasil.values.any { it }) viewModel.perbaruiLokasi()
+    }
+    LaunchedEffect(Unit) {
+        if (viewModel.izinLokasiDiberikan()) {
+            viewModel.perbaruiLokasi()
+        } else if (!viewModel.sudahMintaIzinLokasi) {
+            viewModel.tandaiSudahMintaIzin()
+            izinLauncher.launch(LokasiProvider.IZIN_LOKASI)
+        }
+    }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
 
@@ -120,6 +143,7 @@ fun PetaScreen(
                             }
                         },
                         singleLine = true,
+                        enabled = uiState is UiState.Success,
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -135,16 +159,31 @@ fun PetaScreen(
                         FilterChipSederhana("Buka Sekarang", state.filterBukaSekarang, viewModel::toggleBukaSekarang)
                     }
                 }
-                val hasil = state.hasil
-                if (hasil.isEmpty() && state.semua.isNotEmpty()) {
-                    item { HasilKosong() }
-                } else {
-                    items(hasil, key = { it.bank.id }) { item ->
-                        BankSampahCard(
-                            item = item,
-                            onClick = { viewModel.pilih(item) },
-                            modifier = Modifier.padding(horizontal = 16.dp),
+                when (uiState) {
+                    UiState.Loading -> items(3) {
+                        SkeletonBox(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(96.dp))
+                    }
+                    UiState.Empty -> item {
+                        PesanKosong(
+                            judul = "Belum ada Bank Sampah",
+                            deskripsi = "Data Bank Sampah belum diisi.",
+                            ikon = Icons.Outlined.Storefront,
                         )
+                    }
+                    is UiState.Error -> item { PesanError((uiState as UiState.Error).pesan, viewModel::cobaLagi) }
+                    is UiState.Success -> {
+                        val hasil = state.hasil
+                        if (hasil.isEmpty()) {
+                            item { HasilKosong() }
+                        } else {
+                            items(hasil, key = { it.bank.id }) { item ->
+                                BankSampahCard(
+                                    item = item,
+                                    onClick = { viewModel.pilih(item) },
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }

@@ -7,21 +7,29 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.model.BankSampah
+import com.sampahkita.app.data.model.Role
 import com.sampahkita.app.data.model.User
 import com.sampahkita.app.data.repository.BankSampahRepository
+import com.sampahkita.app.data.repository.PencairanRepository
 import com.sampahkita.app.data.repository.TransaksiRepository
-import com.sampahkita.app.data.repository.UserRepository
 import com.sampahkita.app.di.appContainer
+import com.sampahkita.app.ui.common.UiState
+import com.sampahkita.app.ui.common.asUiState
 import com.sampahkita.app.ui.petugas.PengajuanItem
 import com.sampahkita.app.ui.petugas.StatHarian
 import com.sampahkita.app.ui.petugas.pengajuanMenunggu
 import com.sampahkita.app.ui.petugas.statHarian
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.update
 import java.time.LocalDate
 
 data class HomePetugasUiState(
@@ -32,32 +40,40 @@ data class HomePetugasUiState(
     val pengajuan: List<PengajuanItem> = emptyList(),
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class HomePetugasViewModel(
     private val authRepository: AuthRepository,
-    private val userRepository: UserRepository,
     private val bankSampahRepository: BankSampahRepository,
     private val transaksiRepository: TransaksiRepository,
+    private val pencairanRepository: PencairanRepository,
 ) : ViewModel() {
 
-    private val banks = MutableStateFlow<List<BankSampah>>(emptyList())
+    private val muatUlang = MutableStateFlow(0)
 
-    init {
-        viewModelScope.launch { banks.value = bankSampahRepository.getBankSampah() }
-    }
+    /** Statistik dan pengajuan real-time: setoran/pengajuan baru langsung terhitung. */
+    val uiState: StateFlow<UiState<HomePetugasUiState>> = muatUlang
+        .flatMapLatest { dataBeranda().asUiState() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
-    val uiState: StateFlow<HomePetugasUiState> = combine(
-        authRepository.currentUser,
-        transaksiRepository.riwayat,
-        userRepository.semuaUser,
-        banks,
-    ) { petugas, transaksi, users, bankList ->
-        HomePetugasUiState(
-            petugas = petugas,
-            unit = bankList.firstOrNull { it.id == petugas?.bankSampahId },
-            stat = statHarian(transaksi, petugas?.bankSampahId, LocalDate.now()),
-            pengajuan = pengajuanMenunggu(transaksi, users, bankList),
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomePetugasUiState())
+    private fun dataBeranda(): Flow<HomePetugasUiState> =
+        authRepository.currentUser.distinctUntilChanged().flatMapLatest { petugas ->
+            val unitId = petugas?.bankSampahId
+            val hariIni = LocalDate.now()
+            combine(
+                bankSampahRepository.bankSampah(),
+                if (unitId == null) flowOf(emptyList()) else transaksiRepository.setoranUnit(unitId, hariIni),
+                if (petugas?.role == Role.PETUGAS) pencairanRepository.daftarMenunggu() else flowOf(emptyList()),
+            ) { bankList, setoran, menunggu ->
+                HomePetugasUiState(
+                    petugas = petugas,
+                    unit = bankList.firstOrNull { it.id == unitId },
+                    stat = statHarian(setoran, unitId, hariIni),
+                    pengajuan = pengajuanMenunggu(menunggu, bankList),
+                )
+            }
+        }
+
+    fun cobaLagi() = muatUlang.update { it + 1 }
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
@@ -65,9 +81,9 @@ class HomePetugasViewModel(
                 val c = appContainer()
                 HomePetugasViewModel(
                     authRepository = c.authRepository,
-                    userRepository = c.userRepository,
                     bankSampahRepository = c.bankSampahRepository,
                     transaksiRepository = c.transaksiRepository,
+                    pencairanRepository = c.pencairanRepository,
                 )
             }
         }

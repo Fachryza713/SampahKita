@@ -86,8 +86,8 @@ fun KategoriDto.toDomain(hargaPerKg: Long): KategoriSampah = KategoriSampah(
 fun gabungJam(jamBuka: String, jamTutup: String): String =
     "${jamBuka.replace(':', '.')}–${jamTutup.replace(':', '.')}"
 
-/** @param jarakKm dihitung di HP dari lat/lng (fitur 15); 0 jika lokasi belum tersedia. */
-fun BankSampahDto.toDomain(jarakKm: Double = 0.0): BankSampah = BankSampah(
+/** @param jarakKm dihitung di HP dari lat/lng; null jika lokasi HP belum tersedia. */
+fun BankSampahDto.toDomain(jarakKm: Double? = null): BankSampah = BankSampah(
     id = id,
     nama = nama,
     alamat = alamat,
@@ -116,6 +116,7 @@ fun TiketDto.toDomain(sekarang: Instant = Instant.now()): TiketSetor {
         status = if (tersimpan == StatusTiket.MENUNGGU && lewat) StatusTiket.KEDALUWARSA else tersimpan,
         dibuat = createdAt.keTeksWaktu(),
         nasabahId = nasabahId,
+        nasabahNama = nasabahNama,
     )
 }
 
@@ -135,21 +136,17 @@ fun StatusTransaksi.toFirestore(jenis: JenisTransaksi): StatusTransaksiFirestore
         if (jenis == JenisTransaksi.SETOR) StatusTransaksiFirestore.SELESAI else StatusTransaksiFirestore.DISETUJUI
 }
 
-/**
- * @param rincian item setoran dari dokumen tiket terkait (`tiketId`), jika ada.
- * @param namaPetugas nama dari users/{petugasId}, jika sudah dibaca.
- */
-fun TransaksiDto.toDomain(rincian: List<ItemSetor> = emptyList(), namaPetugas: String? = null): Transaksi =
-    Transaksi(
-        id = id,
-        jenis = jenis.keEnum(JenisTransaksi.SETOR),
-        nominal = nominal,
-        keterangan = keterangan,
-        tanggal = createdAt.keTeksWaktu(),
-        status = status.keEnum(StatusTransaksiFirestore.MENUNGGU).toDomain(),
-        rincian = rincian,
-        petugas = namaPetugas,
-        bankSampahId = bankSampahId,
-        nasabahId = userId,
-        alasanDitolak = alasanTolak,
-    )
+fun TransaksiDto.toDomain(): Transaksi = Transaksi(
+    id = id,
+    jenis = jenis.keEnum(JenisTransaksi.SETOR),
+    nominal = nominal,
+    keterangan = keterangan,
+    tanggal = createdAt.keTeksWaktu(),
+    status = status.keEnum(StatusTransaksiFirestore.MENUNGGU).toDomain(),
+    rincian = items.map { it.toDomain() },
+    petugas = petugasNama,
+    bankSampahId = bankSampahId,
+    nasabahId = userId,
+    nasabahNama = userNama,
+    alasanDitolak = alasanTolak,
+)

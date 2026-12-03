@@ -1,39 +1,105 @@
 package com.sampahkita.app.data.fake
 
+import com.sampahkita.app.data.dummy.DummyData
 import com.sampahkita.app.data.model.ItemSetor
+import com.sampahkita.app.data.model.JenisTransaksi
 import com.sampahkita.app.data.model.StatusTiket
+import com.sampahkita.app.data.repository.OperasiGagalException
+import com.sampahkita.app.data.repository.POLA_KODE_TIKET
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import java.time.LocalDateTime
 
 class FakeTiketRepositoryTest {
 
-    private val waktu = LocalDateTime.of(2026, 11, 20, 23, 10)
-    private val repo = FakeTiketRepository(sekarang = { waktu })
+    private var waktu = LocalDateTime.of(2026, 11, 20, 23, 10)
+    private val users = FakeUserRepository()
+    private val transaksi = FakeTransaksiRepository(users, sekarang = { waktu })
+    private val repo = FakeTiketRepository(users, transaksi, FakeKategoriRepository(), sekarang = { waktu })
+    private val nasabah = DummyData.nasabah
     private val items = listOf(ItemSetor("k-01", 1.5))
 
     @Test
-    fun kodeTiketDariTanggalDanNomorUrut() = runBlocking {
-        assertEquals("SK-20261120-0012", repo.buatTiket("u-001", "bs-01", items).kodeQr)
-        assertEquals("SK-20261120-0013", repo.buatTiket("u-001", "bs-01", items).kodeQr)
+    fun kodeTiketBerformatSkTanggalDanAcak() = runBlocking {
+        val kode = repo.buatTiket(nasabah, "bs-01", items, DummyData.kategori).kodeQr
+        assertTrue(kode, POLA_KODE_TIKET.matches(kode))
+        assertTrue(kode.startsWith("SK-20261120-"))
     }
 
     @Test
     fun tiketBaruMenjadiAktifDanBerlaku24Jam() = runBlocking {
-        val tiket = repo.buatTiket("u-001", "bs-02", items)
-        val aktif = repo.tiketAktif.first()
+        val tiket = repo.buatTiket(nasabah, "bs-02", items, DummyData.kategori)
+        val aktif = repo.tiketAktif(nasabah.id).first()
         assertEquals(tiket.id, aktif?.id)
         assertEquals(StatusTiket.MENUNGGU, aktif?.status)
         assertEquals("2026-11-21 23:10", aktif?.berlakuSampai)
+        // Tiket nasabah lain tidak ikut.
+        assertNull(repo.tiketAktif("u-lain").first())
     }
 
     @Test
     fun tiketDibatalkanTidakLagiAktif() = runBlocking {
-        val tiket = repo.buatTiket("u-001", "bs-01", items)
+        val tiket = repo.buatTiket(nasabah, "bs-01", items, DummyData.kategori)
         repo.batalkan(tiket.id)
-        assertNull(repo.tiketAktif.first())
+        assertNull(repo.tiketAktif(nasabah.id).first())
+    }
+
+    @Test
+    fun tiketLewat24JamJadiKedaluwarsa() = runBlocking {
+        repo.buatTiket(nasabah, "bs-01", items, DummyData.kategori)
+        waktu = waktu.plusHours(25)
+        assertNull(repo.tiketAktif(nasabah.id).first())
+        assertEquals(StatusTiket.KEDALUWARSA, repo.tiketSaya(nasabah.id).first().first().status)
+    }
+
+    @Test
+    fun konfirmasiSetoranMenambahSaldoDanMencatatTransaksi() = runBlocking {
+        val tiket = repo.buatTiket(nasabah, "bs-01", listOf(ItemSetor("k-01", 1.0), ItemSetor("k-02", 1.0)), DummyData.kategori)
+        val saldoAwal = users.getUser(nasabah.id)!!.saldo
+        val kgAwal = users.getUser(nasabah.id)!!.totalKg
+
+        // Kardus 2,0 kg × Rp2.500 + Botol PET 1,5 kg × Rp4.000 (harga bs-01 = harga dasar).
+        val hasil = repo.konfirmasiSetoran(tiket.id, mapOf("k-01" to 2.0, "k-02" to 1.5), DummyData.petugas)
+
+        assertEquals(11_000L, hasil.total)
+        assertEquals(3.5, hasil.totalKg, 0.0)
+        assertEquals(saldoAwal + 11_000, users.getUser(nasabah.id)!!.saldo)
+        assertEquals(kgAwal + 3.5, users.getUser(nasabah.id)!!.totalKg, 0.001)
+        val setor = transaksi.riwayat(nasabah.id).first().first()
+        assertEquals(JenisTransaksi.SETOR, setor.jenis)
+        assertEquals(11_000L, setor.nominal)
+        assertEquals("Setor Kardus 2,0 kg & Botol PET 1,5 kg", setor.keterangan)
+        assertEquals(StatusTiket.SELESAI, repo.cariByKode(tiket.kodeQr)?.status)
+    }
+
+    @Test
+    fun tiketYangSamaTidakBisaDikonfirmasiDuaKali() = runBlocking {
+        val tiket = repo.buatTiket(nasabah, "bs-01", items, DummyData.kategori)
+        repo.konfirmasiSetoran(tiket.id, mapOf("k-01" to 1.5), DummyData.petugas)
+        val saldo = users.getUser(nasabah.id)!!.saldo
+        try {
+            repo.konfirmasiSetoran(tiket.id, mapOf("k-01" to 1.5), DummyData.petugas)
+            fail("Konfirmasi kedua harus gagal")
+        } catch (e: OperasiGagalException) {
+            assertEquals("Tiket sudah dipakai", e.message)
+        }
+        assertEquals(saldo, users.getUser(nasabah.id)!!.saldo)
+    }
+
+    @Test
+    fun tiketKedaluwarsaTidakBisaDikonfirmasi() = runBlocking {
+        val tiket = repo.buatTiket(nasabah, "bs-01", items, DummyData.kategori)
+        waktu = waktu.plusHours(25)
+        try {
+            repo.konfirmasiSetoran(tiket.id, mapOf("k-01" to 1.5), DummyData.petugas)
+            fail("Tiket kedaluwarsa harus ditolak")
+        } catch (e: OperasiGagalException) {
+            assertEquals("Tiket kedaluwarsa", e.message)
+        }
     }
 }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,7 +44,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,8 +62,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.model.JenisTransaksi
 import com.sampahkita.app.data.model.StatusTransaksi
 import com.sampahkita.app.data.model.Transaksi
+import com.sampahkita.app.ui.common.KontenUiState
 import com.sampahkita.app.ui.common.LocaleIndonesia
 import com.sampahkita.app.ui.common.SkeletonBox
+import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatKg
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
@@ -74,53 +81,97 @@ fun TabunganScreen(
     onSetorSampah: () -> Unit,
     viewModel: TabunganViewModel = viewModel(factory = TabunganViewModel.Factory),
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     Scaffold(topBar = { TopAppBar(title = { Text("Buku Tabungan") }) }) { innerPadding ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-        ) {
-            Ringkasan(state, Modifier.padding(horizontal = 16.dp))
-            Spacer(Modifier.height(8.dp))
-            PrimaryTabRow(selectedTabIndex = state.filter.ordinal) {
-                FilterTabungan.entries.forEach { f ->
-                    Tab(
-                        selected = state.filter == f,
-                        onClick = { viewModel.pilihFilter(f) },
-                        text = { Text(f.label) },
-                    )
-                }
-            }
-            val kelompok = state.kelompok
-            when {
-                state.isLoading -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        KontenUiState(
+            uiState = uiState,
+            onCobaLagi = viewModel::cobaLagi,
+            modifier = Modifier.padding(innerPadding),
+            loading = {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SkeletonBox(Modifier.fillMaxWidth().height(120.dp))
                     repeat(4) { SkeletonBox(Modifier.fillMaxWidth().height(64.dp)) }
                 }
-                kelompok.isEmpty() -> EmptyState(onSetorSampah)
-                else -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    kelompok.forEach { grup ->
-                        item(key = grup.bulan.toString()) { HeaderBulan(grup.bulan) }
-                        items(grup.transaksi, key = { it.id }) { t ->
-                            TransaksiRow(t, onClick = { viewModel.pilihTransaksi(t) })
-                        }
+            },
+        ) { state ->
+            Column(Modifier.fillMaxSize()) {
+                Ringkasan(state, Modifier.padding(horizontal = 16.dp))
+                Spacer(Modifier.height(8.dp))
+                PrimaryTabRow(selectedTabIndex = state.filter.ordinal) {
+                    FilterTabungan.entries.forEach { f ->
+                        Tab(
+                            selected = state.filter == f,
+                            onClick = { viewModel.pilihFilter(f) },
+                            text = { Text(f.label) },
+                        )
                     }
+                }
+                val kelompok = state.kelompok
+                if (kelompok.isEmpty()) {
+                    EmptyState(onSetorSampah)
+                } else {
+                    DaftarTransaksi(
+                        kelompok = kelompok,
+                        bisaMuatLagi = state.bisaMuatLagi,
+                        onMuatLagi = viewModel::muatLagi,
+                        onPilih = viewModel::pilihTransaksi,
+                    )
                 }
             }
         }
     }
 
-    state.terpilih?.let { t ->
-        ModalBottomSheet(
-            onDismissRequest = { viewModel.pilihTransaksi(null) },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        ) {
-            DetailTransaksi(t, state)
+    uiState.dataOrNull()?.let { state ->
+        state.terpilih?.let { t ->
+            ModalBottomSheet(
+                onDismissRequest = { viewModel.pilihTransaksi(null) },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            ) {
+                DetailTransaksi(t, state)
+            }
+        }
+    }
+}
+
+/** Daftar per bulan; memuat transaksi berikutnya saat di-scroll mendekati akhir. */
+@Composable
+private fun DaftarTransaksi(
+    kelompok: List<KelompokBulan>,
+    bisaMuatLagi: Boolean,
+    onMuatLagi: () -> Unit,
+    onPilih: (Transaksi) -> Unit,
+) {
+    val listState = rememberLazyListState()
+    val dekatAkhir by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            val terakhir = info.visibleItemsInfo.lastOrNull()?.index ?: 0
+            info.totalItemsCount > 0 && terakhir >= info.totalItemsCount - 5
+        }
+    }
+    LaunchedEffect(dekatAkhir, bisaMuatLagi) {
+        if (dekatAkhir && bisaMuatLagi) onMuatLagi()
+    }
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        kelompok.forEach { grup ->
+            item(key = grup.bulan.toString()) { HeaderBulan(grup.bulan) }
+            items(grup.transaksi, key = { it.id }) { t ->
+                TransaksiRow(t, onClick = { onPilih(t) })
+            }
+        }
+        if (bisaMuatLagi) {
+            item(key = "muatLagi") {
+                Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                }
+            }
         }
     }
 }

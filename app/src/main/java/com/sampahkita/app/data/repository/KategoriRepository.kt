@@ -1,17 +1,19 @@
 package com.sampahkita.app.data.repository
 
 import com.sampahkita.app.data.model.KategoriSampah
+import kotlinx.coroutines.flow.Flow
 
 interface KategoriRepository {
     /**
-     * Daftar kategori sampah beserta harga hari ini.
-     * @param bankSampahId jika diisi, harga mengikuti Bank Sampah tersebut.
+     * Daftar kategori beserta harga hari ini di [bankSampahId] (real-time).
+     * @param bankSampahId null = hanya nama & ikon (harga 0), untuk label.
      */
-    suspend fun getKategori(bankSampahId: String? = null): List<KategoriSampah>
+    fun kategori(bankSampahId: String?): Flow<List<KategoriSampah>>
 
-    /**
-     * Simpan harga hari ini untuk satu Bank Sampah (kategoriId → harga per kg).
-     * Dummy: disimpan sebagai harga dasar sehingga semua halaman ikut berubah.
-     */
+    /** Petugas: ubah harga satu kategori di satu Bank Sampah. */
+    suspend fun updateHarga(bankSampahId: String, kategoriId: String, harga: Long) =
+        simpanHarga(bankSampahId, mapOf(kategoriId to harga))
+
+    /** Petugas: ubah beberapa harga sekaligus (kategoriId → harga per kg). */
     suspend fun simpanHarga(bankSampahId: String, harga: Map<String, Long>)
 }

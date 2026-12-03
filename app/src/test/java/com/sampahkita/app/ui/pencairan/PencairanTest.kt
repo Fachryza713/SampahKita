@@ -1,8 +1,8 @@
 package com.sampahkita.app.ui.pencairan
 
-import com.sampahkita.app.data.model.JenisTransaksi
-import com.sampahkita.app.data.model.StatusTransaksi
+import com.sampahkita.app.data.dummy.DummyData
 import com.sampahkita.app.data.fake.FakeTransaksiRepository
+import com.sampahkita.app.data.model.StatusTransaksi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -26,8 +26,8 @@ class PencairanTest {
     @Test
     fun saldoTersediaDikurangiPengajuanMenunggu() = runBlocking {
         val repo = FakeTransaksiRepository(sekarang = { LocalDateTime.of(2026, 11, 20, 23, 30) })
-        repo.ajukanPencairan("u-001", 25_000, "bs-01", "Pencairan tunai")
-        val pencairan = repo.riwayat.first().filter { it.jenis == JenisTransaksi.PENCAIRAN }
+        repo.ajukan(DummyData.nasabah, 25_000, DummyData.bankSampah.first())
+        val pencairan = repo.pengajuanSaya(DummyData.nasabah.id).first()
         val state = PencairanUiState(saldo = 45_500, pengajuan = pencairan)
 
         assertEquals(StatusTransaksi.MENUNGGU_VALIDASI, pencairan.first().status) // terbaru di atas

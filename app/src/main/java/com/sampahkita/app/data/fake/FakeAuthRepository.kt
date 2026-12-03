@@ -8,7 +8,6 @@ import com.sampahkita.app.data.dummy.AkunDemo
 import com.sampahkita.app.data.dummy.DummyData
 import com.sampahkita.app.data.model.Role
 import com.sampahkita.app.data.model.User
-import com.sampahkita.app.data.repository.UserRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +20,7 @@ import kotlinx.coroutines.flow.update
  * Sesi asli disimpan Firebase Auth.
  */
 class FakeAuthRepository(
-    private val userRepository: UserRepository,
+    private val userRepository: FakeUserRepository,
     /** Jeda simulasi jaringan; 0 di unit test. */
     private val jedaMs: Long = 800,
 ) : AuthRepository {

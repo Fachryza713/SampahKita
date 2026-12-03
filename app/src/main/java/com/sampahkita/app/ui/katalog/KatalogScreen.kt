@@ -63,6 +63,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.KategoriSampah
+import com.sampahkita.app.ui.common.KontenUiState
+import com.sampahkita.app.ui.common.PesanKosong
 import com.sampahkita.app.ui.common.formatJarak
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggalPanjang
@@ -75,7 +77,7 @@ fun KatalogScreen(
     onBuatTiket: (bankSampahId: String?, items: Map<String, Double>) -> Unit,
     viewModel: KatalogViewModel = viewModel(factory = KatalogViewModel.Factory),
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -89,52 +91,57 @@ fun KatalogScreen(
             )
         },
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item {
-                Text(
-                    text = "Harga Sampah Hari Ini",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                    Icon(
-                        Icons.Outlined.CalendarToday,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
+        KontenUiState(
+            uiState = uiState,
+            onCobaLagi = viewModel::cobaLagi,
+            modifier = Modifier.padding(innerPadding),
+            kosong = { PesanKosong(judul = "Katalog belum tersedia", deskripsi = "Belum ada Bank Sampah atau kategori sampah.") },
+        ) { state ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item {
                     Text(
-                        text = formatTanggalPanjang(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = "Harga Sampah Hari Ini",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                        Icon(
+                            Icons.Outlined.CalendarToday,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = formatTanggalPanjang(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                item {
+                    PilihBankDropdown(
+                        bankList = state.bankList,
+                        terpilih = state.bankTerpilih,
+                        onPilih = viewModel::pilihBank,
                     )
                 }
-            }
-            item {
-                PilihBankDropdown(
-                    bankList = state.bankList,
-                    terpilih = state.bankTerpilih,
-                    onPilih = viewModel::pilihBank,
-                )
-            }
-            items(state.kategori, key = { it.id }) { KategoriHargaItem(it) }
-            item {
-                SimulasiCard(
-                    state = state,
-                    onTambah = viewModel::tambah,
-                    onKurangi = viewModel::kurangi,
-                    onInput = viewModel::onInputBerat,
-                    onReset = viewModel::reset,
-                    onBuatTiket = { onBuatTiket(state.bankTerpilih?.id, state.itemTerisi) },
-                )
+                items(state.kategori, key = { it.id }) { KategoriHargaItem(it) }
+                item {
+                    SimulasiCard(
+                        state = state,
+                        onTambah = viewModel::tambah,
+                        onKurangi = viewModel::kurangi,
+                        onInput = viewModel::onInputBerat,
+                        onReset = viewModel::reset,
+                        onBuatTiket = { onBuatTiket(state.bankTerpilih?.id, state.itemTerisi) },
+                    )
+                }
             }
         }
     }

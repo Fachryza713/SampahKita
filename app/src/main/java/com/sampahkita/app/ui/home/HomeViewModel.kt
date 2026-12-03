@@ -16,19 +16,29 @@ import com.sampahkita.app.data.repository.KategoriRepository
 import com.sampahkita.app.data.repository.TiketRepository
 import com.sampahkita.app.data.repository.TransaksiRepository
 import com.sampahkita.app.di.appContainer
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import com.sampahkita.app.ui.common.UiState
+import com.sampahkita.app.ui.common.asUiState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
+
+/** Jumlah transaksi di "Aktivitas Terakhir". */
+private const val JUMLAH_AKTIVITAS = 3
 
 data class HomeUiState(
-    val isLoading: Boolean = true,
-    val isRefreshing: Boolean = false,
     val user: User? = null,
+    /** Harga hari ini di [bankTerdekat]. */
     val kategori: List<KategoriSampah> = emptyList(),
     val bankTerdekat: BankSampah? = null,
     val semuaBank: List<BankSampah> = emptyList(),
@@ -37,6 +47,7 @@ data class HomeUiState(
     val tiketAktif: TiketSetor? = null,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(
     private val authRepository: AuthRepository,
     private val kategoriRepository: KategoriRepository,
@@ -45,46 +56,46 @@ class HomeViewModel(
     private val tiketRepository: TiketRepository,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(HomeUiState())
-    val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+    /** Dinaikkan untuk memasang ulang listener (pull-to-refresh / coba lagi). */
+    private val muatUlang = MutableStateFlow(0)
 
-    private var loadJob: Job? = null
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
-    init {
-        load()
-        viewModelScope.launch {
-            tiketRepository.tiketAktif.collect { tiket ->
-                _uiState.update { it.copy(tiketAktif = tiket) }
-            }
-        }
-    }
+    /** Semua bagian beranda real-time: saldo, harga, tiket aktif, dan aktivitas ikut berubah sendiri. */
+    val uiState: StateFlow<UiState<HomeUiState>> = muatUlang
+        .flatMapLatest { dataBeranda().asUiState() }
+        .onEach { _isRefreshing.value = false }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
-    /** Dipanggil oleh pull-to-refresh. */
-    fun refresh() {
-        _uiState.update { it.copy(isRefreshing = true) }
-        load()
-    }
-
-    private fun load() {
-        loadJob?.cancel()
-        loadJob = viewModelScope.launch {
-            delay(500) // simulasi jaringan
-            val user = authRepository.currentUser.first()
-            val kategori = kategoriRepository.getKategori()
-            val semuaBank = bankSampahRepository.getBankSampah()
-            val transaksi = transaksiRepository.riwayatNasabah(user?.id.orEmpty()).first().take(3)
-            _uiState.update {
-                it.copy(
-                    isLoading = false,
-                    isRefreshing = false,
+    private fun dataBeranda(): Flow<HomeUiState> =
+        authRepository.currentUser.map { it?.id }.distinctUntilChanged().flatMapLatest { uid ->
+            if (uid == null) return@flatMapLatest flowOf(HomeUiState())
+            val bank = bankSampahRepository.bankSampah()
+            val kategori = bank.map { it.firstOrNull()?.id }.distinctUntilChanged()
+                .flatMapLatest { kategoriRepository.kategori(it) }
+            combine(
+                authRepository.currentUser,
+                bank,
+                kategori,
+                transaksiRepository.riwayat(uid, JUMLAH_AKTIVITAS),
+                tiketRepository.tiketAktif(uid),
+            ) { user, semuaBank, k, transaksi, tiket ->
+                HomeUiState(
                     user = user,
-                    kategori = kategori,
+                    kategori = k,
                     bankTerdekat = semuaBank.firstOrNull(),
                     semuaBank = semuaBank,
                     transaksiTerakhir = transaksi,
+                    tiketAktif = tiket,
                 )
             }
         }
+
+    /** Dipanggil oleh pull-to-refresh dan tombol "Coba lagi". */
+    fun refresh() {
+        _isRefreshing.value = true
+        muatUlang.update { it + 1 }
     }
 
     companion object {

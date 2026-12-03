@@ -14,15 +14,32 @@ import com.sampahkita.app.data.model.KategoriSampah
 import com.sampahkita.app.data.model.TiketSetor
 import com.sampahkita.app.data.repository.BankSampahRepository
 import com.sampahkita.app.data.repository.KategoriRepository
+import com.sampahkita.app.data.repository.OperasiGagalException
 import com.sampahkita.app.data.repository.TiketRepository
 import com.sampahkita.app.di.appContainer
 import com.sampahkita.app.navigation.Screen
+import com.sampahkita.app.ui.common.UiState
+import com.sampahkita.app.ui.common.asUiState
+import com.sampahkita.app.ui.common.dataOrNull
+import com.sampahkita.app.ui.common.map
+import com.sampahkita.app.ui.common.toPesanIndonesia
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToLong
 
 private const val LANGKAH_KG = 0.5
@@ -30,7 +47,6 @@ private const val MAKS_KG = 100.0
 private const val BERAT_AWAL_KG = 1.0
 
 data class TiketSetorUiState(
-    val isLoading: Boolean = true,
     val bankList: List<BankSampah> = emptyList(),
     val bankTerpilih: BankSampah? = null,
     /** Kategori dengan harga sesuai [bankTerpilih]. */
@@ -52,6 +68,15 @@ data class TiketSetorUiState(
     fun kategoriById(id: String): KategoriSampah? = kategori.firstOrNull { it.id == id }
 }
 
+/** Bagian layar tiket yang berasal dari database. */
+private data class DataTiket(
+    val bankList: List<BankSampah>,
+    val bankTerpilih: BankSampah?,
+    val kategori: List<KategoriSampah>,
+    val tiketAktif: TiketSetor?,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
 class TiketSetorViewModel(
     private val authRepository: AuthRepository,
     private val kategoriRepository: KategoriRepository,
@@ -60,40 +85,53 @@ class TiketSetorViewModel(
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(TiketSetorUiState())
-    val uiState: StateFlow<TiketSetorUiState> = _uiState.asStateFlow()
+    /** Pilihan kategori & berat (bukan dari database). Isi awal dari Katalog jika ada. */
+    private val lokal = MutableStateFlow(
+        TiketSetorUiState(
+            dipilih = Screen.TiketSetor.decodeItems(savedStateHandle[Screen.TiketSetor.ARG_ITEMS])
+                .mapValues { it.value.coerceIn(LANGKAH_KG, MAKS_KG) },
+        ),
+    )
 
-    init {
-        // Argumen opsional dari Peta (bankSampahId) atau Katalog (bankSampahId + items).
-        val bankIdAwal: String? = savedStateHandle[Screen.TiketSetor.ARG_BANK_SAMPAH_ID]
-        val itemsAwal = Screen.TiketSetor.decodeItems(savedStateHandle[Screen.TiketSetor.ARG_ITEMS])
-            .mapValues { it.value.coerceIn(LANGKAH_KG, MAKS_KG) }
+    /** Argumen opsional dari Peta/Katalog; berubah saat nasabah memilih bank lain. */
+    private val bankDipilihId = MutableStateFlow<String?>(savedStateHandle[Screen.TiketSetor.ARG_BANK_SAMPAH_ID])
+    private val muatUlang = MutableStateFlow(0)
 
-        viewModelScope.launch {
-            val bankList = bankSampahRepository.getBankSampah()
-            val bank = bankList.firstOrNull { it.id == bankIdAwal } ?: bankList.firstOrNull()
-            _uiState.update { it.copy(bankList = bankList, dipilih = itemsAwal, isLoading = false) }
-            bank?.let { pilihBank(it) }
+    private val _pesan = Channel<String>(Channel.BUFFERED)
+    /** Pesan sekali tampil untuk Snackbar. */
+    val pesan: Flow<String> = _pesan.receiveAsFlow()
+
+    /** Tiket aktif real-time: begitu petugas mengonfirmasi, layar kembali ke form. */
+    val uiState: StateFlow<UiState<TiketSetorUiState>> = combine(
+        muatUlang.flatMapLatest { dataTiket().asUiState { it.bankList.isEmpty() } },
+        lokal,
+    ) { hasil, l ->
+        hasil.map { d ->
+            l.copy(bankList = d.bankList, bankTerpilih = d.bankTerpilih, kategori = d.kategori, tiketAktif = d.tiketAktif)
         }
-        viewModelScope.launch {
-            tiketRepository.tiketAktif.collect { tiket ->
-                _uiState.update { it.copy(tiketAktif = tiket) }
-                // Tampilkan harga sesuai bank pada tiket.
-                tiket?.let { t -> _uiState.value.bankById(t.bankSampahId)?.let { pilihBank(it) } }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
+
+    private fun dataTiket(): Flow<DataTiket> =
+        authRepository.currentUser.map { it?.id }.distinctUntilChanged().flatMapLatest { uid ->
+            val banks = bankSampahRepository.bankSampah()
+            val tiket = if (uid == null) flowOf(null) else tiketRepository.tiketAktif(uid)
+            // Ada tiket aktif: tampilkan harga sesuai bank pada tiket.
+            val terpilih = combine(banks, tiket, bankDipilihId) { list, t, id ->
+                list.firstOrNull { it.id == (t?.bankSampahId ?: id) } ?: list.firstOrNull()
             }
+            val kategori = terpilih.map { it?.id }.distinctUntilChanged()
+                .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else kategoriRepository.kategori(id) }
+            combine(banks, terpilih, kategori, tiket) { list, bank, k, t -> DataTiket(list, bank, k, t) }
         }
-    }
 
     fun pilihBank(bank: BankSampah) {
-        _uiState.update { it.copy(bankTerpilih = bank) }
-        viewModelScope.launch {
-            val kategori = kategoriRepository.getKategori(bank.id)
-            _uiState.update { it.copy(kategori = kategori) }
-        }
+        bankDipilihId.value = bank.id
     }
 
+    fun cobaLagi() = muatUlang.update { it + 1 }
+
     /** Chip multi-pilih: pilih dengan berat awal 1 kg, atau batalkan pilihan. */
-    fun toggleKategori(kategoriId: String) = _uiState.update { s ->
+    fun toggleKategori(kategoriId: String) = lokal.update { s ->
         val baru = if (kategoriId in s.dipilih) s.dipilih - kategoriId else s.dipilih + (kategoriId to BERAT_AWAL_KG)
         s.copy(dipilih = baru)
     }
@@ -103,27 +141,44 @@ class TiketSetorViewModel(
     fun kurangi(kategoriId: String) = ubahBerat(kategoriId, -LANGKAH_KG)
 
     fun buatTiket() {
-        val s = _uiState.value
+        val s = uiState.value.dataOrNull() ?: return
         val bank = s.bankTerpilih ?: return
         if (!s.bisaBuatTiket) return
-        _uiState.update { it.copy(isMembuat = true) }
+        lokal.update { it.copy(isMembuat = true) }
         viewModelScope.launch {
-            // Urutan item mengikuti urutan katalog.
-            val items = s.kategori.mapNotNull { k ->
-                s.dipilih[k.id]?.let { ItemSetor(kategoriId = k.id, perkiraanKg = it) }
+            try {
+                val nasabah = authRepository.currentUser.first()
+                    ?: throw OperasiGagalException("Sesi berakhir, silakan masuk lagi")
+                // Urutan item mengikuti urutan katalog.
+                val items = s.kategori.mapNotNull { k ->
+                    s.dipilih[k.id]?.let { ItemSetor(kategoriId = k.id, perkiraanKg = it) }
+                }
+                tiketRepository.buatTiket(nasabah, bank.id, items, s.kategori)
+                lokal.update { it.copy(dipilih = emptyMap()) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _pesan.send("Gagal membuat tiket: ${e.toPesanIndonesia()}")
+            } finally {
+                lokal.update { it.copy(isMembuat = false) }
             }
-            val nasabahId = authRepository.currentUser.first()?.id.orEmpty()
-            tiketRepository.buatTiket(nasabahId, bank.id, items)
-            _uiState.update { it.copy(isMembuat = false, dipilih = emptyMap()) }
         }
     }
 
     fun batalkanTiket() {
-        val tiket = _uiState.value.tiketAktif ?: return
-        viewModelScope.launch { tiketRepository.batalkan(tiket.id) }
+        val tiket = uiState.value.dataOrNull()?.tiketAktif ?: return
+        viewModelScope.launch {
+            try {
+                tiketRepository.batalkan(tiket.id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _pesan.send("Gagal membatalkan tiket: ${e.toPesanIndonesia()}")
+            }
+        }
     }
 
-    private fun ubahBerat(kategoriId: String, delta: Double) = _uiState.update { s ->
+    private fun ubahBerat(kategoriId: String, delta: Double) = lokal.update { s ->
         val sekarang = s.dipilih[kategoriId] ?: return@update s
         s.copy(dipilih = s.dipilih + (kategoriId to (sekarang + delta).coerceIn(LANGKAH_KG, MAKS_KG)))
     }

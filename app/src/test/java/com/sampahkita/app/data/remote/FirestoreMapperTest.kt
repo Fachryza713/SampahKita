@@ -8,6 +8,7 @@ import com.sampahkita.app.data.model.Role
 import com.sampahkita.app.data.model.StatusTiket
 import com.sampahkita.app.data.model.StatusTransaksi
 import com.sampahkita.app.data.model.isBukaPada
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -41,14 +42,26 @@ class FirestoreMapperTest {
     @Test
     fun transaksiDtoKeDomain() {
         val t = TransaksiDto(
-            id = "tr-1", userId = "u-1", jenis = "PENCAIRAN", nominal = 25_000,
-            status = "DITOLAK", alasanTolak = "Saldo kurang", bankSampahId = "bs-01",
-        ).toDomain(namaPetugas = "Budi")
+            id = "tr-1", userId = "u-1", userNama = "Rina", jenis = "PENCAIRAN", nominal = 25_000,
+            status = "DITOLAK", alasanTolak = "Saldo kurang", bankSampahId = "bs-01", petugasNama = "Budi",
+        ).toDomain()
         assertEquals(JenisTransaksi.PENCAIRAN, t.jenis)
         assertEquals(StatusTransaksi.DITOLAK, t.status)
         assertEquals("u-1", t.nasabahId)
+        assertEquals("Rina", t.nasabahNama)
         assertEquals("Saldo kurang", t.alasanDitolak)
         assertEquals("Budi", t.petugas)
+    }
+
+    @Test
+    fun rincianSetoranDiambilDariItemsTransaksi() {
+        val t = TransaksiDto(
+            jenis = "SETOR",
+            status = "SELESAI",
+            items = listOf(ItemTiketDto(kategoriId = "k-01", nama = "Kardus", perkiraanKg = 1.0, beratAktualKg = 1.4)),
+        ).toDomain()
+        assertEquals(StatusTransaksi.BERHASIL, t.status)
+        assertEquals(1.4, t.rincian.single().beratAktualKg!!, 0.0)
     }
 
     @Test
@@ -89,7 +102,7 @@ class FirestoreMapperTest {
         val fake = FakeKategoriRepository()
         SeedData.bankSampah.forEach { bank ->
             assertTrue("lat/lng terisi: ${bank.id}", bank.lat != 0.0 && bank.lng != 0.0)
-            val hargaFake = fake.getKategori(bank.id).associate { it.id to it.hargaPerKg }
+            val hargaFake = fake.kategori(bank.id).first().associate { it.id to it.hargaPerKg }
             val hargaSeed = SeedData.harga(bank.id, updatedBy = "uid").associate { it.id to it.hargaPerKg }
             assertEquals("harga ${bank.id}", hargaFake, hargaSeed)
         }

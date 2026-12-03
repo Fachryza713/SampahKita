@@ -27,8 +27,8 @@ fun formatTanggalPanjang(tanggal: LocalDate = LocalDate.now()): String = tanggal
 fun formatAngkaKg(kg: Double): String =
     if (kg % 1.0 == 0.0) kg.toLong().toString() else String.format(LocaleIndonesia, "%.1f", kg)
 
-/** 0.8 → "0,8 km". */
-fun formatJarak(km: Double): String = formatKg(km).removeSuffix("kg") + "km"
+/** 0.8 → "0,8 km"; null (lokasi HP belum tersedia) → "– km". */
+fun formatJarak(km: Double?): String = if (km == null) "– km" else formatKg(km).removeSuffix("kg") + "km"
 
 /** "2026-11-18 10:15" → "18 Nov 2026 · 10:15". */
 fun formatTanggal(tanggal: String): String =

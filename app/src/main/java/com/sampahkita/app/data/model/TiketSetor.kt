@@ -21,6 +21,7 @@ data class TiketSetor(
     val dibuat: String,
     /** Nasabah pemilik tiket. */
     val nasabahId: String = "",
+    val nasabahNama: String = "",
 ) {
     /** Tiket berlaku 24 jam sejak dibuat; format sama dengan [dibuat]. */
     val berlakuSampai: String
@@ -32,3 +33,11 @@ data class TiketSetor(
         val FORMAT_WAKTU: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
     }
 }
+
+/** Hasil konfirmasi setoran oleh petugas. */
+data class HasilSetoran(
+    val kode: String,
+    val namaNasabah: String,
+    val totalKg: Double,
+    val total: Long,
+)

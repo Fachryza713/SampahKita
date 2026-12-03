@@ -5,15 +5,22 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.sampahkita.app.data.lokasi.LokasiProvider
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.isBukaPada
 import com.sampahkita.app.data.repository.BankSampahRepository
 import com.sampahkita.app.di.appContainer
+import com.sampahkita.app.ui.common.UiState
+import com.sampahkita.app.ui.common.asUiState
+import com.sampahkita.app.ui.common.map
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import java.time.LocalTime
 
 /** Bank Sampah beserta status buka saat ini. */
@@ -21,7 +28,7 @@ data class BankSampahItem(val bank: BankSampah, val isBuka: Boolean)
 
 data class PetaUiState(
     val query: String = "",
-    /** Urutkan dari yang terdekat (jika mati: urut nama A–Z). */
+    /** Urutkan dari yang terdekat (jika mati, atau lokasi HP belum ada: urut nama A–Z). */
     val filterTerdekat: Boolean = true,
     val filterBukaSekarang: Boolean = false,
     val semua: List<BankSampahItem> = emptyList(),
@@ -40,28 +47,46 @@ data class PetaUiState(
         }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class PetaViewModel(
     private val bankSampahRepository: BankSampahRepository,
+    private val lokasiProvider: LokasiProvider,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(PetaUiState())
-    val uiState: StateFlow<PetaUiState> = _uiState.asStateFlow()
+    /** Pencarian, filter, dan bank yang dipilih (bukan dari database). */
+    private val lokal = MutableStateFlow(PetaUiState())
+    private val muatUlang = MutableStateFlow(0)
 
-    init {
-        viewModelScope.launch {
-            val sekarang = LocalTime.now()
-            val semua = bankSampahRepository.getBankSampah().map { BankSampahItem(it, it.isBukaPada(sekarang)) }
-            _uiState.update { it.copy(semua = semua) }
-        }
+    /** Izin lokasi cukup diminta sekali selama layar ini hidup. */
+    var sudahMintaIzinLokasi = false
+        private set
+
+    val uiState: StateFlow<UiState<PetaUiState>> = combine(
+        muatUlang.flatMapLatest { bankSampahRepository.bankSampah().asUiState { it.isEmpty() } },
+        lokal,
+    ) { hasil, l ->
+        val sekarang = LocalTime.now()
+        hasil.map { banks -> l.copy(semua = banks.map { BankSampahItem(it, it.isBukaPada(sekarang)) }) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
+
+    fun izinLokasiDiberikan(): Boolean = lokasiProvider.izinDiberikan()
+
+    fun tandaiSudahMintaIzin() {
+        sudahMintaIzinLokasi = true
     }
 
-    fun onQueryChange(query: String) = _uiState.update { it.copy(query = query) }
+    /** Ambil lokasi terbaru; daftar ikut diurutkan ulang dari yang terdekat. */
+    fun perbaruiLokasi() = lokasiProvider.perbarui()
 
-    fun toggleTerdekat() = _uiState.update { it.copy(filterTerdekat = !it.filterTerdekat) }
+    fun cobaLagi() = muatUlang.update { it + 1 }
 
-    fun toggleBukaSekarang() = _uiState.update { it.copy(filterBukaSekarang = !it.filterBukaSekarang) }
+    fun onQueryChange(query: String) = lokal.update { it.copy(query = query) }
 
-    fun pilih(item: BankSampahItem?) = _uiState.update { it.copy(terpilih = item) }
+    fun toggleTerdekat() = lokal.update { it.copy(filterTerdekat = !it.filterTerdekat) }
+
+    fun toggleBukaSekarang() = lokal.update { it.copy(filterBukaSekarang = !it.filterBukaSekarang) }
+
+    fun pilih(item: BankSampahItem?) = lokal.update { it.copy(terpilih = item) }
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
@@ -69,6 +94,7 @@ class PetaViewModel(
                 val c = appContainer()
                 PetaViewModel(
                     bankSampahRepository = c.bankSampahRepository,
+                    lokasiProvider = c.lokasiProvider,
                 )
             }
         }

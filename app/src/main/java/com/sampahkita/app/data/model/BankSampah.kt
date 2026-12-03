@@ -7,7 +7,8 @@ data class BankSampah(
     val id: String,
     val nama: String,
     val alamat: String,
-    val jarakKm: Double,
+    /** Jarak dari lokasi HP; null jika lokasi belum tersedia. */
+    val jarakKm: Double?,
     /** Format "08.00–15.00". */
     val jamBuka: String,
     val kontak: String,

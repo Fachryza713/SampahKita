@@ -56,7 +56,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.model.StatusTransaksi
 import com.sampahkita.app.data.model.Transaksi
+import com.sampahkita.app.ui.common.KontenUiState
 import com.sampahkita.app.ui.common.PilihBankDropdown
+import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
 
@@ -66,7 +68,7 @@ fun PencairanScreen(
     onBack: () -> Unit,
     viewModel: PencairanViewModel = viewModel(factory = PencairanViewModel.Factory),
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val focusManager = LocalFocusManager.current
 
@@ -87,160 +89,165 @@ fun PencairanScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // Saldo tersedia
-            item {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                        Text("Saldo tersedia", style = MaterialTheme.typography.labelLarge)
-                        Text(
-                            text = formatRupiah(state.saldoTersedia),
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        if (state.sedangDiajukan > 0) {
+        KontenUiState(
+            uiState = uiState,
+            onCobaLagi = viewModel::cobaLagi,
+            modifier = Modifier.padding(innerPadding),
+        ) { state ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // Saldo tersedia
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                            Text("Saldo tersedia", style = MaterialTheme.typography.labelLarge)
                             Text(
-                                text = "Saldo ${formatRupiah(state.saldo)} · ${formatRupiah(state.sedangDiajukan)} sedang diajukan",
-                                style = MaterialTheme.typography.bodySmall,
+                                text = formatRupiah(state.saldoTersedia),
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold,
                             )
+                            if (state.sedangDiajukan > 0) {
+                                Text(
+                                    text = "Saldo ${formatRupiah(state.saldo)} · ${formatRupiah(state.sedangDiajukan)} sedang diajukan",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            // Nominal
-            item {
-                Text(
-                    text = "Nominal pencairan",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
-                )
-                val tampilError = state.tampilkanError && state.error != null
-                OutlinedTextField(
-                    value = state.inputNominal,
-                    onValueChange = viewModel::onNominalChange,
-                    prefix = { Text("Rp") },
-                    placeholder = { Text("0") },
-                    singleLine = true,
-                    isError = tampilError,
-                    supportingText = {
-                        Text(
-                            when {
-                                tampilError -> state.error.orEmpty()
-                                state.nominal != null -> formatRupiah(state.nominal ?: 0)
-                                else -> "Minimal ${formatRupiah(MIN_PENCAIRAN)}"
-                            },
-                        )
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NOMINAL_CEPAT.forEach { n ->
-                        FilterChip(
-                            selected = state.nominal == n,
-                            onClick = {
-                                focusManager.clearFocus()
-                                viewModel.pilihNominalCepat(n)
-                            },
-                            label = { Text(formatRupiah(n)) },
-                        )
-                    }
-                    FilterChip(
-                        selected = state.nominal != null && state.nominal == state.saldoTersedia,
-                        onClick = {
-                            focusManager.clearFocus()
-                            viewModel.pilihSemuaSaldo()
-                        },
-                        label = { Text("Semua saldo") },
-                    )
-                }
-            }
-
-            // Bank
-            item {
-                PilihBankDropdown(
-                    bankList = state.bankList,
-                    terpilih = state.bankTerpilih,
-                    onPilih = viewModel::pilihBank,
-                    label = "Ambil uang di",
-                )
-            }
-
-            // Catatan + tombol
-            item {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.secondaryContainer)
-                        .padding(12.dp),
-                ) {
-                    Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "Uang diserahkan tunai oleh petugas setelah pengajuan divalidasi.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = {
-                        focusManager.clearFocus()
-                        viewModel.mintaKonfirmasi()
-                    },
-                    enabled = !state.isMengirim,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                ) {
-                    if (state.isMengirim) {
-                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
-                    } else {
-                        Icon(Icons.Outlined.Payments, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Ajukan Pencairan")
-                    }
-                }
-            }
-
-            // Riwayat pengajuan
-            item {
-                Text(
-                    text = "Pengajuan sebelumnya",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(top = 12.dp),
-                )
-            }
-            if (state.pengajuan.isEmpty()) {
+                // Nominal
                 item {
                     Text(
-                        text = "Belum ada pengajuan pencairan.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = "Nominal pencairan",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+                    )
+                    val tampilError = state.tampilkanError && state.error != null
+                    OutlinedTextField(
+                        value = state.inputNominal,
+                        onValueChange = viewModel::onNominalChange,
+                        prefix = { Text("Rp") },
+                        placeholder = { Text("0") },
+                        singleLine = true,
+                        isError = tampilError,
+                        supportingText = {
+                            Text(
+                                when {
+                                    tampilError -> state.error.orEmpty()
+                                    state.nominal != null -> formatRupiah(state.nominal ?: 0)
+                                    else -> "Minimal ${formatRupiah(MIN_PENCAIRAN)}"
+                                },
+                            )
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NOMINAL_CEPAT.forEach { n ->
+                            FilterChip(
+                                selected = state.nominal == n,
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    viewModel.pilihNominalCepat(n)
+                                },
+                                label = { Text(formatRupiah(n)) },
+                            )
+                        }
+                        FilterChip(
+                            selected = state.nominal != null && state.nominal == state.saldoTersedia,
+                            onClick = {
+                                focusManager.clearFocus()
+                                viewModel.pilihSemuaSaldo()
+                            },
+                            label = { Text("Semua saldo") },
+                        )
+                    }
+                }
+
+                // Bank
+                item {
+                    PilihBankDropdown(
+                        bankList = state.bankList,
+                        terpilih = state.bankTerpilih,
+                        onPilih = viewModel::pilihBank,
+                        label = "Ambil uang di",
                     )
                 }
-            } else {
-                items(state.pengajuan, key = { it.id }) { PengajuanRow(it) }
+
+                // Catatan + tombol
+                item {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.secondaryContainer)
+                            .padding(12.dp),
+                    ) {
+                        Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Uang diserahkan tunai oleh petugas setelah pengajuan divalidasi.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            focusManager.clearFocus()
+                            viewModel.mintaKonfirmasi()
+                        },
+                        enabled = !state.isMengirim,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    ) {
+                        if (state.isMengirim) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
+                        } else {
+                            Icon(Icons.Outlined.Payments, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Ajukan Pencairan")
+                        }
+                    }
+                }
+
+                // Riwayat pengajuan
+                item {
+                    Text(
+                        text = "Pengajuan sebelumnya",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                }
+                if (state.pengajuan.isEmpty()) {
+                    item {
+                        Text(
+                            text = "Belum ada pengajuan pencairan.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    items(state.pengajuan, key = { it.id }) { PengajuanRow(it) }
+                }
             }
         }
     }
 
+    val state = uiState.dataOrNull() ?: return
     if (state.konfirmasi) {
         AlertDialog(
             onDismissRequest = viewModel::batalKonfirmasi,

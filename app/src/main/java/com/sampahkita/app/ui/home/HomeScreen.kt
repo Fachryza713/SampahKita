@@ -22,8 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
-import androidx.compose.material.icons.outlined.QrCode2
-import com.sampahkita.app.data.model.TiketSetor
 import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.ArrowDownward
@@ -32,6 +30,7 @@ import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.NearMe
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.QrCode
+import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Recycling
 import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.Storefront
@@ -64,10 +63,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.JenisTransaksi
 import com.sampahkita.app.data.model.KategoriSampah
+import com.sampahkita.app.data.model.TiketSetor
 import com.sampahkita.app.data.model.Transaksi
 import com.sampahkita.app.data.model.User
 import com.sampahkita.app.navigation.Screen
+import com.sampahkita.app.ui.common.KontenUiState
 import com.sampahkita.app.ui.common.SkeletonBox
+import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatJarak
 import com.sampahkita.app.ui.common.formatKg
 import com.sampahkita.app.ui.common.formatRupiah
@@ -83,7 +85,9 @@ fun HomeScreen(
     onNavigate: (Screen) -> Unit,
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    val user = uiState.dataOrNull()?.user
 
     Scaffold(
         topBar = {
@@ -91,7 +95,7 @@ fun HomeScreen(
                 title = {
                     Column {
                         Text(
-                            text = state.user?.let { "Halo, ${it.namaDepan()} 👋" } ?: "Halo 👋",
+                            text = user?.let { "Halo, ${it.namaDepan()} 👋" } ?: "Halo 👋",
                             style = MaterialTheme.typography.titleLarge,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -114,15 +118,17 @@ fun HomeScreen(
         },
     ) { innerPadding ->
         PullToRefreshBox(
-            isRefreshing = state.isRefreshing,
+            isRefreshing = isRefreshing,
             onRefresh = viewModel::refresh,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            if (state.isLoading) {
-                HomeSkeleton()
-            } else {
+            KontenUiState(
+                uiState = uiState,
+                onCobaLagi = viewModel::refresh,
+                loading = { HomeSkeleton() },
+            ) { state ->
                 HomeContent(state = state, onNavigate = onNavigate)
             }
         }

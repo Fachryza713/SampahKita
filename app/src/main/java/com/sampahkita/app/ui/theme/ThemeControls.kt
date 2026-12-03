@@ -17,7 +17,7 @@ fun ThemeToggleButton(isDark: Boolean, onToggle: () -> Unit) {
     IconButton(onClick = onToggle) {
         Icon(
             imageVector = if (isDark) Icons.Filled.LightMode else Icons.Filled.DarkMode,
-            contentDescription = if (isDark) "Ganti ke mode terang" else "Ganti ke mode gelap",
+            contentDescription = if (isDark) "Ganti ke tema terang" else "Ganti ke tema gelap",
         )
     }
 }

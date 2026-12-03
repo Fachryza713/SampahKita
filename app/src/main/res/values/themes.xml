@@ -5,4 +5,14 @@
     <style name="Theme.SampahKita" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/latar_jendela</item>
     </style>
+
+    <!--
+        Splash sistem (SplashScreen API). Tetap tampil sampai MainActivity tahu status login & role,
+        lalu diganti Theme.SampahKita. Warna latar ikut values-night (tema gelap sistem).
+    -->
+    <style name="Theme.SampahKita.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_latar</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="postSplashScreenTheme">@style/Theme.SampahKita</item>
+    </style>
 </resources>

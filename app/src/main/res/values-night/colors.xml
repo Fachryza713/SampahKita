@@ -2,4 +2,6 @@
 <resources>
     <!-- Sama dengan DarkBackground di ui/theme/Color.kt -->
     <color name="latar_jendela">#FF101510</color>
+    <!-- Splash tema gelap: hijau tua (DarkPrimaryContainer) agar tidak menyilaukan. -->
+    <color name="splash_latar">#FF1B5E20</color>
 </resources>

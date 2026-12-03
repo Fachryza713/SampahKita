@@ -17,6 +17,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.model.Role
+import com.sampahkita.app.data.model.User
 import com.sampahkita.app.data.preferences.ThemeMode
 import com.sampahkita.app.ui.home.HomeScreen
 import com.sampahkita.app.ui.peta.PetaScreen
@@ -36,14 +37,12 @@ import com.sampahkita.app.ui.lupapassword.LupaPasswordScreen
 import com.sampahkita.app.ui.notifikasi.MintaIzinNotifikasi
 import com.sampahkita.app.ui.notifikasi.NotifikasiScreen
 import com.sampahkita.app.ui.notifikasi.TujuanNotifikasi
-import com.sampahkita.app.ui.splash.SplashScreen
 import com.sampahkita.app.ui.petugas.home.HomePetugasScreen
 import com.sampahkita.app.ui.petugas.katalog.KelolaKatalogScreen
 import com.sampahkita.app.ui.petugas.scan.ScanScreen
 import com.sampahkita.app.ui.petugas.validasi.ValidasiPencairanScreen
 import com.sampahkita.app.ui.theme.isDarkTheme
 import com.sampahkita.app.ui.theme.toggledThemeMode
-import kotlinx.coroutines.flow.first
 
 /** Kunci SavedStateHandle entri Profil: pesan Snackbar dari layar Edit Profil / Ubah Password. */
 private const val KUNCI_PESAN_PROFIL = "pesan_profil"
@@ -52,9 +51,11 @@ private const val KUNCI_PESAN_PROFIL = "pesan_profil"
 fun homeRouteFor(role: Role): String =
     if (role == Role.PETUGAS) Screen.HomePetugas.route else Screen.Home.route
 
+/** Layar pertama setelah splash: Login jika belum masuk, selain itu beranda sesuai peran. */
+fun ruteAwal(user: User?): String = user?.let { homeRouteFor(it.role) } ?: Screen.Login.route
+
 /** Layar sebelum masuk akun: halaman Notifikasi belum boleh dibuka di sini. */
 private val ruteSebelumMasuk = setOf(
-    Screen.Splash.route,
     Screen.Login.route,
     Screen.Register.route,
     Screen.LupaPassword.route,
@@ -64,6 +65,8 @@ private val ruteSebelumMasuk = setOf(
 @Composable
 fun AppNavHost(
     authRepository: AuthRepository,
+    /** Dari [ruteAwal]; ditentukan MainActivity selama splash sistem masih tampil. */
+    startDestination: String,
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
     /** true jika aplikasi dibuka dari pop-up notifikasi sistem. */
@@ -121,23 +124,11 @@ fun AppNavHost(
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = Screen.Splash.route,
+            startDestination = startDestination,
             modifier = Modifier
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding),
         ) {
-            composable(Screen.Splash.route) {
-                SplashScreen(
-                    onSelesai = {
-                        // Sudah login? langsung ke beranda sesuai peran : Login.
-                        val user = authRepository.currentUser.first()
-                        val tujuan = user?.let { homeRouteFor(it.role) } ?: Screen.Login.route
-                        navController.navigate(tujuan) {
-                            popUpTo(Screen.Splash.route) { inclusive = true }
-                        }
-                    },
-                )
-            }
             composable(Screen.Login.route) {
                 LoginScreen(
                     onLoginBerhasil = { user ->
@@ -356,7 +347,7 @@ private fun NavHostController.bukaTujuanNotifikasi(tujuan: TujuanNotifikasi) {
  * clearBackStack(beranda) justru akan memulihkan layar tersebut tanpa bisa mem-pop-nya.
  */
 private fun NavHostController.hapusStateTabTersimpan() {
-    val dilewati = setOf(Screen.Splash.route, Screen.Login.route, Screen.Home.route, Screen.HomePetugas.route)
+    val dilewati = setOf(Screen.Login.route, Screen.Home.route, Screen.HomePetugas.route)
     graph.filter { it.route?.substringBefore('?') !in dilewati }
         .forEach { clearBackStack(it.id) }
 }

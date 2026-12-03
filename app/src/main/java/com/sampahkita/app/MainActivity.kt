@@ -8,11 +8,15 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import android.util.Log
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.sampahkita.app.data.model.User
 import com.sampahkita.app.navigation.AppNavHost
+import com.sampahkita.app.navigation.ruteAwal
 import com.sampahkita.app.notifikasi.EXTRA_BUKA_NOTIFIKASI
 import com.sampahkita.app.ui.theme.SampahKitaTheme
 import com.sampahkita.app.ui.theme.ThemeViewModel
@@ -20,6 +24,7 @@ import com.sampahkita.app.ui.theme.isDarkTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class MainActivity : ComponentActivity() {
 
@@ -28,17 +33,38 @@ class MainActivity : ComponentActivity() {
     /** true jika dibuka dari pop-up notifikasi; AppNavHost lalu membuka halaman Notifikasi. */
     private val bukaNotifikasi = MutableStateFlow(false)
 
+    /** false selama splash sistem harus tetap tampil. */
+    private var kontenSiap = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Wajib sebelum super.onCreate: memasang tema splash lalu menggantinya dengan Theme.SampahKita.
+        val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        splash.setKeepOnScreenCondition { !kontenSiap }
         // savedInstanceState != null: dibuat ulang (mis. rotasi), permintaan sudah ditangani.
         if (savedInstanceState == null) periksaIntent(intent)
         enableEdgeToEdge()
-        // Tunda UI sampai pilihan tema terbaca dari DataStore, supaya frame pertama
-        // langsung memakai tema tersimpan (tanpa kilasan tema sistem saat dibuka ulang).
+        // Splash tetap tampil sampai tema tersimpan, status login, dan role diketahui, sehingga
+        // frame pertama sudah Login / Beranda / Beranda Petugas dengan tema yang benar.
         lifecycleScope.launch {
             themeViewModel.sudahDimuat.first { it }
-            tampilkanKonten()
+            tampilkanKonten(ruteAwal(penggunaSaatIni()))
+            kontenSiap = true
         }
+    }
+
+    /**
+     * Pengguna yang tersimpan di sesi (null = belum login). Biasanya instan dari cache Firestore;
+     * dibatasi waktu agar splash tidak menggantung bila profil belum pernah tersimpan di HP dan
+     * jaringan bermasalah (jatuh ke Login).
+     */
+    private suspend fun penggunaSaatIni(): User? {
+        var diketahui = false
+        val user = withTimeoutOrNull(BATAS_TUNGGU_SESI_MS) {
+            (application as SampahKitaApp).container.authRepository.currentUser.first().also { diketahui = true }
+        }
+        if (!diketahui) Log.w(TAG, "Status login belum diketahui setelah $BATAS_TUNGGU_SESI_MS ms")
+        return user
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -53,7 +79,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun tampilkanKonten() {
+    private fun tampilkanKonten(startDestination: String) {
         setContent {
             val themeMode by themeViewModel.themeMode.collectAsStateWithLifecycle()
             val bukaHalamanNotifikasi by bukaNotifikasi.collectAsStateWithLifecycle()
@@ -72,6 +98,7 @@ class MainActivity : ComponentActivity() {
             SampahKitaTheme(darkTheme = darkTheme) {
                 AppNavHost(
                     authRepository = (application as SampahKitaApp).container.authRepository,
+                    startDestination = startDestination,
                     themeMode = themeMode,
                     onThemeModeChange = themeViewModel::setThemeMode,
                     bukaNotifikasi = bukaHalamanNotifikasi,
@@ -83,6 +110,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
+        const val TAG = "MainActivity"
+        const val BATAS_TUNGGU_SESI_MS = 10_000L
+
         // Nilai bawaan androidx.activity untuk scrim navigation bar 3-tombol.
         val LIGHT_SCRIM = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
         val DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)

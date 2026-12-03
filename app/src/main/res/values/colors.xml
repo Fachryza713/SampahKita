@@ -9,6 +9,11 @@
     <color name="white">#FFFFFFFF</color>
     <!-- Sama dengan LightBackground di ui/theme/Color.kt -->
     <color name="latar_jendela">#FFF6FBF2</color>
+    <!-- Latar splash = hijau utama (HijauDaun); versi gelap di values-night. -->
+    <color name="splash_latar">#FF2E7D32</color>
+    <!-- Ikon launcher: latar hijau utama, cincin daur ulang hijau muda (LightPrimaryContainer). -->
+    <color name="ikon_latar">#FF2E7D32</color>
+    <color name="ikon_cincin">#FFB8F0B0</color>
     <!-- Warna aksen pop-up notifikasi sistem = hijau daun (primary). -->
     <color name="notifikasi_aksen">#FF2E7D32</color>
 </resources>

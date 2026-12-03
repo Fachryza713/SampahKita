@@ -13,4 +13,10 @@ interface TransaksiRepository {
 
     /** Petugas: setoran di satu unit pada [tanggal], untuk statistik harian. */
     fun setoranUnit(bankSampahId: String, tanggal: LocalDate): Flow<List<Transaksi>>
+
+    /**
+     * Satu transaksi milik [userId] untuk dibuka dari notifikasi: menurut id dokumennya
+     * ([transaksiId]), atau setoran menurut tiket asalnya ([tiketId]). null jika tidak ada.
+     */
+    suspend fun cariTransaksi(userId: String, transaksiId: String?, tiketId: String?): Transaksi?
 }

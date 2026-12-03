@@ -150,4 +150,5 @@ fun TransaksiDto.toDomain(): Transaksi = Transaksi(
     nasabahId = userId,
     nasabahNama = userNama,
     alasanDitolak = alasanTolak,
+    tiketId = tiketId,
 )

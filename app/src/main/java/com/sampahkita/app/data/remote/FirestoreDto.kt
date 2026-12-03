@@ -30,6 +30,8 @@ data class UserDto(
     val totalKg: Double = 0.0,
     /** Khusus petugas: unit Bank Sampah tempat bertugas. */
     val bankSampahId: String? = null,
+    /** Token FCM HP terakhir yang login; untuk push lewat Cloud Functions (belum dipakai). */
+    val fcmToken: String? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )

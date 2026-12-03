@@ -3,12 +3,14 @@ package com.sampahkita.app.data.remote
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.toObject
 import com.google.firebase.firestore.toObjects
 import com.sampahkita.app.data.model.JenisTransaksi
 import com.sampahkita.app.data.model.Transaksi
 import com.sampahkita.app.data.repository.TransaksiRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.tasks.await
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
@@ -35,5 +37,19 @@ class FirestoreTransaksiRepository(private val db: FirebaseFirestore) : Transaks
             .whereLessThan(Field.CREATED_AT, sampai)
             .snapshotFlow()
             .map { snapshot -> snapshot.toObjects<TransaksiDto>().map { it.toDomain() } }
+    }
+
+    override suspend fun cariTransaksi(userId: String, transaksiId: String?, tiketId: String?): Transaksi? {
+        val dto = when {
+            transaksiId != null -> koleksi.document(transaksiId).get().await().toObject<TransaksiDto>()
+            // Security Rules: query nasabah wajib memfilter userId. Dua filter kesamaan: tanpa indeks komposit.
+            tiketId != null -> koleksi.whereEqualTo(Field.USER_ID, userId)
+                .whereEqualTo(Field.TIKET_ID, tiketId)
+                .limit(1)
+                .get().await()
+                .toObjects<TransaksiDto>().firstOrNull()
+            else -> null
+        }
+        return dto?.takeIf { it.userId == userId }?.toDomain()
     }
 }

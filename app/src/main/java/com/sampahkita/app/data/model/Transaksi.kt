@@ -26,4 +26,6 @@ data class Transaksi(
     val nasabahNama: String = "",
     /** Diisi petugas saat pencairan ditolak. */
     val alasanDitolak: String? = null,
+    /** Khusus SETOR: tiket asal setoran. */
+    val tiketId: String? = null,
 )

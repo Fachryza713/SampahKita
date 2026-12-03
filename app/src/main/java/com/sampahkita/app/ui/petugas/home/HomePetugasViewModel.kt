@@ -10,11 +10,13 @@ import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.Role
 import com.sampahkita.app.data.model.User
 import com.sampahkita.app.data.repository.BankSampahRepository
+import com.sampahkita.app.data.repository.NotifikasiRepository
 import com.sampahkita.app.data.repository.PencairanRepository
 import com.sampahkita.app.data.repository.TransaksiRepository
 import com.sampahkita.app.di.appContainer
 import com.sampahkita.app.ui.common.UiState
 import com.sampahkita.app.ui.common.asUiState
+import com.sampahkita.app.ui.notifikasi.jumlahBelumDibaca
 import com.sampahkita.app.ui.petugas.PengajuanItem
 import com.sampahkita.app.ui.petugas.StatHarian
 import com.sampahkita.app.ui.petugas.pengajuanMenunggu
@@ -46,6 +48,7 @@ class HomePetugasViewModel(
     private val bankSampahRepository: BankSampahRepository,
     private val transaksiRepository: TransaksiRepository,
     private val pencairanRepository: PencairanRepository,
+    notifikasiRepository: NotifikasiRepository,
 ) : ViewModel() {
 
     private val muatUlang = MutableStateFlow(0)
@@ -73,6 +76,10 @@ class HomePetugasViewModel(
             }
         }
 
+    /** Badge lonceng (real-time). */
+    val jumlahBelumDibaca: StateFlow<Int> = jumlahBelumDibaca(authRepository, notifikasiRepository)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
     fun cobaLagi() = muatUlang.update { it + 1 }
 
     companion object {
@@ -84,6 +91,7 @@ class HomePetugasViewModel(
                     bankSampahRepository = c.bankSampahRepository,
                     transaksiRepository = c.transaksiRepository,
                     pencairanRepository = c.pencairanRepository,
+                    notifikasiRepository = c.notifikasiRepository,
                 )
             }
         }

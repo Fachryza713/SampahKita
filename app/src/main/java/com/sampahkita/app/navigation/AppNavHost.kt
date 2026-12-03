@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -31,6 +32,9 @@ import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.sampahkita.app.ui.login.LoginScreen
 import com.sampahkita.app.ui.lupapassword.LupaPasswordScreen
+import com.sampahkita.app.ui.notifikasi.MintaIzinNotifikasi
+import com.sampahkita.app.ui.notifikasi.NotifikasiScreen
+import com.sampahkita.app.ui.notifikasi.TujuanNotifikasi
 import com.sampahkita.app.ui.splash.SplashScreen
 import com.sampahkita.app.ui.petugas.home.HomePetugasScreen
 import com.sampahkita.app.ui.petugas.katalog.KelolaKatalogScreen
@@ -47,12 +51,23 @@ private const val KUNCI_PESAN_PROFIL = "pesan_profil"
 fun homeRouteFor(role: Role): String =
     if (role == Role.PETUGAS) Screen.HomePetugas.route else Screen.Home.route
 
+/** Layar sebelum masuk akun: halaman Notifikasi belum boleh dibuka di sini. */
+private val ruteSebelumMasuk = setOf(
+    Screen.Splash.route,
+    Screen.Login.route,
+    Screen.Register.route,
+    Screen.LupaPassword.route,
+)
+
 
 @Composable
 fun AppNavHost(
     authRepository: AuthRepository,
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
+    /** true jika aplikasi dibuka dari pop-up notifikasi sistem. */
+    bukaNotifikasi: Boolean = false,
+    onBukaNotifikasiSelesai: () -> Unit = {},
     navController: NavHostController = rememberNavController(),
 ) {
     val isDark = themeMode.isDarkTheme()
@@ -65,6 +80,19 @@ fun AppNavHost(
     val role = currentUser?.role
     val navItems = role?.let { navItemsFor(it) }.orEmpty()
     val showBottomBar = navItems.any { it.screen.route == currentRoute }
+
+    // Dari pop-up notifikasi: tunggu sampai splash selesai dan user sudah masuk.
+    LaunchedEffect(bukaNotifikasi, currentUser?.id, currentRoute) {
+        if (!bukaNotifikasi || currentRoute == null) return@LaunchedEffect
+        when {
+            // Sesi sudah berakhir: abaikan permintaan.
+            currentRoute == Screen.Login.route -> onBukaNotifikasiSelesai()
+            currentUser != null && currentRoute !in ruteSebelumMasuk -> {
+                navController.navigate(Screen.Notifikasi.route) { launchSingleTop = true }
+                onBukaNotifikasiSelesai()
+            }
+        }
+    }
 
     Scaffold(
         // Inset diurus oleh tiap layar; Scaffold ini hanya memberi ruang untuk bottom bar.
@@ -139,6 +167,7 @@ fun AppNavHost(
                 HomeScreen(
                     isDark = isDark,
                     onToggleTheme = { onThemeModeChange(toggledThemeMode(isDark)) },
+                    onBukaNotifikasi = { navController.navigate(Screen.Notifikasi.route) { launchSingleTop = true } },
                     onNavigate = { tujuan ->
                         // Tujuan yang ada di bottom nav dibuka sebagai tab; sisanya ditumpuk biasa.
                         if (nasabahNavItems.any { it.screen == tujuan }) {
@@ -200,7 +229,22 @@ fun AppNavHost(
                     },
                 )
             }
-            composable(Screen.Tabungan.route) {
+            composable(
+                route = Screen.Tabungan.routePattern,
+                arguments = listOf(
+                    navArgument(Screen.Tabungan.ARG_TRANSAKSI_ID) {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                    navArgument(Screen.Tabungan.ARG_TIKET_ID) {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                ),
+            ) {
+                // Argumen dibaca TabunganViewModel lewat SavedStateHandle.
                 TabunganScreen(
                     onSetorSampah = {
                         navController.navigate(Screen.TiketSetor.route) {
@@ -219,6 +263,7 @@ fun AppNavHost(
                 HomePetugasScreen(
                     isDark = isDark,
                     onToggleTheme = { onThemeModeChange(toggledThemeMode(isDark)) },
+                    onBukaNotifikasi = { navController.navigate(Screen.Notifikasi.route) { launchSingleTop = true } },
                     onScan = { navController.navigateTab(Screen.Scan.route, Screen.HomePetugas.route) },
                     onLihatSemuaPencairan = {
                         navController.navigateTab(Screen.ValidasiPencairan.route, Screen.HomePetugas.route)
@@ -254,6 +299,12 @@ fun AppNavHost(
                     },
                 )
             }
+            composable(Screen.Notifikasi.route) {
+                NotifikasiScreen(
+                    onKembali = { navController.popBackStack(Screen.Notifikasi.route, inclusive = true) },
+                    onBuka = { tujuan -> navController.bukaTujuanNotifikasi(tujuan) },
+                )
+            }
             composable(Screen.UbahPassword.route) {
                 UbahPasswordScreen(
                     onKembali = { navController.popBackStack(Screen.UbahPassword.route, inclusive = true) },
@@ -264,6 +315,28 @@ fun AppNavHost(
                 )
             }
         }
+
+        // Android 13+: minta izin notifikasi sekali, setelah login (di beranda).
+        if (role != null && currentRoute == homeRouteFor(role)) {
+            MintaIzinNotifikasi(role)
+        }
+    }
+}
+
+/**
+ * Buka halaman terkait notifikasi sebagai tab bottom nav. Halaman Notifikasi ikut ditutup
+ * (popUpTo beranda tanpa saveState), jadi tombol kembali mengarah ke beranda.
+ */
+private fun NavHostController.bukaTujuanNotifikasi(tujuan: TujuanNotifikasi) {
+    val (route, beranda) = when (tujuan) {
+        is TujuanNotifikasi.DetailTransaksi ->
+            Screen.Tabungan.createRoute(tujuan.transaksiId, tujuan.tiketId) to Screen.Home.route
+        TujuanNotifikasi.Tiket -> Screen.TiketSetor.route to Screen.Home.route
+        TujuanNotifikasi.ValidasiPencairan -> Screen.ValidasiPencairan.route to Screen.HomePetugas.route
+    }
+    navigate(route) {
+        popUpTo(beranda)
+        launchSingleTop = true
     }
 }
 

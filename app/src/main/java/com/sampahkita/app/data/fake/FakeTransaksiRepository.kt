@@ -4,12 +4,16 @@ import com.sampahkita.app.data.dummy.DummyData
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.ItemSetor
 import com.sampahkita.app.data.model.JenisTransaksi
+import com.sampahkita.app.data.model.Role
 import com.sampahkita.app.data.model.StatusTransaksi
+import com.sampahkita.app.data.model.TipeNotifikasi
 import com.sampahkita.app.data.model.Transaksi
 import com.sampahkita.app.data.model.User
 import com.sampahkita.app.data.repository.OperasiGagalException
 import com.sampahkita.app.data.repository.PencairanRepository
 import com.sampahkita.app.data.repository.TransaksiRepository
+import com.sampahkita.app.data.repository.isiNotifPengajuan
+import com.sampahkita.app.ui.common.formatRupiah
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -20,11 +24,12 @@ import java.time.format.DateTimeFormatter
 
 /**
  * Transaksi (setoran + pencairan) di memori, diawali data dari [DummyData].
- * Saldo diubah lewat [users] supaya meniru transaksi Firestore.
+ * Saldo diubah lewat [users] dan notifikasi lewat [notifikasi], meniru transaksi Firestore.
  */
 class FakeTransaksiRepository(
     private val users: FakeUserRepository = FakeUserRepository(),
     private val sekarang: () -> LocalDateTime = { LocalDateTime.now() },
+    private val notifikasi: FakeNotifikasiRepository = FakeNotifikasiRepository(sekarang),
 ) : TransaksiRepository, PencairanRepository {
 
     private val semua = MutableStateFlow(
@@ -45,6 +50,12 @@ class FakeTransaksiRepository(
         }
     }
 
+    override suspend fun cariTransaksi(userId: String, transaksiId: String?, tiketId: String?): Transaksi? =
+        semua.value.firstOrNull { t ->
+            t.nasabahId == userId &&
+                ((transaksiId != null && t.id == transaksiId) || (tiketId != null && t.tiketId == tiketId))
+        }
+
     // ---------- PencairanRepository ----------
 
     override fun pengajuanSaya(nasabahId: String): Flow<List<Transaksi>> = semua.map { list ->
@@ -53,7 +64,7 @@ class FakeTransaksiRepository(
     }
 
     override suspend fun ajukan(nasabah: User, nominal: Long, bank: BankSampah) {
-        tambah(
+        val t = tambah(
             Transaksi(
                 id = idBaru(),
                 jenis = JenisTransaksi.PENCAIRAN,
@@ -66,6 +77,18 @@ class FakeTransaksiRepository(
                 nasabahNama = nasabah.nama,
             ),
         )
+        // Pengganti bankSampah.petugasIds: petugas demo yang bertugas di unit itu.
+        DummyData.akun.map { it.user }
+            .filter { it.role == Role.PETUGAS && it.bankSampahId == bank.id }
+            .forEach { petugas ->
+                notifikasi.tambah(
+                    uid = petugas.id,
+                    judul = "Pengajuan pencairan baru",
+                    isi = isiNotifPengajuan(nasabah.nama, nominal, bank.nama),
+                    tipe = TipeNotifikasi.PENCAIRAN,
+                    refId = t.id,
+                )
+            }
     }
 
     override fun daftarMenunggu(): Flow<List<Transaksi>> = semua.map { list ->
@@ -79,16 +102,31 @@ class FakeTransaksiRepository(
         if (saldo < t.nominal) throw OperasiGagalException("Saldo nasabah tidak mencukupi")
         ganti(t.copy(status = StatusTransaksi.BERHASIL, petugas = petugas.nama))
         users.ubahSaldo(t.nasabahId, -t.nominal)
+        val namaBank = DummyData.bankSampah.firstOrNull { it.id == t.bankSampahId }?.nama ?: "Bank Sampah"
+        notifikasi.tambah(
+            uid = t.nasabahId,
+            judul = "Pencairan disetujui",
+            isi = "Pencairan ${formatRupiah(t.nominal)} disetujui. Ambil uang di $namaBank.",
+            tipe = TipeNotifikasi.PENCAIRAN,
+            refId = t.id,
+        )
     }
 
     override suspend fun tolak(transaksiId: String, petugas: User, alasan: String) {
         val t = pengajuanMenunggu(transaksiId)
         ganti(t.copy(status = StatusTransaksi.DITOLAK, petugas = petugas.nama, alasanDitolak = alasan))
+        notifikasi.tambah(
+            uid = t.nasabahId,
+            judul = "Pencairan ditolak",
+            isi = "Pencairan ${formatRupiah(t.nominal)} ditolak: $alasan",
+            tipe = TipeNotifikasi.PENCAIRAN,
+            refId = t.id,
+        )
     }
 
     // ---------- Dipakai FakeTiketRepository ----------
 
-    /** Catat setoran yang sudah ditimbang petugas (status BERHASIL). */
+    /** Catat setoran yang sudah ditimbang petugas (status BERHASIL) dan beri tahu nasabah. */
     fun catatSetoran(
         nasabah: User,
         nominal: Long,
@@ -96,6 +134,7 @@ class FakeTransaksiRepository(
         bankSampahId: String,
         petugas: String,
         keterangan: String,
+        tiketId: String? = null,
     ): Transaksi = tambah(
         Transaksi(
             id = idBaru(),
@@ -109,8 +148,17 @@ class FakeTransaksiRepository(
             bankSampahId = bankSampahId,
             nasabahId = nasabah.id,
             nasabahNama = nasabah.nama,
+            tiketId = tiketId,
         ),
-    )
+    ).also {
+        notifikasi.tambah(
+            uid = nasabah.id,
+            judul = "Setoran dikonfirmasi",
+            isi = "Setoran dikonfirmasi: +${formatRupiah(nominal)}",
+            tipe = TipeNotifikasi.SETOR,
+            refId = tiketId,
+        )
+    }
 
     private fun pengajuanMenunggu(id: String): Transaksi {
         val t = semua.value.firstOrNull { it.id == id } ?: throw OperasiGagalException("Pengajuan tidak ditemukan")

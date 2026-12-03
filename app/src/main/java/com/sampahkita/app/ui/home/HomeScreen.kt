@@ -28,7 +28,6 @@ import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.NearMe
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.QrCode
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Recycling
@@ -40,7 +39,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -75,6 +73,7 @@ import com.sampahkita.app.ui.common.formatKg
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
 import com.sampahkita.app.ui.common.kategoriIcon
+import com.sampahkita.app.ui.notifikasi.LoncengNotifikasi
 import com.sampahkita.app.ui.theme.ThemeToggleButton
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -82,10 +81,12 @@ import com.sampahkita.app.ui.theme.ThemeToggleButton
 fun HomeScreen(
     isDark: Boolean,
     onToggleTheme: () -> Unit,
+    onBukaNotifikasi: () -> Unit,
     onNavigate: (Screen) -> Unit,
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val jumlahBelumDibaca by viewModel.jumlahBelumDibaca.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val user = uiState.dataOrNull()?.user
 
@@ -109,10 +110,7 @@ fun HomeScreen(
                 },
                 actions = {
                     ThemeToggleButton(isDark = isDark, onToggle = onToggleTheme)
-                    // Notifikasi belum berfungsi.
-                    IconButton(onClick = {}) {
-                        Icon(Icons.Outlined.Notifications, contentDescription = "Notifikasi")
-                    }
+                    LoncengNotifikasi(jumlahBelumDibaca = jumlahBelumDibaca, onClick = onBukaNotifikasi)
                 },
             )
         },

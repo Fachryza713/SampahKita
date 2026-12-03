@@ -14,14 +14,17 @@ import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.fake.FakeAuthRepository
 import com.sampahkita.app.data.fake.FakeBankSampahRepository
 import com.sampahkita.app.data.fake.FakeKategoriRepository
+import com.sampahkita.app.data.fake.FakeNotifikasiRepository
 import com.sampahkita.app.data.fake.FakeTiketRepository
 import com.sampahkita.app.data.fake.FakeTransaksiRepository
 import com.sampahkita.app.data.fake.FakeUserRepository
 import com.sampahkita.app.data.lokasi.LokasiProvider
+import com.sampahkita.app.data.preferences.NotifikasiPreferences
 import com.sampahkita.app.data.preferences.ThemePreferences
 import com.sampahkita.app.data.remote.FirebaseAuthRepository
 import com.sampahkita.app.data.remote.FirestoreBankSampahRepository
 import com.sampahkita.app.data.remote.FirestoreKategoriRepository
+import com.sampahkita.app.data.remote.FirestoreNotifikasiRepository
 import com.sampahkita.app.data.remote.FirestorePencairanRepository
 import com.sampahkita.app.data.remote.FirestoreTiketRepository
 import com.sampahkita.app.data.remote.FirestoreTransaksiRepository
@@ -29,10 +32,12 @@ import com.sampahkita.app.data.remote.FirestoreUserRepository
 import com.sampahkita.app.data.remote.seedIfEmpty
 import com.sampahkita.app.data.repository.BankSampahRepository
 import com.sampahkita.app.data.repository.KategoriRepository
+import com.sampahkita.app.data.repository.NotifikasiRepository
 import com.sampahkita.app.data.repository.PencairanRepository
 import com.sampahkita.app.data.repository.TiketRepository
 import com.sampahkita.app.data.repository.TransaksiRepository
 import com.sampahkita.app.data.repository.UserRepository
+import com.sampahkita.app.notifikasi.PemantauNotifikasi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -67,6 +72,7 @@ class AppContainer(context: Context) {
     val firestore: FirebaseFirestore by lazy { Firebase.firestore }
 
     val themePreferences = ThemePreferences(appContext)
+    val notifikasiPreferences = NotifikasiPreferences(appContext)
 
     /** Umur = umur aplikasi; dipakai untuk membagikan listener Firebase ke semua layar. */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -86,6 +92,17 @@ class AppContainer(context: Context) {
     val transaksiRepository: TransaksiRepository = palsu?.transaksi ?: FirestoreTransaksiRepository(firestore)
     val pencairanRepository: PencairanRepository = palsu?.transaksi ?: FirestorePencairanRepository(firestore)
     val tiketRepository: TiketRepository = palsu?.tiket ?: FirestoreTiketRepository(firestore)
+    val notifikasiRepository: NotifikasiRepository = palsu?.notifikasi ?: FirestoreNotifikasiRepository(firestore)
+
+    /** Pop-up notifikasi sistem + token FCM; dimulai di [SampahKitaApp.onCreate]. */
+    val pemantauNotifikasi = PemantauNotifikasi(
+        context = appContext,
+        authRepository = authRepository,
+        notifikasiRepository = notifikasiRepository,
+        userRepository = userRepository,
+        pakaiFcm = !pakaiDataPalsu,
+        scope = appScope,
+    )
 
     /**
      * Tulis kategori dan Bank Sampah awal ke Firestore (tombol debug "Isi Data Awal" di Profil petugas).
@@ -104,9 +121,10 @@ fun CreationExtras.appContainer(): AppContainer =
 /** Repository palsu yang berbagi data: setoran/pencairan mengubah saldo user yang sama. */
 private class DataPalsu {
     val users = FakeUserRepository()
-    val auth = FakeAuthRepository(users)
+    val notifikasi = FakeNotifikasiRepository()
+    val auth = FakeAuthRepository(users, notifikasi = notifikasi)
     val kategori = FakeKategoriRepository()
     val bankSampah = FakeBankSampahRepository()
-    val transaksi = FakeTransaksiRepository(users)
+    val transaksi = FakeTransaksiRepository(users, notifikasi = notifikasi)
     val tiket = FakeTiketRepository(users, transaksi, kategori)
 }

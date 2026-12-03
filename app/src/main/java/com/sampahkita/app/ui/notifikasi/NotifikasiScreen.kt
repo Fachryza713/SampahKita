@@ -1,0 +1,300 @@
+package com.sampahkita.app.ui.notifikasi
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.Recycling
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxDefaults
+import androidx.compose.material3.SwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sampahkita.app.data.model.Notifikasi
+import com.sampahkita.app.data.model.TipeNotifikasi
+import com.sampahkita.app.ui.common.KontenUiState
+import com.sampahkita.app.ui.common.PesanKosong
+import com.sampahkita.app.ui.common.dataOrNull
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NotifikasiScreen(
+    onKembali: () -> Unit,
+    onBuka: (TujuanNotifikasi) -> Unit,
+    viewModel: NotifikasiViewModel = viewModel(factory = NotifikasiViewModel.Factory),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(viewModel) {
+        viewModel.pesan.collect { snackbarHostState.showSnackbar(it) }
+    }
+
+    val hapusDenganUrungkan: (Notifikasi) -> Unit = hapus@{ n ->
+        if (!viewModel.sembunyikan(n.id)) return@hapus
+        scope.launch {
+            // Snackbar hapus sebelumnya ditutup → notifikasi itu langsung dihapus permanen.
+            snackbarHostState.currentSnackbarData?.dismiss()
+            var diurungkan = false
+            try {
+                diurungkan = snackbarHostState.showSnackbar(
+                    message = "Notifikasi dihapus",
+                    actionLabel = "Urungkan",
+                    duration = SnackbarDuration.Short,
+                ) == SnackbarResult.ActionPerformed
+            } finally {
+                // Juga saat layar ditutup ketika Snackbar masih tampil (coroutine dibatalkan).
+                if (diurungkan) viewModel.urungkanHapus(n.id) else viewModel.hapus(n.id)
+            }
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Notifikasi") },
+                navigationIcon = {
+                    IconButton(onClick = onKembali) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
+                    }
+                },
+                actions = {
+                    IconButton(
+                        onClick = viewModel::tandaiSemuaDibaca,
+                        enabled = uiState.dataOrNull()?.adaBelumDibaca == true,
+                    ) {
+                        Icon(Icons.Outlined.DoneAll, contentDescription = "Tandai semua dibaca")
+                    }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+    ) { innerPadding ->
+        KontenUiState(
+            uiState = uiState,
+            onCobaLagi = viewModel::cobaLagi,
+            modifier = Modifier.padding(innerPadding),
+            kosong = {
+                PesanKosong(
+                    judul = "Belum ada notifikasi",
+                    deskripsi = "Kabar setoran dan pencairan saldo akan muncul di sini.",
+                    ikon = Icons.Outlined.NotificationsNone,
+                )
+            },
+        ) { state ->
+            DaftarNotifikasi(
+                state = state,
+                onKlik = { n -> viewModel.buka(n)?.let(onBuka) },
+                onHapus = hapusDenganUrungkan,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DaftarNotifikasi(
+    state: NotifikasiUiState,
+    onKlik: (Notifikasi) -> Unit,
+    onHapus: (Notifikasi) -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 24.dp),
+    ) {
+        state.kelompok.forEach { kelompok ->
+            item(key = "judul-${kelompok.waktu.name}") {
+                Text(
+                    text = kelompok.waktu.label,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .animateItem()
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+                )
+            }
+            items(kelompok.notifikasi, key = { it.id }) { n ->
+                ItemGeserHapus(
+                    onHapus = { onHapus(n) },
+                    modifier = Modifier.animateItem(),
+                ) {
+                    ItemNotifikasi(
+                        n = n,
+                        waktu = waktuRelatif(n.dibuat, state.sekarang),
+                        onClick = { onKlik(n) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Geser ke kiri untuk menghapus. */
+@Composable
+private fun ItemGeserHapus(
+    onHapus: () -> Unit,
+    modifier: Modifier = Modifier,
+    konten: @Composable () -> Unit,
+) {
+    // Sengaja bukan rememberSwipeToDismissBoxState (rememberSaveable): LazyColumn menyimpan state
+    // per key, jadi item yang dipulihkan lewat "Urungkan" akan kembali dalam posisi terhapus.
+    val ambang = SwipeToDismissBoxDefaults.positionalThreshold
+    val state = remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, ambang) }
+    val hapusTerbaru by rememberUpdatedState(onHapus)
+    // Lambda harus stabil: SwipeToDismissBox memakainya sebagai kunci LaunchedEffect, jadi
+    // lambda baru tiap rekomposisi (mis. selama animasi keluar) memanggil onDismiss berulang.
+    val onDismiss: (SwipeToDismissBoxValue) -> Unit = remember { { hapusTerbaru() } }
+    SwipeToDismissBox(
+        state = state,
+        modifier = modifier,
+        enableDismissFromStartToEnd = false,
+        onDismiss = onDismiss,
+        backgroundContent = {
+            Box(
+                contentAlignment = Alignment.CenterEnd,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.errorContainer)
+                    .padding(horizontal = 24.dp),
+            ) {
+                Icon(
+                    Icons.Outlined.Delete,
+                    contentDescription = "Hapus",
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
+        },
+    ) {
+        konten()
+    }
+}
+
+@Composable
+private fun ItemNotifikasi(n: Notifikasi, waktu: String, onClick: () -> Unit) {
+    val warna = MaterialTheme.colorScheme
+    // Latar penuh (tidak transparan) agar latar merah "hapus" tidak tembus.
+    val latar = if (n.dibaca) warna.surface else warna.primaryContainer.copy(alpha = 0.4f)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(warna.surface)
+            .background(latar),
+    ) {
+        Row(
+            verticalAlignment = Alignment.Top,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(warna.secondaryContainer),
+            ) {
+                Icon(
+                    ikonTipe(n.tipe),
+                    contentDescription = null,
+                    tint = warna.onSecondaryContainer,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = n.judul,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (n.dibaca) FontWeight.Medium else FontWeight.Bold,
+                    color = warna.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = n.isi,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = warna.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = waktu,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = warna.onSurfaceVariant,
+                )
+            }
+            if (!n.dibaca) {
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier
+                        .padding(top = 6.dp)
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(warna.primary)
+                        .semantics { contentDescription = "Belum dibaca" },
+                )
+            }
+        }
+        HorizontalDivider(color = warna.outlineVariant)
+    }
+}
+
+private fun ikonTipe(tipe: TipeNotifikasi): ImageVector = when (tipe) {
+    TipeNotifikasi.SETOR -> Icons.Outlined.Recycling
+    TipeNotifikasi.PENCAIRAN -> Icons.Outlined.Payments
+    TipeNotifikasi.TIKET -> Icons.Outlined.QrCode2
+    TipeNotifikasi.INFO -> Icons.Outlined.Info
+}

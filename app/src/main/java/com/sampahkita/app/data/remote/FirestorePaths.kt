@@ -52,6 +52,7 @@ object Field {
     const val ROLE = "role"
     const val SALDO = "saldo"
     const val TOTAL_KG = "totalKg"
+    const val FCM_TOKEN = "fcmToken"
 
     // users/{uid}/notifikasi
     const val JUDUL = "judul"

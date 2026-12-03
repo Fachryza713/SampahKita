@@ -38,13 +38,28 @@ sealed class Screen(val route: String, val judul: String) {
                 kg.toDoubleOrNull()?.let { id to it }
             }.toMap()
     }
-    data object Tabungan : Screen("tabungan", "Buku Tabungan")
+    data object Tabungan : Screen("tabungan", "Buku Tabungan") {
+        const val ARG_TRANSAKSI_ID = "transaksiId"
+        const val ARG_TIKET_ID = "tiketId"
+
+        /** Argumen opsional untuk langsung membuka detail transaksi (dari notifikasi). */
+        val routePattern = "$route?$ARG_TRANSAKSI_ID={$ARG_TRANSAKSI_ID}&$ARG_TIKET_ID={$ARG_TIKET_ID}"
+
+        fun createRoute(transaksiId: String? = null, tiketId: String? = null): String {
+            val query = buildList {
+                transaksiId?.let { add("$ARG_TRANSAKSI_ID=${Uri.encode(it)}") }
+                tiketId?.let { add("$ARG_TIKET_ID=${Uri.encode(it)}") }
+            }
+            return if (query.isEmpty()) route else route + "?" + query.joinToString("&")
+        }
+    }
     data object Pencairan : Screen("pencairan", "Pencairan Saldo")
 
     // Bersama
     data object Profil : Screen("profil", "Profil")
     data object EditProfil : Screen("edit_profil", "Edit Profil")
     data object UbahPassword : Screen("ubah_password", "Ubah Password")
+    data object Notifikasi : Screen("notifikasi", "Notifikasi")
 
     // Petugas
     data object HomePetugas : Screen("home_petugas", "Beranda Petugas")

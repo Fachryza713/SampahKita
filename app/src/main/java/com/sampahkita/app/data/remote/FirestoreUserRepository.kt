@@ -54,4 +54,8 @@ class FirestoreUserRepository(private val db: FirebaseFirestore) : UserRepositor
             tx.update(userRef, ubahan + (Field.USERNAME to baru))
         }.await()
     }
+
+    override suspend fun simpanFcmToken(uid: String, token: String) {
+        db.collection(FirestorePaths.USERS).document(uid).update(Field.FCM_TOKEN, token).tungguTulis()
+    }
 }

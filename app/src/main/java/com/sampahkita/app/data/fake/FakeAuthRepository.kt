@@ -3,11 +3,13 @@ package com.sampahkita.app.data.fake
 import com.sampahkita.app.data.auth.AuthException
 import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.auth.DataPendaftaran
+import com.sampahkita.app.data.auth.ISI_NOTIF_PASSWORD_DIUBAH
 import com.sampahkita.app.data.auth.PESAN_PASSWORD_LAMA_SALAH
 import com.sampahkita.app.data.auth.PESAN_USERNAME_DIPAKAI
 import com.sampahkita.app.data.dummy.AkunDemo
 import com.sampahkita.app.data.dummy.DummyData
 import com.sampahkita.app.data.model.Role
+import com.sampahkita.app.data.model.TipeNotifikasi
 import com.sampahkita.app.data.model.User
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -24,6 +26,8 @@ class FakeAuthRepository(
     private val userRepository: FakeUserRepository,
     /** Jeda simulasi jaringan; 0 di unit test. */
     private val jedaMs: Long = 800,
+    /** Tempat notifikasi selamat datang & ubah password; null = tidak dibuat. */
+    private val notifikasi: FakeNotifikasiRepository? = null,
 ) : AuthRepository {
 
     private val userId = MutableStateFlow<String?>(null)
@@ -86,6 +90,12 @@ class FakeAuthRepository(
             noHp = data.noHp,
         )
         akunBaru.update { it + AkunDemo(user, data.password) }
+        notifikasi?.tambah(
+            uid = user.id,
+            judul = "Selamat datang di SampahKita",
+            isi = "Akunmu sudah aktif. Yuk buat tiket setor pertamamu!",
+            tipe = TipeNotifikasi.INFO,
+        )
         userId.value = user.id
         return Result.success(user)
     }
@@ -104,6 +114,7 @@ class FakeAuthRepository(
             ?: return Result.failure(AuthException("Sesi berakhir, silakan keluar lalu masuk lagi"))
         if (akun.passwordSaatIni != passwordLama) return Result.failure(AuthException(PESAN_PASSWORD_LAMA_SALAH))
         passwordDiganti.update { it + (akun.user.id to passwordBaru) }
+        notifikasi?.tambah(akun.user.id, "Password diubah", ISI_NOTIF_PASSWORD_DIUBAH, TipeNotifikasi.INFO)
         return Result.success(Unit)
     }
 

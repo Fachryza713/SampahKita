@@ -34,6 +34,9 @@ class FakeUserRepository : UserRepository {
         }
     }
 
+    /** Tidak ada FCM di data palsu. */
+    override suspend fun simpanFcmToken(uid: String, token: String) = Unit
+
     /**
      * Hanya untuk repository palsu lain (setoran/pencairan), meniru update saldo di transaksi Firestore.
      * @param nominal positif untuk setoran, negatif untuk pencairan.

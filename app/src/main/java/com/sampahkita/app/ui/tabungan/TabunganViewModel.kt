@@ -1,7 +1,10 @@
 package com.sampahkita.app.ui.tabungan
 
+import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -16,6 +19,7 @@ import com.sampahkita.app.data.repository.BankSampahRepository
 import com.sampahkita.app.data.repository.KategoriRepository
 import com.sampahkita.app.data.repository.TransaksiRepository
 import com.sampahkita.app.di.appContainer
+import com.sampahkita.app.navigation.Screen
 import com.sampahkita.app.ui.common.UiState
 import com.sampahkita.app.ui.common.asUiState
 import com.sampahkita.app.ui.common.dataOrNull
@@ -27,12 +31,15 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import java.time.YearMonth
+import kotlin.coroutines.cancellation.CancellationException
 
 enum class FilterTabungan(val label: String) {
     SEMUA("Semua"),
@@ -98,6 +105,7 @@ class TabunganViewModel(
     private val kategoriRepository: KategoriRepository,
     private val bankSampahRepository: BankSampahRepository,
     private val transaksiRepository: TransaksiRepository,
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
 
     /** Filter dan transaksi yang dibuka (bukan dari database). */
@@ -140,6 +148,38 @@ class TabunganViewModel(
             }
         }
 
+    init {
+        bukaDariNotifikasi()
+    }
+
+    /** Dibuka dari notifikasi: langsung tampilkan detail transaksinya. */
+    private fun bukaDariNotifikasi() {
+        val transaksiId = savedStateHandle.get<String>(Screen.Tabungan.ARG_TRANSAKSI_ID)
+        val tiketId = savedStateHandle.get<String>(Screen.Tabungan.ARG_TIKET_ID)
+        if (transaksiId == null && tiketId == null) return
+        viewModelScope.launch {
+            val data = uiState.first { it !is UiState.Loading }.dataOrNull() ?: return@launch
+            val cocok: (Transaksi) -> Boolean = {
+                (transaksiId != null && it.id == transaksiId) || (tiketId != null && it.tiketId == tiketId)
+            }
+            // Tidak ada di halaman yang dimuat (transaksi lama) → cari langsung di server.
+            val transaksi = data.semua.firstOrNull(cocok) ?: data.user?.id?.let { uid ->
+                try {
+                    transaksiRepository.cariTransaksi(uid, transaksiId, tiketId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w("TabunganViewModel", "Transaksi dari notifikasi tidak ditemukan", e)
+                    null
+                }
+            }
+            // Jangan dibuka lagi saat layar dibuat ulang.
+            savedStateHandle[Screen.Tabungan.ARG_TRANSAKSI_ID] = null
+            savedStateHandle[Screen.Tabungan.ARG_TIKET_ID] = null
+            transaksi?.let(::pilihTransaksi)
+        }
+    }
+
     /** Dipanggil saat daftar di-scroll mendekati akhir. */
     fun muatLagi() {
         val s = uiState.value.dataOrNull() ?: return
@@ -162,6 +202,7 @@ class TabunganViewModel(
                     kategoriRepository = c.kategoriRepository,
                     bankSampahRepository = c.bankSampahRepository,
                     transaksiRepository = c.transaksiRepository,
+                    savedStateHandle = createSavedStateHandle(),
                 )
             }
         }

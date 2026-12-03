@@ -41,6 +41,7 @@ import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatKg
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
+import com.sampahkita.app.ui.notifikasi.LoncengNotifikasi
 import com.sampahkita.app.ui.petugas.PengajuanItem
 import com.sampahkita.app.ui.theme.ThemeToggleButton
 
@@ -51,11 +52,13 @@ private const val MAKS_PENGAJUAN_DI_BERANDA = 3
 fun HomePetugasScreen(
     isDark: Boolean,
     onToggleTheme: () -> Unit,
+    onBukaNotifikasi: () -> Unit,
     onScan: () -> Unit,
     onLihatSemuaPencairan: () -> Unit,
     viewModel: HomePetugasViewModel = viewModel(factory = HomePetugasViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val jumlahBelumDibaca by viewModel.jumlahBelumDibaca.collectAsStateWithLifecycle()
     val judul = uiState.dataOrNull()
 
     Scaffold(
@@ -85,7 +88,10 @@ fun HomePetugasScreen(
                         }
                     }
                 },
-                actions = { ThemeToggleButton(isDark = isDark, onToggle = onToggleTheme) },
+                actions = {
+                    ThemeToggleButton(isDark = isDark, onToggle = onToggleTheme)
+                    LoncengNotifikasi(jumlahBelumDibaca = jumlahBelumDibaca, onClick = onBukaNotifikasi)
+                },
             )
         },
     ) { innerPadding ->

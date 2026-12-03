@@ -1,5 +1,6 @@
 package com.sampahkita.app.data.remote
 
+import android.util.Log
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -14,10 +15,12 @@ import com.sampahkita.app.data.model.Transaksi
 import com.sampahkita.app.data.model.User
 import com.sampahkita.app.data.repository.OperasiGagalException
 import com.sampahkita.app.data.repository.PencairanRepository
+import com.sampahkita.app.data.repository.isiNotifPengajuan
 import com.sampahkita.app.ui.common.formatRupiah
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import kotlin.coroutines.cancellation.CancellationException
 
 /** Pencairan = dokumen `transaksi` berjenis PENCAIRAN. */
 class FirestorePencairanRepository(private val db: FirebaseFirestore) : PencairanRepository {
@@ -32,7 +35,12 @@ class FirestorePencairanRepository(private val db: FirebaseFirestore) : Pencaira
             .map { snapshot -> snapshot.toObjects<TransaksiDto>().map { it.toDomain() }.sortedByDescending { it.tanggal } }
 
     override suspend fun ajukan(nasabah: User, nominal: Long, bank: BankSampah) {
-        koleksi.document().set(
+        val petugasIds = petugasUnit(bank.id)
+        val transaksiRef = koleksi.document()
+        // Satu WriteBatch: pengajuan dan notifikasi petugas tersimpan bersama, atau tidak sama sekali.
+        val batch = db.batch()
+        batch.set(
+            transaksiRef,
             TransaksiDto(
                 userId = nasabah.id,
                 userNama = nasabah.nama,
@@ -42,7 +50,35 @@ class FirestorePencairanRepository(private val db: FirebaseFirestore) : Pencaira
                 keterangan = "Pencairan tunai di ${bank.nama}",
                 bankSampahId = bank.id,
             ),
-        ).tungguTulis()
+        )
+        petugasIds.forEach { uid ->
+            batch.set(
+                db.collection(FirestorePaths.notifikasi(uid)).document(),
+                NotifikasiDto(
+                    judul = "Pengajuan pencairan baru",
+                    isi = isiNotifPengajuan(nasabah.nama, nominal, bank.nama),
+                    tipe = TipeNotifikasi.PENCAIRAN.name,
+                    refId = transaksiRef.id,
+                ),
+            )
+        }
+        batch.commit().tungguTulis()
+    }
+
+    /**
+     * `bankSampah/{bankId}.petugasIds`. Gagal dibaca (mis. offline tanpa cache) → daftar kosong:
+     * pengajuan tetap dikirim, hanya tanpa notifikasi petugas.
+     */
+    private suspend fun petugasUnit(bankId: String): List<String> = try {
+        db.collection(FirestorePaths.BANK_SAMPAH).document(bankId).get().await()
+            .toObject<BankSampahDto>()?.petugasIds.orEmpty()
+            .filter { it.isNotBlank() }
+            .distinct()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "Gagal membaca petugasIds $bankId", e)
+        emptyList()
     }
 
     override fun daftarMenunggu(): Flow<List<Transaksi>> =
@@ -131,5 +167,9 @@ class FirestorePencairanRepository(private val db: FirebaseFirestore) : Pencaira
 
     private fun Transaction.notifikasi(uid: String, notif: NotifikasiDto) {
         set(db.collection(FirestorePaths.notifikasi(uid)).document(), notif)
+    }
+
+    private companion object {
+        const val TAG = "PencairanRepo"
     }
 }

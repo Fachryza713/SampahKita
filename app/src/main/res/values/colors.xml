@@ -9,4 +9,6 @@
     <color name="white">#FFFFFFFF</color>
     <!-- Sama dengan LightBackground di ui/theme/Color.kt -->
     <color name="latar_jendela">#FFF6FBF2</color>
+    <!-- Warna aksen pop-up notifikasi sistem = hijau daun (primary). -->
+    <color name="notifikasi_aksen">#FF2E7D32</color>
 </resources>

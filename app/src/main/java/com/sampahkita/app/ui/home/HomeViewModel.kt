@@ -13,11 +13,13 @@ import com.sampahkita.app.data.model.Transaksi
 import com.sampahkita.app.data.model.User
 import com.sampahkita.app.data.repository.BankSampahRepository
 import com.sampahkita.app.data.repository.KategoriRepository
+import com.sampahkita.app.data.repository.NotifikasiRepository
 import com.sampahkita.app.data.repository.TiketRepository
 import com.sampahkita.app.data.repository.TransaksiRepository
 import com.sampahkita.app.di.appContainer
 import com.sampahkita.app.ui.common.UiState
 import com.sampahkita.app.ui.common.asUiState
+import com.sampahkita.app.ui.notifikasi.jumlahBelumDibaca
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,6 +56,7 @@ class HomeViewModel(
     private val bankSampahRepository: BankSampahRepository,
     private val transaksiRepository: TransaksiRepository,
     private val tiketRepository: TiketRepository,
+    notifikasiRepository: NotifikasiRepository,
 ) : ViewModel() {
 
     /** Dinaikkan untuk memasang ulang listener (pull-to-refresh / coba lagi). */
@@ -92,6 +95,10 @@ class HomeViewModel(
             }
         }
 
+    /** Badge lonceng (real-time). */
+    val jumlahBelumDibaca: StateFlow<Int> = jumlahBelumDibaca(authRepository, notifikasiRepository)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
     /** Dipanggil oleh pull-to-refresh dan tombol "Coba lagi". */
     fun refresh() {
         _isRefreshing.value = true
@@ -108,6 +115,7 @@ class HomeViewModel(
                     bankSampahRepository = c.bankSampahRepository,
                     transaksiRepository = c.transaksiRepository,
                     tiketRepository = c.tiketRepository,
+                    notifikasiRepository = c.notifikasiRepository,
                 )
             }
         }

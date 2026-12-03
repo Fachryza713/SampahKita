@@ -19,4 +19,7 @@ interface UserRepository {
      * @throws OperasiGagalException jika username baru sudah dipakai akun lain.
      */
     suspend fun ubahProfil(uid: String, nama: String, noHp: String, usernameBaru: String? = null)
+
+    /** Simpan token FCM HP ini ke `users/{uid}.fcmToken` (untuk push lewat Cloud Functions nanti). */
+    suspend fun simpanFcmToken(uid: String, token: String)
 }

@@ -7,6 +7,7 @@ import com.google.firebase.firestore.firestore
 import com.google.firebase.firestore.firestoreSettings
 import com.google.firebase.firestore.persistentCacheSettings
 import com.sampahkita.app.di.AppContainer
+import com.sampahkita.app.notifikasi.buatKanalNotifikasi
 
 class SampahKitaApp : Application() {
     lateinit var container: AppContainer
@@ -22,5 +23,7 @@ class SampahKitaApp : Application() {
             }
         }
         container = AppContainer(this)
+        buatKanalNotifikasi(this)
+        container.pemantauNotifikasi.mulai()
     }
 }

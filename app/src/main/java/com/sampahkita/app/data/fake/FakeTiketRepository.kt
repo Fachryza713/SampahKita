@@ -100,6 +100,7 @@ class FakeTiketRepository(
                     (harga.firstOrNull { it.id == item.kategoriId }?.nama ?: item.kategoriId) to (item.beratAktualKg ?: 0.0)
                 },
             ),
+            tiketId = tiketId,
         )
         HasilSetoran(kode = tiket.kodeQr, namaNasabah = nasabah.nama, totalKg = totalKg, total = total)
     }

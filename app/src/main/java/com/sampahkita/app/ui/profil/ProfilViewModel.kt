@@ -21,12 +21,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
-/** Nama anggota kelompok untuk dialog "Tentang SampahKita". Ganti dengan nama asli. */
+/** Nama anggota kelompok untuk dialog "Tentang SampahKita". */
 val ANGGOTA_KELOMPOK = listOf(
-    "Anggota 1 — NIM",
-    "Anggota 2 — NIM",
-    "Anggota 3 — NIM",
-    "Anggota 4 — NIM",
+    "Favian Nazmi — 24523059",
+    "Fachryza Manggalih Enno Dellavito — 24523074",
+    "Azzikri Assidqi Samani — 24523080",
+    "Zatya Nurmalia Septyanda — 24523180",
 )
 
 /** "Rina Lestari" → "RL", "Budi" → "B". */

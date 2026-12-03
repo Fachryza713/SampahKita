@@ -3,6 +3,7 @@ package com.sampahkita.app.data.fake
 import com.sampahkita.app.data.auth.AuthException
 import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.auth.DataPendaftaran
+import com.sampahkita.app.data.auth.PESAN_PASSWORD_LAMA_SALAH
 import com.sampahkita.app.data.auth.PESAN_USERNAME_DIPAKAI
 import com.sampahkita.app.data.dummy.AkunDemo
 import com.sampahkita.app.data.dummy.DummyData
@@ -32,6 +33,11 @@ class FakeAuthRepository(
 
     private val semuaAkun: List<AkunDemo> get() = DummyData.akun + akunBaru.value
 
+    /** userId → password yang sudah diganti lewat [ubahPassword]. */
+    private val passwordDiganti = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    private val AkunDemo.passwordSaatIni: String get() = passwordDiganti.value[user.id] ?: password
+
     /** Selalu berisi data user terbaru (mis. saldo setelah setoran). */
     override val currentUser: Flow<User?> =
         combine(userId, userRepository.semuaUser, akunBaru) { id, users, baru ->
@@ -45,7 +51,7 @@ class FakeAuthRepository(
             val u = it.terbaru()
             u.username.equals(id, ignoreCase = true) || u.email.equals(id, ignoreCase = true)
         }
-        if (akun == null || akun.password != password) {
+        if (akun == null || akun.passwordSaatIni != password) {
             return Result.failure(AuthException("Username/email atau password salah"))
         }
         userId.value = akun.user.id
@@ -91,6 +97,15 @@ class FakeAuthRepository(
 
     /** Data user terbaru (username bisa sudah diganti lewat Edit Profil). */
     private suspend fun AkunDemo.terbaru(): User = userRepository.getUser(user.id) ?: user
+
+    override suspend fun ubahPassword(passwordLama: String, passwordBaru: String): Result<Unit> {
+        delay(jedaMs)
+        val akun = semuaAkun.firstOrNull { it.user.id == userId.value }
+            ?: return Result.failure(AuthException("Sesi berakhir, silakan keluar lalu masuk lagi"))
+        if (akun.passwordSaatIni != passwordLama) return Result.failure(AuthException(PESAN_PASSWORD_LAMA_SALAH))
+        passwordDiganti.update { it + (akun.user.id to passwordBaru) }
+        return Result.success(Unit)
+    }
 
     override suspend fun logout() {
         userId.value = null

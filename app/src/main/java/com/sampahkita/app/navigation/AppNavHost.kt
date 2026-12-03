@@ -25,6 +25,7 @@ import com.sampahkita.app.ui.tabungan.TabunganScreen
 import com.sampahkita.app.ui.pencairan.PencairanScreen
 import com.sampahkita.app.ui.profil.ProfilScreen
 import com.sampahkita.app.ui.editprofil.EditProfilScreen
+import com.sampahkita.app.ui.ubahpassword.UbahPasswordScreen
 import com.sampahkita.app.ui.register.RegisterScreen
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
@@ -38,7 +39,7 @@ import com.sampahkita.app.ui.theme.isDarkTheme
 import com.sampahkita.app.ui.theme.toggledThemeMode
 import kotlinx.coroutines.flow.first
 
-/** Kunci SavedStateHandle entri Profil: pesan Snackbar dari layar Edit Profil. */
+/** Kunci SavedStateHandle entri Profil: pesan Snackbar dari layar Edit Profil / Ubah Password. */
 private const val KUNCI_PESAN_PROFIL = "pesan_profil"
 
 /** Route beranda sesuai peran. */
@@ -223,6 +224,7 @@ fun AppNavHost(
                     .collectAsStateWithLifecycle()
                 ProfilScreen(
                     onEditProfil = { navController.navigate(Screen.EditProfil.route) { launchSingleTop = true } },
+                    onUbahPassword = { navController.navigate(Screen.UbahPassword.route) { launchSingleTop = true } },
                     pesanHasil = pesanHasil,
                     onPesanHasilDitampilkan = { entry.savedStateHandle[KUNCI_PESAN_PROFIL] = null },
                     onLogoutSelesai = {
@@ -240,6 +242,15 @@ fun AppNavHost(
                     onTersimpan = { pesan ->
                         navController.previousBackStackEntry?.savedStateHandle?.set(KUNCI_PESAN_PROFIL, pesan)
                         navController.popBackStack(Screen.EditProfil.route, inclusive = true)
+                    },
+                )
+            }
+            composable(Screen.UbahPassword.route) {
+                UbahPasswordScreen(
+                    onKembali = { navController.popBackStack(Screen.UbahPassword.route, inclusive = true) },
+                    onBerhasil = { pesan ->
+                        navController.previousBackStackEntry?.savedStateHandle?.set(KUNCI_PESAN_PROFIL, pesan)
+                        navController.popBackStack(Screen.UbahPassword.route, inclusive = true)
                     },
                 )
             }

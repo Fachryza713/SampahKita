@@ -21,6 +21,13 @@ interface AuthRepository {
     /** true jika username belum dipakai. Gagal (mis. offline) → Result.failure. */
     suspend fun cekUsernameTersedia(username: String): Result<Boolean>
 
+    /**
+     * Ganti password akun yang sedang login. Password lama diverifikasi ulang (reautentikasi)
+     * lebih dulu; salah → Result.failure dengan pesan [PESAN_PASSWORD_LAMA_SALAH].
+     * Berhasil → user mendapat notifikasi INFO.
+     */
+    suspend fun ubahPassword(passwordLama: String, passwordBaru: String): Result<Unit>
+
     suspend fun logout()
 }
 
@@ -39,3 +46,9 @@ data class DataPendaftaran(
 class AuthException(message: String) : Exception(message)
 
 const val PESAN_USERNAME_DIPAKAI = "Username sudah dipakai"
+
+const val PESAN_PASSWORD_LAMA_SALAH = "Password lama salah"
+
+/** Isi notifikasi setelah password berhasil diubah. */
+const val ISI_NOTIF_PASSWORD_DIUBAH =
+    "Password akunmu baru saja diubah. Jika ini bukan kamu, segera reset password."

@@ -69,6 +69,7 @@ import kotlinx.coroutines.launch
 fun ProfilScreen(
     onLogoutSelesai: () -> Unit,
     onEditProfil: () -> Unit,
+    onUbahPassword: () -> Unit,
     /** Pesan dari layar lain (mis. "Profil berhasil diperbarui") untuk ditampilkan sekali. */
     pesanHasil: String? = null,
     onPesanHasilDitampilkan: () -> Unit = {},
@@ -98,13 +99,6 @@ fun ProfilScreen(
         }
     }
 
-    fun segeraHadir() {
-        scope.launch {
-            snackbarHostState.currentSnackbarData?.dismiss()
-            snackbarHostState.showSnackbar("Segera hadir")
-        }
-    }
-
     Scaffold(
         topBar = { TopAppBar(title = { Text("Profil") }) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -123,7 +117,7 @@ fun ProfilScreen(
             KartuBagian {
                 BarisMenu(Icons.Outlined.Edit, "Edit Profil", onClick = onEditProfil)
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                BarisMenu(Icons.Outlined.Lock, "Ubah Password", onClick = ::segeraHadir)
+                BarisMenu(Icons.Outlined.Lock, "Ubah Password", onClick = onUbahPassword)
             }
 
             // Kontrol tema hanya ada di ikon TopAppBar Beranda (fitur 02), tidak di Profil.

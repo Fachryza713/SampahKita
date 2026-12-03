@@ -305,7 +305,7 @@ internal val TampilHurufKecil = VisualTransformation { teks ->
 }
 
 @Composable
-private fun IndikatorKekuatan(kekuatan: KekuatanPassword) {
+internal fun IndikatorKekuatan(kekuatan: KekuatanPassword) {
     val (progres, warna) = when (kekuatan) {
         KekuatanPassword.LEMAH -> 1 / 3f to MaterialTheme.colorScheme.error
         KekuatanPassword.SEDANG -> 2 / 3f to MaterialTheme.colorScheme.tertiary

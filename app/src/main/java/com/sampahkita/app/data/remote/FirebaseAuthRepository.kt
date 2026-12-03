@@ -3,9 +3,11 @@ package com.sampahkita.app.data.remote
 import android.util.Log
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseTooManyRequestsException
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.firestore.FirebaseFirestore
@@ -15,8 +17,11 @@ import com.google.firebase.firestore.toObject
 import com.sampahkita.app.data.auth.AuthException
 import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.auth.DataPendaftaran
+import com.sampahkita.app.data.auth.ISI_NOTIF_PASSWORD_DIUBAH
+import com.sampahkita.app.data.auth.PESAN_PASSWORD_LAMA_SALAH
 import com.sampahkita.app.data.auth.PESAN_USERNAME_DIPAKAI
 import com.sampahkita.app.data.model.Role
+import com.sampahkita.app.data.model.TipeNotifikasi
 import com.sampahkita.app.data.model.User
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -60,6 +65,19 @@ fun pesanErrorDaftar(e: Throwable): String = when {
     e is FirebaseTooManyRequestsException -> "Terlalu banyak percobaan, coba lagi beberapa menit lagi"
     e is AuthException -> e.message ?: "Gagal mendaftar, coba lagi"
     else -> "Gagal mendaftar, coba lagi"
+}
+
+/** Petakan exception saat mengubah password ke pesan ramah berbahasa Indonesia. */
+fun pesanErrorUbahPassword(e: Throwable): String = when {
+    e is FirebaseNetworkException -> "Tidak ada koneksi internet"
+    e is FirebaseTooManyRequestsException -> "Terlalu banyak percobaan, coba lagi beberapa menit lagi"
+    // Subkelas FirebaseAuthInvalidCredentialsException: harus dicek lebih dulu.
+    e is FirebaseAuthWeakPasswordException -> "Password baru terlalu lemah"
+    e is FirebaseAuthInvalidCredentialsException -> PESAN_PASSWORD_LAMA_SALAH
+    e is FirebaseAuthInvalidUserException || e is FirebaseAuthRecentLoginRequiredException ->
+        "Sesi berakhir, silakan keluar lalu masuk lagi"
+    e is AuthException -> e.message ?: "Gagal mengubah password, coba lagi"
+    else -> "Gagal mengubah password, coba lagi"
 }
 
 /** Username yang boleh dicari di `usernames/{username}` (juga mencegah path Firestore tidak valid). */
@@ -220,6 +238,39 @@ class FirebaseAuthRepository(
         } catch (e: Exception) {
             Result.failure(AuthException(pesanErrorDaftar(e)))
         }
+    }
+
+    override suspend fun ubahPassword(passwordLama: String, passwordBaru: String): Result<Unit> {
+        val akun = auth.currentUser
+        val email = akun?.email
+            ?: return Result.failure(AuthException("Sesi berakhir, silakan keluar lalu masuk lagi"))
+        try {
+            // 1. Reautentikasi: updatePassword ditolak jika login terakhir sudah lama.
+            akun.reauthenticate(EmailAuthProvider.getCredential(email, passwordLama)).await()
+            // 2. Ganti password; sesi di HP ini tetap login.
+            akun.updatePassword(passwordBaru).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Ubah password gagal", e)
+            return Result.failure(AuthException(pesanErrorUbahPassword(e)))
+        }
+
+        // 3. Notifikasi keamanan; gagal dibuat tidak membatalkan perubahan password.
+        try {
+            db.collection(FirestorePaths.notifikasi(akun.uid)).document().set(
+                NotifikasiDto(
+                    judul = "Password diubah",
+                    isi = ISI_NOTIF_PASSWORD_DIUBAH,
+                    tipe = TipeNotifikasi.INFO.name,
+                ),
+            ).tungguTulis()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Notifikasi ubah password gagal dibuat", e)
+        }
+        return Result.success(Unit)
     }
 
     override suspend fun loginWithGoogle(): Result<User> =

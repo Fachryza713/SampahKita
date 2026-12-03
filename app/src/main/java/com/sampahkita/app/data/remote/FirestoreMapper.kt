@@ -44,10 +44,11 @@ fun UserDto.toDomain(): User = User(
     saldo = saldo,
     totalKg = totalKg,
     bankSampahId = bankSampahId,
+    noHp = noHp,
 )
 
 /** Untuk membuat dokumen users/{uid} baru (fitur 14). Timestamp diisi server. */
-fun User.toDto(noHp: String): UserDto = UserDto(
+fun User.toDto(): UserDto = UserDto(
     nama = nama,
     username = username.lowercase(),
     email = email,

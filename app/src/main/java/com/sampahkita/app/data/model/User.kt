@@ -12,4 +12,6 @@ data class User(
     val totalKg: Double,
     /** Unit Bank Sampah tempat petugas bertugas (null untuk nasabah). */
     val bankSampahId: String? = null,
+    /** Mis. "081234567890"; kosong jika belum diisi (akun lama/dibuat lewat Console). */
+    val noHp: String = "",
 )

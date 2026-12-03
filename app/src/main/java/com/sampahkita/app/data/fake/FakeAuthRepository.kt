@@ -42,8 +42,8 @@ class FakeAuthRepository(
         delay(jedaMs) // agar loading terlihat
         val id = identifier.trim()
         val akun = semuaAkun.firstOrNull {
-            it.user.username.equals(id, ignoreCase = true) ||
-                it.user.email.equals(id, ignoreCase = true)
+            val u = it.terbaru()
+            u.username.equals(id, ignoreCase = true) || u.email.equals(id, ignoreCase = true)
         }
         if (akun == null || akun.password != password) {
             return Result.failure(AuthException("Username/email atau password salah"))
@@ -66,7 +66,7 @@ class FakeAuthRepository(
         if (semuaAkun.any { it.user.email.equals(data.email, ignoreCase = true) }) {
             return Result.failure(AuthException("Email sudah terdaftar, silakan masuk"))
         }
-        if (semuaAkun.any { it.user.username == username }) {
+        if (semuaAkun.any { it.terbaru().username == username }) {
             return Result.failure(AuthException(PESAN_USERNAME_DIPAKAI))
         }
         val user = User(
@@ -77,6 +77,7 @@ class FakeAuthRepository(
             role = Role.NASABAH,
             saldo = 0,
             totalKg = 0.0,
+            noHp = data.noHp,
         )
         akunBaru.update { it + AkunDemo(user, data.password) }
         userId.value = user.id
@@ -85,8 +86,11 @@ class FakeAuthRepository(
 
     override suspend fun cekUsernameTersedia(username: String): Result<Boolean> {
         delay(jedaMs / 4)
-        return Result.success(semuaAkun.none { it.user.username == username.lowercase() })
+        return Result.success(semuaAkun.none { it.terbaru().username == username.lowercase() })
     }
+
+    /** Data user terbaru (username bisa sudah diganti lewat Edit Profil). */
+    private suspend fun AkunDemo.terbaru(): User = userRepository.getUser(user.id) ?: user
 
     override suspend fun logout() {
         userId.value = null

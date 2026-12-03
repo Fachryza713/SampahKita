@@ -42,6 +42,7 @@ sealed class Screen(val route: String, val judul: String) {
 
     // Bersama
     data object Profil : Screen("profil", "Profil")
+    data object EditProfil : Screen("edit_profil", "Edit Profil")
 
     // Petugas
     data object HomePetugas : Screen("home_petugas", "Beranda Petugas")

@@ -24,6 +24,7 @@ import com.sampahkita.app.ui.tiket.TiketSetorScreen
 import com.sampahkita.app.ui.tabungan.TabunganScreen
 import com.sampahkita.app.ui.pencairan.PencairanScreen
 import com.sampahkita.app.ui.profil.ProfilScreen
+import com.sampahkita.app.ui.editprofil.EditProfilScreen
 import com.sampahkita.app.ui.register.RegisterScreen
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
@@ -36,6 +37,9 @@ import com.sampahkita.app.ui.petugas.validasi.ValidasiPencairanScreen
 import com.sampahkita.app.ui.theme.isDarkTheme
 import com.sampahkita.app.ui.theme.toggledThemeMode
 import kotlinx.coroutines.flow.first
+
+/** Kunci SavedStateHandle entri Profil: pesan Snackbar dari layar Edit Profil. */
+private const val KUNCI_PESAN_PROFIL = "pesan_profil"
 
 /** Route beranda sesuai peran. */
 fun homeRouteFor(role: Role): String =
@@ -214,13 +218,28 @@ fun AppNavHost(
             composable(Screen.Scan.route) { ScanScreen() }
             composable(Screen.KelolaKatalog.route) { KelolaKatalogScreen() }
             composable(Screen.ValidasiPencairan.route) { ValidasiPencairanScreen() }
-            composable(Screen.Profil.route) {
+            composable(Screen.Profil.route) { entry ->
+                val pesanHasil by entry.savedStateHandle.getStateFlow<String?>(KUNCI_PESAN_PROFIL, null)
+                    .collectAsStateWithLifecycle()
                 ProfilScreen(
+                    onEditProfil = { navController.navigate(Screen.EditProfil.route) { launchSingleTop = true } },
+                    pesanHasil = pesanHasil,
+                    onPesanHasilDitampilkan = { entry.savedStateHandle[KUNCI_PESAN_PROFIL] = null },
                     onLogoutSelesai = {
                         navController.navigate(Screen.Login.route) {
                             popUpTo(navController.graph.id) { inclusive = true }
                         }
                         navController.hapusStateTabTersimpan()
+                    },
+                )
+            }
+            composable(Screen.EditProfil.route) {
+                // popBackStack(route, inclusive): tidak ikut menutup Profil jika dipanggil dua kali.
+                EditProfilScreen(
+                    onKembali = { navController.popBackStack(Screen.EditProfil.route, inclusive = true) },
+                    onTersimpan = { pesan ->
+                        navController.previousBackStackEntry?.savedStateHandle?.set(KUNCI_PESAN_PROFIL, pesan)
+                        navController.popBackStack(Screen.EditProfil.route, inclusive = true)
                     },
                 )
             }

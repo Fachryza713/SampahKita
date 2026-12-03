@@ -162,6 +162,7 @@ class FirebaseAuthRepository(
             role = Role.NASABAH,
             saldo = 0,
             totalKg = 0.0,
+            noHp = data.noHp,
         )
         return try {
             // 2. Satu transaksi: klaim username + profil + notifikasi selamat datang.
@@ -172,7 +173,7 @@ class FirebaseAuthRepository(
                     throw FirebaseFirestoreException(PESAN_USERNAME_DIPAKAI, FirebaseFirestoreException.Code.ALREADY_EXISTS)
                 }
                 tx.set(usernameRef, UsernameDto(uid = akun.uid, email = data.email))
-                tx.set(db.collection(FirestorePaths.USERS).document(akun.uid), user.toDto(noHp = data.noHp))
+                tx.set(db.collection(FirestorePaths.USERS).document(akun.uid), user.toDto())
                 tx.set(
                     db.collection(FirestorePaths.notifikasi(akun.uid)).document(),
                     NotifikasiDto(

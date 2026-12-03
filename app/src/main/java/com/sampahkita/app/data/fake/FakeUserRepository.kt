@@ -1,7 +1,9 @@
 package com.sampahkita.app.data.fake
 
+import com.sampahkita.app.data.auth.PESAN_USERNAME_DIPAKAI
 import com.sampahkita.app.data.dummy.DummyData
 import com.sampahkita.app.data.model.User
+import com.sampahkita.app.data.repository.OperasiGagalException
 import com.sampahkita.app.data.repository.UserRepository
 import com.sampahkita.app.data.repository.bulatkanKg
 import kotlinx.coroutines.flow.Flow
@@ -19,6 +21,18 @@ class FakeUserRepository : UserRepository {
     override fun user(id: String): Flow<User?> = users.map { it[id] }
 
     override suspend fun getUser(id: String): User? = users.value[id]
+
+    override suspend fun ubahProfil(uid: String, nama: String, noHp: String, usernameBaru: String?) {
+        val baru = usernameBaru?.lowercase()
+        if (baru != null && users.value.values.any { it.id != uid && it.username.equals(baru, ignoreCase = true) }) {
+            throw OperasiGagalException(PESAN_USERNAME_DIPAKAI)
+        }
+        if (uid !in users.value) throw OperasiGagalException("Data akun tidak ditemukan")
+        users.update { map ->
+            val u = map[uid] ?: return@update map
+            map + (uid to u.copy(nama = nama, noHp = noHp, username = baru ?: u.username))
+        }
+    }
 
     /**
      * Hanya untuk repository palsu lain (setoran/pencairan), meniru update saldo di transaksi Firestore.

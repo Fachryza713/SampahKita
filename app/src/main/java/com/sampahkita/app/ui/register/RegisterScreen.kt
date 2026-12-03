@@ -300,7 +300,7 @@ private fun FieldUsername(state: RegisterUiState, viewModel: RegisterViewModel, 
 }
 
 /** Username selalu tampil huruf kecil tanpa mengubah teks yang sedang diketik. */
-private val TampilHurufKecil = VisualTransformation { teks ->
+internal val TampilHurufKecil = VisualTransformation { teks ->
     TransformedText(AnnotatedString(keHurufKecil(teks.text)), OffsetMapping.Identity)
 }
 
@@ -338,7 +338,7 @@ private fun IndikatorKekuatan(kekuatan: KekuatanPassword) {
  * supaya error tidak tampil saat halaman baru dibuka.
  */
 @Composable
-private fun FieldTeks(
+internal fun FieldTeks(
     nilai: String,
     onNilaiChange: (String) -> Unit,
     label: String,

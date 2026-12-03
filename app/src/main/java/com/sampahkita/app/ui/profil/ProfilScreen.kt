@@ -68,6 +68,10 @@ import kotlinx.coroutines.launch
 @Composable
 fun ProfilScreen(
     onLogoutSelesai: () -> Unit,
+    onEditProfil: () -> Unit,
+    /** Pesan dari layar lain (mis. "Profil berhasil diperbarui") untuk ditampilkan sekali. */
+    pesanHasil: String? = null,
+    onPesanHasilDitampilkan: () -> Unit = {},
     viewModel: ProfilViewModel = viewModel(factory = ProfilViewModel.Factory),
 ) {
     val user by viewModel.user.collectAsStateWithLifecycle()
@@ -79,6 +83,16 @@ fun ProfilScreen(
 
     LaunchedEffect(viewModel) {
         viewModel.pesan.collect { pesan ->
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(pesan)
+        }
+    }
+
+    LaunchedEffect(pesanHasil) {
+        val pesan = pesanHasil ?: return@LaunchedEffect
+        onPesanHasilDitampilkan()
+        // Di scope layar, bukan effect ini: effect dibatalkan begitu pesanHasil dikosongkan.
+        scope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(pesan)
         }
@@ -107,7 +121,7 @@ fun ProfilScreen(
 
             JudulBagian("Akun")
             KartuBagian {
-                BarisMenu(Icons.Outlined.Edit, "Edit Profil", onClick = ::segeraHadir)
+                BarisMenu(Icons.Outlined.Edit, "Edit Profil", onClick = onEditProfil)
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                 BarisMenu(Icons.Outlined.Lock, "Ubah Password", onClick = ::segeraHadir)
             }

@@ -30,6 +30,7 @@ import com.sampahkita.app.ui.ubahpassword.UbahPasswordScreen
 import com.sampahkita.app.ui.register.RegisterScreen
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
+import com.sampahkita.app.ui.components.BannerOffline
 import com.sampahkita.app.ui.login.LoginScreen
 import com.sampahkita.app.ui.lupapassword.LupaPasswordScreen
 import com.sampahkita.app.ui.notifikasi.MintaIzinNotifikasi
@@ -68,6 +69,8 @@ fun AppNavHost(
     /** true jika aplikasi dibuka dari pop-up notifikasi sistem. */
     bukaNotifikasi: Boolean = false,
     onBukaNotifikasiSelesai: () -> Unit = {},
+    /** false → banner offline di paling atas semua layar. */
+    online: Boolean = true,
     navController: NavHostController = rememberNavController(),
 ) {
     val isDark = themeMode.isDarkTheme()
@@ -95,8 +98,11 @@ fun AppNavHost(
     }
 
     Scaffold(
-        // Inset diurus oleh tiap layar; Scaffold ini hanya memberi ruang untuk bottom bar.
+        // Inset diurus oleh tiap layar; Scaffold ini hanya memberi ruang untuk banner offline dan
+        // bottom bar. Banner ikut menempati status bar, jadi inset itu dianggap terpakai (lihat
+        // consumeWindowInsets di NavHost) dan layar tidak memberi jarak status bar dua kali.
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = { BannerOffline(offline = !online) },
         bottomBar = {
             if (showBottomBar && role != null) {
                 BottomNavBar(
@@ -177,7 +183,8 @@ fun AppNavHost(
                                 restoreState = true
                             }
                         } else {
-                            navController.navigate(tujuan.route)
+                            // Ketukan ganda tidak menumpuk layar yang sama dua kali.
+                            navController.navigate(tujuan.route) { launchSingleTop = true }
                         }
                     },
                 )

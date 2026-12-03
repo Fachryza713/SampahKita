@@ -36,11 +36,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.sampahkita.app.ui.common.KontenUiState
 import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatKg
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
+import com.sampahkita.app.ui.components.KontenUiState
+import com.sampahkita.app.ui.components.LoadingState
+import com.sampahkita.app.ui.components.SkeletonBaris
+import com.sampahkita.app.ui.components.SkeletonKartu
+import com.sampahkita.app.ui.components.SkeletonTeks
 import com.sampahkita.app.ui.notifikasi.LoncengNotifikasi
 import com.sampahkita.app.ui.petugas.PengajuanItem
 import com.sampahkita.app.ui.theme.ThemeToggleButton
@@ -99,6 +103,15 @@ fun HomePetugasScreen(
             uiState = uiState,
             onCobaLagi = viewModel::cobaLagi,
             modifier = Modifier.padding(innerPadding),
+            loading = {
+                // Statistik hari ini, tombol scan, lalu pencairan yang menunggu.
+                LoadingState {
+                    SkeletonKartu(112.dp)
+                    SkeletonKartu(96.dp)
+                    SkeletonTeks(Modifier.fillMaxWidth(0.6f), tinggi = 20.dp)
+                    repeat(3) { SkeletonBaris() }
+                }
+            },
         ) { state ->
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),

@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material3.AlertDialog
@@ -51,12 +52,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.model.KategoriSampah
-import com.sampahkita.app.ui.common.KontenUiState
-import com.sampahkita.app.ui.common.PesanKosong
 import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggalPanjang
 import com.sampahkita.app.ui.common.kategoriIcon
+import com.sampahkita.app.ui.components.EmptyState
+import com.sampahkita.app.ui.components.KontenUiState
+import com.sampahkita.app.ui.components.LoadingState
+import com.sampahkita.app.ui.components.SkeletonBaris
+import com.sampahkita.app.ui.components.SkeletonTeks
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,8 +96,15 @@ fun KelolaKatalogScreen(viewModel: KelolaKatalogViewModel = viewModel(factory = 
             uiState = uiState,
             onCobaLagi = viewModel::cobaLagi,
             modifier = Modifier.padding(innerPadding),
+            loading = {
+                LoadingState {
+                    SkeletonTeks(Modifier.fillMaxWidth(0.5f))
+                    repeat(6) { SkeletonBaris() }
+                }
+            },
             kosong = {
-                PesanKosong(
+                EmptyState(
+                    ikon = Icons.Outlined.Category,
                     judul = "Belum ada kategori",
                     deskripsi = "Isi data awal lewat tombol \"Isi Data Awal\" di Profil.",
                 )

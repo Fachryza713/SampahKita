@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.sampahkita.app.data.auth.AuthRepository
+import com.sampahkita.app.data.koneksi.PESAN_BUTUH_KONEKSI
+import com.sampahkita.app.data.koneksi.StatusKoneksi
 import com.sampahkita.app.data.model.KategoriSampah
 import com.sampahkita.app.data.model.StatusTiket
 import com.sampahkita.app.data.model.TiketSetor
@@ -62,7 +64,8 @@ fun parseBerat(teks: String): Double? =
 
 sealed interface HasilScan {
     data object Kosong : HasilScan
-    data class Gagal(val pesan: String) : HasilScan
+    /** [bisaDicobaLagi]: gagal karena jaringan/server (bukan aturan tiket), tampilkan "Coba lagi". */
+    data class Gagal(val pesan: String, val bisaDicobaLagi: Boolean = false) : HasilScan
     data class Ditemukan(
         val tiket: TiketSetor,
         val namaNasabah: String,
@@ -79,6 +82,8 @@ data class ScanUiState(
     /** kategoriId → teks berat aktual yang diketik petugas. */
     val beratInput: Map<String, String> = emptyMap(),
     val isMenyimpan: Boolean = false,
+    /** Offline: konfirmasi setoran (mengubah saldo) dinonaktifkan. */
+    val online: Boolean = true,
 ) {
     private val ditemukan get() = hasil as? HasilScan.Ditemukan
 
@@ -100,7 +105,7 @@ data class ScanUiState(
             }.roundToLong()
         }
 
-    val bisaKonfirmasi: Boolean get() = beratValid != null && !isMenyimpan
+    val bisaKonfirmasi: Boolean get() = beratValid != null && !isMenyimpan && online
 }
 
 class ScanViewModel(
@@ -108,10 +113,17 @@ class ScanViewModel(
     private val kategoriRepository: KategoriRepository,
     private val bankSampahRepository: BankSampahRepository,
     private val tiketRepository: TiketRepository,
+    private val statusKoneksi: StatusKoneksi,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(ScanUiState())
+    private val _uiState = MutableStateFlow(ScanUiState(online = statusKoneksi.online.value))
     val uiState: StateFlow<ScanUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            statusKoneksi.online.collect { online -> _uiState.update { it.copy(online = online) } }
+        }
+    }
 
     fun onKodeChange(teks: String) = _uiState.update { it.copy(kodeInput = teks.uppercase().take(24)) }
 
@@ -135,7 +147,10 @@ class ScanViewModel(
                     namaBankTiket = banks.firstOrNull { it.id == tiket?.bankSampahId }?.nama,
                     sekarang = LocalDateTime.now(),
                 )
-                if (tiket == null || error != null) {
+                if (tiket == null && !statusKoneksi.online.value) {
+                    // Offline hanya cache yang dicari: tiket baru dari HP nasabah belum ada di sana.
+                    HasilScan.Gagal("$PESAN_BUTUH_KONEKSI untuk mencari tiket ini.", bisaDicobaLagi = true)
+                } else if (tiket == null || error != null) {
                     HasilScan.Gagal(error.orEmpty())
                 } else {
                     // Harga hari ini di unit tiket, untuk pratinjau total.
@@ -145,7 +160,7 @@ class ScanViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                HasilScan.Gagal(e.toPesanIndonesia())
+                HasilScan.Gagal(e.toPesanIndonesia(), bisaDicobaLagi = e !is OperasiGagalException)
             }
             _uiState.update {
                 it.copy(
@@ -169,7 +184,8 @@ class ScanViewModel(
         val s = _uiState.value
         val d = s.hasil as? HasilScan.Ditemukan ?: return
         val berat = s.beratValid ?: return
-        if (s.isMenyimpan) return
+        // Offline: transaksi saldo jangan sampai menggantung (tombol juga dinonaktifkan).
+        if (s.isMenyimpan || !statusKoneksi.online.value) return
         _uiState.update { it.copy(isMenyimpan = true) }
         viewModelScope.launch {
             val hasil = try {
@@ -182,14 +198,14 @@ class ScanViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                HasilScan.Gagal(e.toPesanIndonesia())
+                HasilScan.Gagal(e.toPesanIndonesia(), bisaDicobaLagi = e !is OperasiGagalException)
             }
             _uiState.update { it.copy(isMenyimpan = false, hasil = hasil) }
         }
     }
 
     /** Kembali ke kondisi awal untuk memindai tiket berikutnya. */
-    fun reset() = _uiState.update { ScanUiState() }
+    fun reset() = _uiState.update { ScanUiState(online = it.online) }
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
@@ -200,6 +216,7 @@ class ScanViewModel(
                     kategoriRepository = c.kategoriRepository,
                     bankSampahRepository = c.bankSampahRepository,
                     tiketRepository = c.tiketRepository,
+                    statusKoneksi = c.statusKoneksi,
                 )
             }
         }

@@ -86,6 +86,9 @@ class PetaViewModel(
 
     fun toggleBukaSekarang() = lokal.update { it.copy(filterBukaSekarang = !it.filterBukaSekarang) }
 
+    /** Tombol di hasil kosong: kosongkan pencarian dan filter "Buka Sekarang". */
+    fun hapusPencarian() = lokal.update { it.copy(query = "", filterBukaSekarang = false) }
+
     fun pilih(item: BankSampahItem?) = lokal.update { it.copy(terpilih = item) }
 
     companion object {

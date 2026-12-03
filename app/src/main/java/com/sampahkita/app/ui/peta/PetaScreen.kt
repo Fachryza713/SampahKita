@@ -63,18 +63,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.lokasi.LokasiProvider
-import com.sampahkita.app.ui.common.PesanError
-import com.sampahkita.app.ui.common.PesanKosong
-import com.sampahkita.app.ui.common.SkeletonBox
 import com.sampahkita.app.ui.common.UiState
 import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatJarak
+import com.sampahkita.app.ui.components.EmptyState
+import com.sampahkita.app.ui.components.ErrorState
+import com.sampahkita.app.ui.components.LoadingState
+import com.sampahkita.app.ui.components.SkeletonKartu
+import com.sampahkita.app.ui.components.TombolAksi
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -160,21 +161,31 @@ fun PetaScreen(
                     }
                 }
                 when (uiState) {
-                    UiState.Loading -> items(3) {
-                        SkeletonBox(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(96.dp))
+                    // Kartu Bank Sampah di bawah peta dan kolom pencarian.
+                    UiState.Loading -> item {
+                        LoadingState(contentPadding = PaddingValues(horizontal = 16.dp)) {
+                            repeat(3) { SkeletonKartu(96.dp) }
+                        }
                     }
                     UiState.Empty -> item {
-                        PesanKosong(
+                        EmptyState(
+                            ikon = Icons.Outlined.Storefront,
                             judul = "Belum ada Bank Sampah",
                             deskripsi = "Data Bank Sampah belum diisi.",
-                            ikon = Icons.Outlined.Storefront,
                         )
                     }
-                    is UiState.Error -> item { PesanError((uiState as UiState.Error).pesan, viewModel::cobaLagi) }
+                    is UiState.Error -> item { ErrorState((uiState as UiState.Error).pesan, viewModel::cobaLagi) }
                     is UiState.Success -> {
                         val hasil = state.hasil
                         if (hasil.isEmpty()) {
-                            item { HasilKosong() }
+                            item {
+                                EmptyState(
+                                    ikon = Icons.Outlined.SearchOff,
+                                    judul = "Bank Sampah tidak ditemukan",
+                                    deskripsi = "Coba kata kunci lain atau matikan filter \"Buka Sekarang\".",
+                                    tombolAksi = TombolAksi("Hapus pencarian", viewModel::hapusPencarian),
+                                )
+                            }
                         } else {
                             items(hasil, key = { it.bank.id }) { item ->
                                 BankSampahCard(
@@ -338,30 +349,6 @@ private fun InfoKecil(icon: ImageVector, teks: String) {
             text = teks,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun HasilKosong() {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(32.dp),
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.SearchOff,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(48.dp),
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = "Bank Sampah tidak ditemukan",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
         )
     }
 }

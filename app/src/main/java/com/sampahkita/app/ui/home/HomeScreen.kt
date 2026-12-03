@@ -65,14 +65,17 @@ import com.sampahkita.app.data.model.TiketSetor
 import com.sampahkita.app.data.model.Transaksi
 import com.sampahkita.app.data.model.User
 import com.sampahkita.app.navigation.Screen
-import com.sampahkita.app.ui.common.KontenUiState
-import com.sampahkita.app.ui.common.SkeletonBox
 import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatJarak
 import com.sampahkita.app.ui.common.formatKg
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
 import com.sampahkita.app.ui.common.kategoriIcon
+import com.sampahkita.app.ui.components.KontenUiState
+import com.sampahkita.app.ui.components.LoadingState
+import com.sampahkita.app.ui.components.SkeletonBaris
+import com.sampahkita.app.ui.components.SkeletonBox
+import com.sampahkita.app.ui.components.SkeletonKartu
 import com.sampahkita.app.ui.notifikasi.LoncengNotifikasi
 import com.sampahkita.app.ui.theme.ThemeToggleButton
 
@@ -559,26 +562,18 @@ private fun TransaksiItem(transaksi: Transaksi, modifier: Modifier = Modifier) {
 
 // ---------- Skeleton ----------
 
+/** Kartu saldo, aksi cepat, harga hari ini, bank terdekat, lalu aktivitas terakhir. */
 @Composable
 private fun HomeSkeleton() {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-        userScrollEnabled = false,
-    ) {
-        item { SkeletonBox(Modifier.fillMaxWidth().height(180.dp)) }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                repeat(4) { SkeletonBox(Modifier.weight(1f).height(80.dp)) }
-            }
+    LoadingState {
+        SkeletonKartu(180.dp)
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            repeat(4) { SkeletonBox(Modifier.weight(1f).height(80.dp)) }
         }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                repeat(3) { SkeletonBox(Modifier.weight(1f).height(120.dp)) }
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            repeat(3) { SkeletonBox(Modifier.weight(1f).height(120.dp)) }
         }
-        item { SkeletonBox(Modifier.fillMaxWidth().height(96.dp)) }
-        items(3) { SkeletonBox(Modifier.fillMaxWidth().height(64.dp)) }
+        SkeletonKartu(96.dp)
+        repeat(3) { SkeletonBaris() }
     }
 }

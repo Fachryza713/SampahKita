@@ -119,6 +119,8 @@ class KelolaKatalogViewModel(
     }
 
     fun simpan() {
+        // Dibaca langsung dari state lokal: uiState gabungan bisa belum diperbarui saat ketukan ganda.
+        if (lokal.value.isMenyimpan) return
         val s = uiState.value.dataOrNull() ?: return
         val unit = s.unit ?: return
         if (!s.adaPerubahan || s.isMenyimpan) return

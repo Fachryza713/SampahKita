@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.sampahkita.app.data.auth.AuthRepository
+import com.sampahkita.app.data.koneksi.PESAN_BUTUH_KONEKSI
+import com.sampahkita.app.data.koneksi.StatusKoneksi
 import com.sampahkita.app.data.repository.BankSampahRepository
 import com.sampahkita.app.data.repository.OperasiGagalException
 import com.sampahkita.app.data.repository.PencairanRepository
@@ -39,6 +41,8 @@ data class ValidasiUiState(
     val alasan: String = "",
     /** id transaksi yang sedang diproses (tombol dinonaktifkan). */
     val diproses: String? = null,
+    /** Offline: setujui/tolak dinonaktifkan agar transaksi saldo tidak menggantung. */
+    val online: Boolean = true,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -46,6 +50,7 @@ class ValidasiPencairanViewModel(
     private val authRepository: AuthRepository,
     private val bankSampahRepository: BankSampahRepository,
     private val pencairanRepository: PencairanRepository,
+    private val statusKoneksi: StatusKoneksi,
 ) : ViewModel() {
 
     /** Dialog tolak dan tombol yang sedang diproses (bukan dari database). */
@@ -63,13 +68,21 @@ class ValidasiPencairanViewModel(
             }.asUiState { it.isEmpty() }
         },
         lokal,
-    ) { hasil, l -> hasil.map { l.copy(pengajuan = it) } }
+        statusKoneksi.online,
+    ) { hasil, l, online -> hasil.map { l.copy(pengajuan = it, online = online) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
     fun cobaLagi() = muatUlang.update { it + 1 }
 
+    /** false (dan tampilkan pesan) jika offline. */
+    private fun cekOnline(): Boolean {
+        val online = statusKoneksi.online.value
+        if (!online) _pesan.trySend(PESAN_BUTUH_KONEKSI)
+        return online
+    }
+
     fun setujui(item: PengajuanItem) {
-        if (lokal.value.diproses != null) return
+        if (lokal.value.diproses != null || !cekOnline()) return
         lokal.update { it.copy(diproses = item.transaksi.id) }
         viewModelScope.launch {
             val t = item.transaksi
@@ -99,7 +112,7 @@ class ValidasiPencairanViewModel(
         val l = lokal.value
         val item = l.ditolak ?: return
         val alasan = l.alasan.trim()
-        if (alasan.isEmpty()) return
+        if (alasan.isEmpty() || l.diproses != null || !cekOnline()) return
         lokal.update { it.copy(ditolak = null, alasan = "", diproses = item.transaksi.id) }
         viewModelScope.launch {
             try {
@@ -125,6 +138,7 @@ class ValidasiPencairanViewModel(
                     authRepository = c.authRepository,
                     bankSampahRepository = c.bankSampahRepository,
                     pencairanRepository = c.pencairanRepository,
+                    statusKoneksi = c.statusKoneksi,
                 )
             }
         }

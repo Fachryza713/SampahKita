@@ -54,6 +54,7 @@ data class TiketSetorUiState(
     /** Kategori yang dipilih → perkiraan berat (kg). */
     val dipilih: Map<String, Double> = emptyMap(),
     val isMembuat: Boolean = false,
+    val isMembatalkan: Boolean = false,
     /** Jika ada, tampilkan langkah 2 (Drop-Off Pass). */
     val tiketAktif: TiketSetor? = null,
 ) {
@@ -141,6 +142,8 @@ class TiketSetorViewModel(
     fun kurangi(kategoriId: String) = ubahBerat(kategoriId, -LANGKAH_KG)
 
     fun buatTiket() {
+        // Dibaca langsung dari state lokal: uiState gabungan bisa belum diperbarui saat ketukan ganda.
+        if (lokal.value.isMembuat) return
         val s = uiState.value.dataOrNull() ?: return
         val bank = s.bankTerpilih ?: return
         if (!s.bisaBuatTiket) return
@@ -166,7 +169,9 @@ class TiketSetorViewModel(
     }
 
     fun batalkanTiket() {
+        if (lokal.value.isMembatalkan) return
         val tiket = uiState.value.dataOrNull()?.tiketAktif ?: return
+        lokal.update { it.copy(isMembatalkan = true) }
         viewModelScope.launch {
             try {
                 tiketRepository.batalkan(tiket.id)
@@ -174,6 +179,8 @@ class TiketSetorViewModel(
                 throw e
             } catch (e: Exception) {
                 _pesan.send("Gagal membatalkan tiket: ${e.toPesanIndonesia()}")
+            } finally {
+                lokal.update { it.copy(isMembatalkan = false) }
             }
         }
     }

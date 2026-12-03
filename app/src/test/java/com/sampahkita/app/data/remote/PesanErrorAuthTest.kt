@@ -2,6 +2,7 @@ package com.sampahkita.app.data.remote
 
 import com.sampahkita.app.data.auth.AuthException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
@@ -18,7 +19,9 @@ class PesanErrorAuthTest {
     }
 
     @Test
-    fun errorLainPakaiPesanUmum() {
-        assertEquals("Gagal masuk, coba lagi", pesanErrorAuth(IllegalStateException("?")))
+    fun errorLainDiteruskanKeToPesanIndonesia() {
+        assertNull(pesanErrorAuth(IllegalStateException("?")))
+        assertNull(pesanErrorDaftar(IllegalStateException("?")))
+        assertNull(pesanErrorUbahPassword(IllegalStateException("?")))
     }
 }

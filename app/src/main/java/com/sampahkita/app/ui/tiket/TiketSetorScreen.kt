@@ -71,14 +71,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.TiketSetor
-import com.sampahkita.app.ui.common.KontenUiState
-import com.sampahkita.app.ui.common.PesanKosong
 import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatJarak
 import com.sampahkita.app.ui.common.formatKg
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
 import com.sampahkita.app.ui.common.kategoriIcon
+import com.sampahkita.app.ui.components.EmptyState
+import com.sampahkita.app.ui.components.KontenUiState
+import com.sampahkita.app.ui.components.LoadingState
+import com.sampahkita.app.ui.components.SkeletonBox
+import com.sampahkita.app.ui.components.SkeletonKartu
 import kotlin.math.roundToLong
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -105,7 +108,25 @@ fun TiketSetorScreen(
             uiState = uiState,
             onCobaLagi = viewModel::cobaLagi,
             modifier = Modifier.padding(innerPadding),
-            kosong = { PesanKosong(judul = "Belum ada Bank Sampah", deskripsi = "Tiket setor belum bisa dibuat.") },
+            loading = {
+                // Pilih bank, chip kategori, daftar berat, estimasi, tombol buat tiket.
+                LoadingState {
+                    SkeletonKartu(56.dp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        repeat(3) { SkeletonBox(Modifier.weight(1f).height(32.dp), RoundedCornerShape(8.dp)) }
+                    }
+                    SkeletonKartu(160.dp)
+                    SkeletonKartu(72.dp)
+                    SkeletonKartu(48.dp)
+                }
+            },
+            kosong = {
+                EmptyState(
+                    ikon = Icons.Outlined.Storefront,
+                    judul = "Belum ada Bank Sampah",
+                    deskripsi = "Tiket setor belum bisa dibuat karena belum ada Bank Sampah tujuan.",
+                )
+            },
         ) { state ->
             AnimatedContent(
                 targetState = state.tiketAktif,
@@ -465,9 +486,10 @@ private fun DropOffPass(
         Spacer(Modifier.height(8.dp))
         OutlinedButton(
             onClick = { konfirmasiBatal = true },
+            enabled = !state.isMembatalkan,
             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Batalkan Tiket") }
+        ) { Text(if (state.isMembatalkan) "Membatalkan…" else "Batalkan Tiket") }
     }
 
     if (konfirmasiBatal) {

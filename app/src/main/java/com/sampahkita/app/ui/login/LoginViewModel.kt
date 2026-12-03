@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.model.User
 import com.sampahkita.app.di.appContainer
+import com.sampahkita.app.ui.common.toPesanIndonesia
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -70,7 +71,7 @@ class LoginViewModel(
 
     private fun Result<User>.toStatus(): LoginStatus = fold(
         onSuccess = { LoginStatus.Sukses(it) },
-        onFailure = { LoginStatus.Error(it.message ?: "Gagal masuk, coba lagi") },
+        onFailure = { LoginStatus.Error(it.toPesanIndonesia()) },
     )
 
     companion object {

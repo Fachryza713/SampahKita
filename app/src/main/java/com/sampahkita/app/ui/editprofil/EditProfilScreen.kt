@@ -62,6 +62,9 @@ import com.sampahkita.app.ui.profil.inisial
 import com.sampahkita.app.ui.register.FieldTeks
 import com.sampahkita.app.ui.register.StatusUsername
 import com.sampahkita.app.ui.register.TampilHurufKecil
+import com.sampahkita.app.ui.components.LoadingState
+import com.sampahkita.app.ui.components.SkeletonBox
+import com.sampahkita.app.ui.components.SkeletonKartu
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -108,8 +111,11 @@ fun EditProfilScreen(
     ) { innerPadding ->
         val awal = state.awal
         if (awal == null) {
-            Box(Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+            // Foto profil lalu tiga kolom isian dan tombol simpan.
+            LoadingState(Modifier.padding(innerPadding)) {
+                SkeletonBox(Modifier.size(96.dp).align(Alignment.CenterHorizontally), CircleShape)
+                repeat(3) { SkeletonKartu(56.dp) }
+                SkeletonKartu(48.dp)
             }
             return@Scaffold
         }

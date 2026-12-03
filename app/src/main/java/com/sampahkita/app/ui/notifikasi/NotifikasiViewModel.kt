@@ -36,6 +36,8 @@ import kotlin.coroutines.cancellation.CancellationException
 data class NotifikasiUiState(
     val kelompok: List<KelompokNotifikasi> = emptyList(),
     val adaBelumDibaca: Boolean = false,
+    /** "Tandai semua dibaca" sedang berjalan (tombol dinonaktifkan). */
+    val sedangMenandai: Boolean = false,
     /** Acuan "5 menit lalu"; diperbarui tiap menit. */
     val sekarang: LocalDateTime = LocalDateTime.now(),
 )
@@ -50,6 +52,8 @@ class NotifikasiViewModel(
 
     /** Sudah digeser untuk dihapus, menunggu Snackbar "Urungkan" selesai. */
     private val disembunyikan = MutableStateFlow<Set<String>>(emptySet())
+
+    private val sedangMenandai = MutableStateFlow(false)
 
     private val _pesan = Channel<String>(Channel.BUFFERED)
     val pesan: Flow<String> = _pesan.receiveAsFlow()
@@ -67,11 +71,12 @@ class NotifikasiViewModel(
     /** Real-time: notifikasi baru langsung muncul di atas. */
     val uiState: StateFlow<UiState<NotifikasiUiState>> = muatUlang
         .flatMapLatest {
-            combine(daftar(), disembunyikan, jam) { list, sembunyi, sekarang ->
+            combine(daftar(), disembunyikan, jam, sedangMenandai) { list, sembunyi, sekarang, menandai ->
                 val tampil = list.filterNot { it.id in sembunyi }
                 NotifikasiUiState(
                     kelompok = kelompokkanNotifikasi(tampil, sekarang.toLocalDate()),
                     adaBelumDibaca = tampil.any { !it.dibaca },
+                    sedangMenandai = menandai,
                     sekarang = sekarang,
                 )
             }.asUiState(kosong = { it.kelompok.isEmpty() })
@@ -92,6 +97,8 @@ class NotifikasiViewModel(
 
     fun tandaiSemuaDibaca() {
         val uid = pengguna.value?.id ?: return
+        if (sedangMenandai.value) return
+        sedangMenandai.value = true
         viewModelScope.launch {
             try {
                 notifikasiRepository.tandaiSemuaDibaca(uid)
@@ -99,6 +106,8 @@ class NotifikasiViewModel(
                 throw e
             } catch (e: Exception) {
                 _pesan.send("Gagal menandai notifikasi: ${e.toPesanIndonesia()}")
+            } finally {
+                sedangMenandai.value = false
             }
         }
     }

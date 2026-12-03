@@ -1,8 +1,6 @@
 package com.sampahkita.app.data.remote
 
 import android.util.Log
-import com.google.firebase.FirebaseNetworkException
-import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
@@ -38,47 +36,47 @@ import kotlin.coroutines.cancellation.CancellationException
 
 const val PESAN_KREDENSIAL_SALAH = "Username/email atau password salah"
 
-/** Petakan exception Firebase ke pesan ramah berbahasa Indonesia. */
-fun pesanErrorAuth(e: Throwable): String = when {
-    e is FirebaseNetworkException -> "Tidak ada koneksi internet"
-    e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.UNAVAILABLE ->
-        "Tidak ada koneksi internet"
-    e is FirebaseTooManyRequestsException -> "Terlalu banyak percobaan, coba lagi beberapa menit lagi"
+/*
+ * Pesan khusus kode Firebase Auth yang artinya bergantung konteks (login/daftar/ubah password).
+ * null = bukan kode khusus; exception diteruskan apa adanya dan dipetakan `toPesanIndonesia()`
+ * di ViewModel (jaringan, terlalu banyak percobaan, Firestore, dll.).
+ */
+
+/** Pesan khusus saat login. */
+fun pesanErrorAuth(e: Throwable): String? = when {
     e is FirebaseAuthInvalidUserException && e.errorCode == "ERROR_USER_DISABLED" -> "Akun ini dinonaktifkan"
     // Termasuk email tidak terdaftar & password salah (dengan email enumeration protection
     // keduanya sama-sama INVALID_LOGIN_CREDENTIALS) — jangan bocorkan mana yang salah.
     e is FirebaseAuthInvalidUserException || e is FirebaseAuthInvalidCredentialsException -> PESAN_KREDENSIAL_SALAH
     e is AuthException -> e.message ?: PESAN_KREDENSIAL_SALAH
-    else -> "Gagal masuk, coba lagi"
+    else -> null
 }
 
-/** Petakan exception saat mendaftar ke pesan ramah berbahasa Indonesia. */
-fun pesanErrorDaftar(e: Throwable): String = when {
+/** Pesan khusus saat mendaftar / mengecek username. */
+fun pesanErrorDaftar(e: Throwable): String? = when {
     e is FirebaseAuthUserCollisionException -> "Email sudah terdaftar, silakan masuk"
     e is FirebaseAuthWeakPasswordException -> "Password terlalu lemah"
     e is FirebaseAuthInvalidCredentialsException -> "Format email tidak valid"
-    e is FirebaseNetworkException -> "Tidak ada koneksi internet"
-    e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.UNAVAILABLE ->
-        "Tidak ada koneksi internet"
     e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.ALREADY_EXISTS ->
         PESAN_USERNAME_DIPAKAI
-    e is FirebaseTooManyRequestsException -> "Terlalu banyak percobaan, coba lagi beberapa menit lagi"
     e is AuthException -> e.message ?: "Gagal mendaftar, coba lagi"
-    else -> "Gagal mendaftar, coba lagi"
+    else -> null
 }
 
-/** Petakan exception saat mengubah password ke pesan ramah berbahasa Indonesia. */
-fun pesanErrorUbahPassword(e: Throwable): String = when {
-    e is FirebaseNetworkException -> "Tidak ada koneksi internet"
-    e is FirebaseTooManyRequestsException -> "Terlalu banyak percobaan, coba lagi beberapa menit lagi"
+/** Pesan khusus saat mengubah password. */
+fun pesanErrorUbahPassword(e: Throwable): String? = when {
     // Subkelas FirebaseAuthInvalidCredentialsException: harus dicek lebih dulu.
     e is FirebaseAuthWeakPasswordException -> "Password baru terlalu lemah"
     e is FirebaseAuthInvalidCredentialsException -> PESAN_PASSWORD_LAMA_SALAH
     e is FirebaseAuthInvalidUserException || e is FirebaseAuthRecentLoginRequiredException ->
         "Sesi berakhir, silakan keluar lalu masuk lagi"
     e is AuthException -> e.message ?: "Gagal mengubah password, coba lagi"
-    else -> "Gagal mengubah password, coba lagi"
+    else -> null
 }
+
+/** Kode Auth yang dikenali → [AuthException] berpesan khusus; selain itu exception asli diteruskan. */
+private fun gagal(e: Throwable, pesanKhusus: (Throwable) -> String?): Result<Nothing> =
+    Result.failure(pesanKhusus(e)?.let(::AuthException) ?: e)
 
 /** Username yang boleh dicari di `usernames/{username}` (juga mencegah path Firestore tidak valid). */
 private val POLA_USERNAME = Regex("[a-z0-9._]{1,30}")
@@ -143,7 +141,7 @@ class FirebaseAuthRepository(
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "Login gagal", e)
-            Result.failure(AuthException(pesanErrorAuth(e)))
+            gagal(e, ::pesanErrorAuth)
         }
     }
 
@@ -169,7 +167,7 @@ class FirebaseAuthRepository(
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "createUser gagal", e)
-            return Result.failure(AuthException(pesanErrorDaftar(e)))
+            return gagal(e, ::pesanErrorDaftar)
         }
 
         val user = User(
@@ -223,7 +221,7 @@ class FirebaseAuthRepository(
                 Log.w(TAG, "Gagal menghapus akun Auth", hapus)
                 auth.signOut()
             }
-            Result.failure(AuthException(pesanErrorDaftar(e)))
+            gagal(e, ::pesanErrorDaftar)
         }
     }
 
@@ -236,7 +234,7 @@ class FirebaseAuthRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Result.failure(AuthException(pesanErrorDaftar(e)))
+            gagal(e, ::pesanErrorDaftar)
         }
     }
 
@@ -253,7 +251,7 @@ class FirebaseAuthRepository(
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "Ubah password gagal", e)
-            return Result.failure(AuthException(pesanErrorUbahPassword(e)))
+            return gagal(e, ::pesanErrorUbahPassword)
         }
 
         // 3. Notifikasi keamanan; gagal dibuat tidak membatalkan perubahan password.
@@ -291,13 +289,9 @@ class FirebaseAuthRepository(
             when {
                 // Email tidak terdaftar (jika email enumeration protection mati): jangan dibocorkan.
                 e is FirebaseAuthInvalidUserException -> Result.success(Unit)
-                e is FirebaseNetworkException ||
-                    (e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.UNAVAILABLE) ->
-                    Result.failure(AuthException("Tidak ada koneksi internet"))
-                e is FirebaseTooManyRequestsException ->
-                    Result.failure(AuthException("Terlalu banyak percobaan, coba lagi beberapa menit lagi"))
                 e is FirebaseAuthInvalidCredentialsException -> Result.failure(AuthException("Format email tidak valid"))
-                else -> Result.failure(AuthException("Gagal mengirim link reset, coba lagi"))
+                // Jaringan, terlalu banyak percobaan, dll.: dipetakan toPesanIndonesia() di ViewModel.
+                else -> Result.failure(e)
             }
         }
     }

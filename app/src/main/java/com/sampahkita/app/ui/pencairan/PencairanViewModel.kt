@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.sampahkita.app.data.auth.AuthRepository
+import com.sampahkita.app.data.koneksi.PESAN_BUTUH_KONEKSI
+import com.sampahkita.app.data.koneksi.StatusKoneksi
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.StatusTransaksi
 import com.sampahkita.app.data.model.Transaksi
@@ -64,6 +66,8 @@ data class PencairanUiState(
     val tampilkanError: Boolean = false,
     val konfirmasi: Boolean = false,
     val isMengirim: Boolean = false,
+    /** Offline: pengajuan dinonaktifkan agar tidak menggantung di antrean tulis Firestore. */
+    val online: Boolean = true,
 ) {
     val nominal: Long? get() = inputNominal.toLongOrNull()
 
@@ -76,7 +80,7 @@ data class PencairanUiState(
 
     val error: String? get() = validasiNominal(nominal, saldoTersedia)
 
-    val bisaAjukan: Boolean get() = error == null && bankTerpilih != null && !isMengirim
+    val bisaAjukan: Boolean get() = error == null && bankTerpilih != null && !isMengirim && online
 }
 
 /** Bagian layar pencairan yang berasal dari database. */
@@ -91,6 +95,7 @@ class PencairanViewModel(
     private val authRepository: AuthRepository,
     private val bankSampahRepository: BankSampahRepository,
     private val pencairanRepository: PencairanRepository,
+    private val statusKoneksi: StatusKoneksi,
 ) : ViewModel() {
 
     /** Isian form (bukan dari database). */
@@ -105,9 +110,11 @@ class PencairanViewModel(
     val uiState: StateFlow<UiState<PencairanUiState>> = combine(
         muatUlang.flatMapLatest { dataPencairan().asUiState() },
         lokal,
-    ) { hasil, l ->
+        statusKoneksi.online,
+    ) { hasil, l, online ->
         hasil.map { d ->
             l.copy(
+                online = online,
                 saldo = d.user?.saldo ?: 0,
                 pengajuan = d.pengajuan,
                 bankList = d.bankList,
@@ -149,6 +156,10 @@ class PencairanViewModel(
 
     /** Tombol "Ajukan Pencairan": validasi dulu, lalu tampilkan dialog konfirmasi. */
     fun mintaKonfirmasi() {
+        if (!statusKoneksi.online.value) {
+            _pesan.trySend(PESAN_BUTUH_KONEKSI)
+            return
+        }
         val bisa = sekarang?.bisaAjukan == true
         lokal.update { if (bisa) it.copy(konfirmasi = true) else it.copy(tampilkanError = true) }
     }
@@ -156,6 +167,13 @@ class PencairanViewModel(
     fun batalKonfirmasi() = lokal.update { it.copy(konfirmasi = false) }
 
     fun ajukan() {
+        // Dibaca langsung dari state lokal: uiState gabungan bisa belum diperbarui saat ketukan ganda.
+        if (lokal.value.isMengirim) return
+        if (!statusKoneksi.online.value) {
+            lokal.update { it.copy(konfirmasi = false) }
+            _pesan.trySend(PESAN_BUTUH_KONEKSI)
+            return
+        }
         val s = sekarang ?: return
         val nominal = s.nominal ?: return
         val bank = s.bankTerpilih ?: return
@@ -187,6 +205,7 @@ class PencairanViewModel(
                     authRepository = c.authRepository,
                     bankSampahRepository = c.bankSampahRepository,
                     pencairanRepository = c.pencairanRepository,
+                    statusKoneksi = c.statusKoneksi,
                 )
             }
         }

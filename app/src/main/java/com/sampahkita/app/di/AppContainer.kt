@@ -12,6 +12,8 @@ import com.google.firebase.firestore.firestore
 import com.sampahkita.app.SampahKitaApp
 import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.fake.FakeAuthRepository
+import com.sampahkita.app.data.koneksi.PemantauKoneksi
+import com.sampahkita.app.data.koneksi.StatusKoneksi
 import com.sampahkita.app.data.fake.FakeBankSampahRepository
 import com.sampahkita.app.data.fake.FakeKategoriRepository
 import com.sampahkita.app.data.fake.FakeNotifikasiRepository
@@ -33,6 +35,7 @@ import com.sampahkita.app.data.remote.seedIfEmpty
 import com.sampahkita.app.data.repository.BankSampahRepository
 import com.sampahkita.app.data.repository.KategoriRepository
 import com.sampahkita.app.data.repository.NotifikasiRepository
+import com.sampahkita.app.data.repository.OperasiGagalException
 import com.sampahkita.app.data.repository.PencairanRepository
 import com.sampahkita.app.data.repository.TiketRepository
 import com.sampahkita.app.data.repository.TransaksiRepository
@@ -77,6 +80,9 @@ class AppContainer(context: Context) {
     /** Umur = umur aplikasi; dipakai untuk membagikan listener Firebase ke semua layar. */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    /** Online/offline HP: banner offline dan penguncian aksi yang mengubah saldo. */
+    val statusKoneksi: StatusKoneksi = PemantauKoneksi(appContext, appScope)
+
     /** Lokasi HP untuk menghitung jarak ke Bank Sampah (jika izin diberikan). */
     val lokasiProvider = LokasiProvider(appContext)
 
@@ -109,7 +115,9 @@ class AppContainer(context: Context) {
      * @return true jika data ditulis, false jika koleksi kategori sudah berisi.
      */
     suspend fun isiDataAwal(): Boolean {
-        check(firebaseTersedia) { "Firebase belum dikonfigurasi. Tambahkan app/google-services.json lalu build ulang." }
+        if (!firebaseTersedia) {
+            throw OperasiGagalException("Firebase belum dikonfigurasi. Tambahkan app/google-services.json lalu build ulang.")
+        }
         return seedIfEmpty(firestore, firebaseAuth.currentUser?.uid)
     }
 }

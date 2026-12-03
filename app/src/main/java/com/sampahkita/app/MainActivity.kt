@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeMode by themeViewModel.themeMode.collectAsStateWithLifecycle()
             val bukaHalamanNotifikasi by bukaNotifikasi.collectAsStateWithLifecycle()
+            val online by (application as SampahKitaApp).container.statusKoneksi.online.collectAsStateWithLifecycle()
             val darkTheme = themeMode.isDarkTheme()
 
             // Ikon status bar & navigation bar mengikuti tema aplikasi, bukan tema sistem.
@@ -75,6 +76,7 @@ class MainActivity : ComponentActivity() {
                     onThemeModeChange = themeViewModel::setThemeMode,
                     bukaNotifikasi = bukaHalamanNotifikasi,
                     onBukaNotifikasiSelesai = { bukaNotifikasi.value = false },
+                    online = online,
                 )
             }
         }

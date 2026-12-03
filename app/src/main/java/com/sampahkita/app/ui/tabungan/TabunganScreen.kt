@@ -28,10 +28,8 @@ import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.QrCode
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.Tag
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -62,13 +60,18 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.model.JenisTransaksi
 import com.sampahkita.app.data.model.StatusTransaksi
 import com.sampahkita.app.data.model.Transaksi
-import com.sampahkita.app.ui.common.KontenUiState
 import com.sampahkita.app.ui.common.LocaleIndonesia
-import com.sampahkita.app.ui.common.SkeletonBox
 import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatKg
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
+import com.sampahkita.app.ui.components.EmptyState
+import com.sampahkita.app.ui.components.KontenUiState
+import com.sampahkita.app.ui.components.LoadingState
+import com.sampahkita.app.ui.components.SkeletonBaris
+import com.sampahkita.app.ui.components.SkeletonKartu
+import com.sampahkita.app.ui.components.SkeletonTeks
+import com.sampahkita.app.ui.components.TombolAksi
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToLong
@@ -89,9 +92,12 @@ fun TabunganScreen(
             onCobaLagi = viewModel::cobaLagi,
             modifier = Modifier.padding(innerPadding),
             loading = {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SkeletonBox(Modifier.fillMaxWidth().height(120.dp))
-                    repeat(4) { SkeletonBox(Modifier.fillMaxWidth().height(64.dp)) }
+                // Ringkasan, tab filter, lalu riwayat per bulan.
+                LoadingState {
+                    SkeletonKartu(120.dp)
+                    SkeletonKartu(48.dp)
+                    SkeletonTeks(Modifier.fillMaxWidth(0.3f))
+                    repeat(5) { SkeletonBaris() }
                 }
             },
         ) { state ->
@@ -109,7 +115,12 @@ fun TabunganScreen(
                 }
                 val kelompok = state.kelompok
                 if (kelompok.isEmpty()) {
-                    EmptyState(onSetorSampah)
+                    EmptyState(
+                        ikon = Icons.AutoMirrored.Outlined.ReceiptLong,
+                        judul = "Belum ada transaksi",
+                        deskripsi = "Yuk setor sampah pertamamu!",
+                        tombolAksi = TombolAksi("Setor Sampah", onSetorSampah, Icons.Outlined.QrCode),
+                    )
                 } else {
                     DaftarTransaksi(
                         kelompok = kelompok,
@@ -167,11 +178,8 @@ private fun DaftarTransaksi(
             }
         }
         if (bisaMuatLagi) {
-            item(key = "muatLagi") {
-                Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                }
-            }
+            // Halaman berikutnya sedang dimuat: baris skeleton, bukan spinner.
+            item(key = "muatLagi") { SkeletonBaris() }
         }
     }
 }
@@ -304,45 +312,6 @@ private fun BadgeStatus(status: StatusTransaksi) {
             .background(latar)
             .padding(horizontal = 8.dp, vertical = 2.dp),
     )
-}
-
-@Composable
-private fun EmptyState(onSetorSampah: () -> Unit) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp),
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(96.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.secondaryContainer),
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Outlined.ReceiptLong,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.size(48.dp),
-            )
-        }
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = "Belum ada transaksi. Yuk setor sampah pertamamu!",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(16.dp))
-        Button(onClick = onSetorSampah) {
-            Icon(Icons.Outlined.QrCode, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Setor Sampah")
-        }
-    }
 }
 
 // ---------- Detail ----------

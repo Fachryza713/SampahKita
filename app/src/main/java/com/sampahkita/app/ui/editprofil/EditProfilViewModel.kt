@@ -103,7 +103,7 @@ class EditProfilViewModel(
                 _uiState.update { it.copy(statusUsername = StatusUsername.Mengecek) }
                 val status = authRepository.cekUsernameTersedia(username).fold(
                     onSuccess = { tersedia -> if (tersedia) StatusUsername.Tersedia else StatusUsername.Dipakai },
-                    onFailure = { StatusUsername.GagalCek(it.message ?: "Gagal mengecek username") },
+                    onFailure = { StatusUsername.GagalCek(it.toPesanIndonesia()) },
                 )
                 // Abaikan hasil jika username sudah diubah lagi.
                 _uiState.update { if (it.usernameNormal == username) it.copy(statusUsername = status) else it }

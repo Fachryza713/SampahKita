@@ -5,11 +5,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.google.firebase.firestore.FirebaseFirestoreException
 import com.sampahkita.app.BuildConfig
 import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.model.User
 import com.sampahkita.app.di.appContainer
+import com.sampahkita.app.ui.common.toPesanIndonesia
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,16 +34,6 @@ fun inisial(nama: String): String =
     nama.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2)
         .joinToString("") { it.first().uppercase() }
 
-/** Pesan ramah untuk kegagalan "Isi Data Awal". */
-fun pesanGagalDataAwal(e: Throwable): String = when {
-    e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED ->
-        "Ditolak Security Rules. Masuk dengan akun petugas Firebase dulu (login Firebase tersedia di fitur 13)."
-    e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.UNAVAILABLE ->
-        "Tidak ada koneksi internet."
-    e is IllegalStateException -> e.message ?: "Firebase belum siap."
-    else -> "Gagal mengisi data awal: ${e.message}"
-}
-
 class ProfilViewModel(
     private val authRepository: AuthRepository,
     /** Tulis data awal ke Firestore; true jika ditulis, false jika sudah ada. */
@@ -62,7 +52,12 @@ class ProfilViewModel(
     /** Pesan sekali tampil untuk Snackbar. */
     val pesan: Flow<String> = _pesan.receiveAsFlow()
 
+    /** Mencegah logout terpanggil dua kali karena ketukan ganda. */
+    private var sedangKeluar = false
+
     fun logout(selesai: () -> Unit) {
+        if (sedangKeluar) return
+        sedangKeluar = true
         viewModelScope.launch {
             authRepository.logout()
             selesai()
@@ -83,7 +78,7 @@ class ProfilViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                pesanGagalDataAwal(e)
+                "Gagal mengisi data awal: ${e.toPesanIndonesia()}"
             } finally {
                 _sedangMengisiData.value = false
             }

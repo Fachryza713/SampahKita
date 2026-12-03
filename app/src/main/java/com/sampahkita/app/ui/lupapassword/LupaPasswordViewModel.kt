@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.di.appContainer
 import com.sampahkita.app.ui.register.validasiEmail
+import com.sampahkita.app.ui.common.toPesanIndonesia
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -77,7 +78,7 @@ class LupaPasswordViewModel(private val authRepository: AuthRepository) : ViewMo
                     mulaiHitungMundur()
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(isLoading = false, error = e.message ?: "Gagal mengirim link reset, coba lagi") }
+                    _uiState.update { it.copy(isLoading = false, error = e.toPesanIndonesia()) }
                 },
             )
         }

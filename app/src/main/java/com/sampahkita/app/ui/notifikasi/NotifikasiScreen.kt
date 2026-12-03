@@ -61,9 +61,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.model.Notifikasi
 import com.sampahkita.app.data.model.TipeNotifikasi
-import com.sampahkita.app.ui.common.KontenUiState
-import com.sampahkita.app.ui.common.PesanKosong
 import com.sampahkita.app.ui.common.dataOrNull
+import com.sampahkita.app.ui.components.EmptyState
+import com.sampahkita.app.ui.components.KontenUiState
+import com.sampahkita.app.ui.components.LoadingState
+import com.sampahkita.app.ui.components.SkeletonBaris
+import com.sampahkita.app.ui.components.SkeletonTeks
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -112,7 +115,7 @@ fun NotifikasiScreen(
                 actions = {
                     IconButton(
                         onClick = viewModel::tandaiSemuaDibaca,
-                        enabled = uiState.dataOrNull()?.adaBelumDibaca == true,
+                        enabled = uiState.dataOrNull()?.let { it.adaBelumDibaca && !it.sedangMenandai } == true,
                     ) {
                         Icon(Icons.Outlined.DoneAll, contentDescription = "Tandai semua dibaca")
                     }
@@ -125,11 +128,17 @@ fun NotifikasiScreen(
             uiState = uiState,
             onCobaLagi = viewModel::cobaLagi,
             modifier = Modifier.padding(innerPadding),
+            loading = {
+                LoadingState {
+                    SkeletonTeks(Modifier.fillMaxWidth(0.25f))
+                    repeat(6) { SkeletonBaris() }
+                }
+            },
             kosong = {
-                PesanKosong(
+                EmptyState(
+                    ikon = Icons.Outlined.NotificationsNone,
                     judul = "Belum ada notifikasi",
                     deskripsi = "Kabar setoran dan pencairan saldo akan muncul di sini.",
-                    ikon = Icons.Outlined.NotificationsNone,
                 )
             },
         ) { state ->

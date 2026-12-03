@@ -63,12 +63,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.KategoriSampah
-import com.sampahkita.app.ui.common.KontenUiState
-import com.sampahkita.app.ui.common.PesanKosong
 import com.sampahkita.app.ui.common.formatJarak
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggalPanjang
 import com.sampahkita.app.ui.common.kategoriIcon
+import com.sampahkita.app.ui.components.EmptyState
+import com.sampahkita.app.ui.components.KontenUiState
+import com.sampahkita.app.ui.components.LoadingState
+import com.sampahkita.app.ui.components.SkeletonBaris
+import com.sampahkita.app.ui.components.SkeletonKartu
+import com.sampahkita.app.ui.components.SkeletonTeks
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,7 +99,22 @@ fun KatalogScreen(
             uiState = uiState,
             onCobaLagi = viewModel::cobaLagi,
             modifier = Modifier.padding(innerPadding),
-            kosong = { PesanKosong(judul = "Katalog belum tersedia", deskripsi = "Belum ada Bank Sampah atau kategori sampah.") },
+            loading = {
+                // Judul + tanggal, pilih bank, daftar harga per kategori.
+                LoadingState {
+                    SkeletonTeks(Modifier.fillMaxWidth(0.6f), tinggi = 24.dp)
+                    SkeletonTeks(Modifier.fillMaxWidth(0.4f))
+                    SkeletonKartu(56.dp)
+                    repeat(5) { SkeletonBaris() }
+                }
+            },
+            kosong = {
+                EmptyState(
+                    ikon = Icons.Outlined.Storefront,
+                    judul = "Katalog belum tersedia",
+                    deskripsi = "Belum ada Bank Sampah atau kategori sampah.",
+                )
+            },
         ) { state ->
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),

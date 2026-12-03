@@ -56,11 +56,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.model.StatusTransaksi
 import com.sampahkita.app.data.model.Transaksi
-import com.sampahkita.app.ui.common.KontenUiState
 import com.sampahkita.app.ui.common.PilihBankDropdown
 import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
+import com.sampahkita.app.ui.components.KontenUiState
+import com.sampahkita.app.ui.components.LoadingState
+import com.sampahkita.app.ui.components.PesanButuhKoneksi
+import com.sampahkita.app.ui.components.SkeletonBaris
+import com.sampahkita.app.ui.components.SkeletonKartu
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -93,6 +97,16 @@ fun PencairanScreen(
             uiState = uiState,
             onCobaLagi = viewModel::cobaLagi,
             modifier = Modifier.padding(innerPadding),
+            loading = {
+                // Kartu saldo, pilih bank, nominal, tombol, lalu riwayat pengajuan.
+                LoadingState {
+                    SkeletonKartu(112.dp)
+                    SkeletonKartu(56.dp)
+                    SkeletonKartu(56.dp)
+                    SkeletonKartu(48.dp)
+                    repeat(3) { SkeletonBaris() }
+                }
+            },
         ) { state ->
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -209,7 +223,7 @@ fun PencairanScreen(
                             focusManager.clearFocus()
                             viewModel.mintaKonfirmasi()
                         },
-                        enabled = !state.isMengirim,
+                        enabled = !state.isMengirim && state.online,
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                     ) {
                         if (state.isMengirim) {
@@ -220,6 +234,7 @@ fun PencairanScreen(
                             Text("Ajukan Pencairan")
                         }
                     }
+                    if (!state.online) PesanButuhKoneksi(Modifier.padding(top = 8.dp))
                 }
 
                 // Riwayat pengajuan
@@ -259,7 +274,9 @@ fun PencairanScreen(
                         "${state.bankTerpilih?.nama}. Saldo berkurang setelah petugas menyetujui.",
                 )
             },
-            confirmButton = { TextButton(onClick = viewModel::ajukan) { Text("Ajukan") } },
+            confirmButton = {
+                TextButton(onClick = viewModel::ajukan, enabled = state.online && !state.isMengirim) { Text("Ajukan") }
+            },
             dismissButton = { TextButton(onClick = viewModel::batalKonfirmasi) { Text("Batal") } },
         )
     }

@@ -12,6 +12,7 @@ import com.sampahkita.app.ui.register.KekuatanPassword
 import com.sampahkita.app.ui.register.kekuatanPassword
 import com.sampahkita.app.ui.register.validasiKonfirmasi
 import com.sampahkita.app.ui.register.validasiPassword
+import com.sampahkita.app.ui.common.toPesanIndonesia
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -87,7 +88,7 @@ class UbahPasswordViewModel(private val authRepository: AuthRepository) : ViewMo
             authRepository.ubahPassword(s.passwordLama, s.passwordBaru).fold(
                 onSuccess = { _uiState.update { it.copy(isLoading = false, tersimpan = true) } },
                 onFailure = { e ->
-                    val pesan = e.message ?: "Gagal mengubah password, coba lagi"
+                    val pesan = e.toPesanIndonesia()
                     if (pesan == PESAN_PASSWORD_LAMA_SALAH) {
                         _uiState.update { it.copy(isLoading = false, errorLama = pesan) }
                     } else {

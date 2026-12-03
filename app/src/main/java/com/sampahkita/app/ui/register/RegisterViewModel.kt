@@ -10,6 +10,7 @@ import com.sampahkita.app.data.auth.DataPendaftaran
 import com.sampahkita.app.data.auth.PESAN_USERNAME_DIPAKAI
 import com.sampahkita.app.data.model.User
 import com.sampahkita.app.di.appContainer
+import com.sampahkita.app.ui.common.toPesanIndonesia
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -88,7 +89,7 @@ class RegisterViewModel(private val authRepository: AuthRepository) : ViewModel(
                 _uiState.update { it.copy(statusUsername = StatusUsername.Mengecek) }
                 val status = authRepository.cekUsernameTersedia(username).fold(
                     onSuccess = { tersedia -> if (tersedia) StatusUsername.Tersedia else StatusUsername.Dipakai },
-                    onFailure = { StatusUsername.GagalCek(it.message ?: "Gagal mengecek username") },
+                    onFailure = { StatusUsername.GagalCek(it.toPesanIndonesia()) },
                 )
                 // Abaikan hasil jika username sudah diubah lagi.
                 _uiState.update { if (it.usernameNormal == username) it.copy(statusUsername = status) else it }
@@ -143,7 +144,7 @@ class RegisterViewModel(private val authRepository: AuthRepository) : ViewModel(
                 hasil.fold(
                     onSuccess = { st.copy(isLoading = false, berhasil = it) },
                     onFailure = { e ->
-                        val pesan = e.message ?: "Gagal mendaftar, coba lagi"
+                        val pesan = e.toPesanIndonesia()
                         st.copy(
                             isLoading = false,
                             error = pesan,

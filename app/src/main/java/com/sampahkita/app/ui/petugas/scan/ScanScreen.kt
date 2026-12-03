@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,6 +59,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.ui.common.formatKg
 import com.sampahkita.app.ui.common.formatRupiah
+import com.sampahkita.app.ui.components.ErrorState
+import com.sampahkita.app.ui.components.LoadingState
+import com.sampahkita.app.ui.components.PesanButuhKoneksi
+import com.sampahkita.app.ui.components.SkeletonBaris
+import com.sampahkita.app.ui.components.SkeletonKartu
 import com.sampahkita.app.ui.theme.DarkColorScheme
 import kotlin.math.roundToLong
 
@@ -117,9 +123,16 @@ fun ScanScreen(viewModel: ScanViewModel = viewModel(factory = ScanViewModel.Fact
                             }
                         }
                     }
-                    when (hasil) {
-                        is HasilScan.Gagal -> PesanError(hasil.pesan)
-                        is HasilScan.Ditemukan -> FormTimbangan(
+                    when {
+                        // Bentuk skeleton mengikuti formulir timbangan yang akan muncul.
+                        state.isMencari -> LoadingState(contentPadding = PaddingValues(0.dp)) {
+                            SkeletonBaris()
+                            repeat(2) { SkeletonKartu(56.dp) }
+                            SkeletonKartu(48.dp)
+                        }
+                        hasil is HasilScan.Gagal && hasil.bisaDicobaLagi -> ErrorState(hasil.pesan, onCobaLagi = viewModel::cari)
+                        hasil is HasilScan.Gagal -> PesanTiketDitolak(hasil.pesan)
+                        hasil is HasilScan.Ditemukan -> FormTimbangan(
                             hasil = hasil,
                             state = state,
                             onBeratChange = viewModel::onBeratChange,
@@ -182,8 +195,9 @@ private fun KameraPlaceholder() {
     }
 }
 
+/** Tiket tidak bisa diproses (tidak ditemukan, sudah dipakai, kedaluwarsa, unit lain). */
 @Composable
-private fun PesanError(pesan: String) {
+private fun PesanTiketDitolak(pesan: String) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -296,6 +310,7 @@ private fun FormTimbangan(
                     Text("Konfirmasi Setoran")
                 }
             }
+            if (!state.online) PesanButuhKoneksi(Modifier.padding(top = 8.dp))
         }
     }
 }

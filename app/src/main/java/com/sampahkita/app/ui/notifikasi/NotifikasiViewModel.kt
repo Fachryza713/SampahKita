@@ -1,5 +1,6 @@
 package com.sampahkita.app.ui.notifikasi
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -8,10 +9,12 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.model.Notifikasi
 import com.sampahkita.app.data.model.User
+import com.sampahkita.app.data.repository.BATAS_NOTIFIKASI
 import com.sampahkita.app.data.repository.NotifikasiRepository
 import com.sampahkita.app.di.appContainer
 import com.sampahkita.app.ui.common.UiState
 import com.sampahkita.app.ui.common.asUiState
+import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.toPesanIndonesia
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -33,6 +36,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import kotlin.coroutines.cancellation.CancellationException
 
+@Immutable
 data class NotifikasiUiState(
     val kelompok: List<KelompokNotifikasi> = emptyList(),
     val adaBelumDibaca: Boolean = false,
@@ -40,6 +44,10 @@ data class NotifikasiUiState(
     val sedangMenandai: Boolean = false,
     /** Acuan "5 menit lalu"; diperbarui tiap menit. */
     val sekarang: LocalDateTime = LocalDateTime.now(),
+    /** true jika mungkin masih ada notifikasi lama yang belum dimuat. */
+    val bisaMuatLagi: Boolean = false,
+    /** Jumlah dokumen di halaman yang sudah dimuat (termasuk yang sedang disembunyikan). */
+    val jumlahDimuat: Int = 0,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -54,6 +62,9 @@ class NotifikasiViewModel(
     private val disembunyikan = MutableStateFlow<Set<String>>(emptySet())
 
     private val sedangMenandai = MutableStateFlow(false)
+
+    /** Jumlah notifikasi yang dipantau; bertambah [BATAS_NOTIFIKASI] setiap "muat lagi". */
+    private val batas = MutableStateFlow(BATAS_NOTIFIKASI)
 
     private val _pesan = Channel<String>(Channel.BUFFERED)
     val pesan: Flow<String> = _pesan.receiveAsFlow()
@@ -71,22 +82,36 @@ class NotifikasiViewModel(
     /** Real-time: notifikasi baru langsung muncul di atas. */
     val uiState: StateFlow<UiState<NotifikasiUiState>> = muatUlang
         .flatMapLatest {
-            combine(daftar(), disembunyikan, jam, sedangMenandai) { list, sembunyi, sekarang, menandai ->
+            combine(daftar(), disembunyikan, jam, sedangMenandai) { (list, n), sembunyi, sekarang, menandai ->
                 val tampil = list.filterNot { it.id in sembunyi }
                 NotifikasiUiState(
                     kelompok = kelompokkanNotifikasi(tampil, sekarang.toLocalDate()),
                     adaBelumDibaca = tampil.any { !it.dibaca },
                     sedangMenandai = menandai,
                     sekarang = sekarang,
+                    bisaMuatLagi = list.size >= n,
+                    jumlahDimuat = list.size,
                 )
             }.asUiState(kosong = { it.kelompok.isEmpty() })
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
-    private fun daftar(): Flow<List<Notifikasi>> =
+    /** Notifikasi halaman yang dimuat, beserta batas yang dipakai. */
+    private fun daftar(): Flow<Pair<List<Notifikasi>, Int>> =
         authRepository.currentUser.map { it?.id }.distinctUntilChanged().flatMapLatest { uid ->
-            if (uid == null) flowOf(emptyList()) else notifikasiRepository.notifikasi(uid)
+            if (uid == null) {
+                flowOf(emptyList<Notifikasi>() to BATAS_NOTIFIKASI)
+            } else {
+                batas.flatMapLatest { n -> notifikasiRepository.notifikasi(uid, n).map { it to n } }
+            }
         }
+
+    /** Dipanggil saat daftar di-scroll mendekati akhir. */
+    fun muatLagi() {
+        val s = uiState.value.dataOrNull() ?: return
+        // Hanya jika halaman terakhir penuh, agar tidak menambah batas berkali-kali sebelum data tiba.
+        if (s.bisaMuatLagi && s.jumlahDimuat >= batas.value) batas.update { it + BATAS_NOTIFIKASI }
+    }
 
     /** Tandai dibaca; kembalikan halaman terkait yang perlu dibuka (null = tidak ada). */
     fun buka(n: Notifikasi): TujuanNotifikasi? {

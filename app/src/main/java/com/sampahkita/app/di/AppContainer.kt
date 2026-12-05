@@ -77,7 +77,7 @@ class AppContainer(context: Context) {
     val themePreferences = ThemePreferences(appContext)
     val notifikasiPreferences = NotifikasiPreferences(appContext)
 
-    /** Umur = umur aplikasi; dipakai untuk membagikan listener Firebase ke semua layar. */
+    /** Umur = umur aplikasi; dipakai untuk membagikan listener Firebase (auth, kategori, Bank Sampah) ke semua layar. */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** Online/offline HP: banner offline dan penguncian aksi yang mengubah saldo. */
@@ -92,9 +92,9 @@ class AppContainer(context: Context) {
     val userRepository: UserRepository = palsu?.users ?: FirestoreUserRepository(firestore)
     val authRepository: AuthRepository = palsu?.auth ?: FirebaseAuthRepository(firebaseAuth, firestore, appScope)
     val kategoriRepository: KategoriRepository =
-        palsu?.kategori ?: FirestoreKategoriRepository(firestore, uidSaatIni = { firebaseAuth.currentUser?.uid })
+        palsu?.kategori ?: FirestoreKategoriRepository(firestore, appScope, uidSaatIni = { firebaseAuth.currentUser?.uid })
     val bankSampahRepository: BankSampahRepository =
-        palsu?.bankSampah ?: FirestoreBankSampahRepository(firestore, lokasiProvider)
+        palsu?.bankSampah ?: FirestoreBankSampahRepository(firestore, lokasiProvider, appScope)
     val transaksiRepository: TransaksiRepository = palsu?.transaksi ?: FirestoreTransaksiRepository(firestore)
     val pencairanRepository: PencairanRepository = palsu?.transaksi ?: FirestorePencairanRepository(firestore)
     val tiketRepository: TiketRepository = palsu?.tiket ?: FirestoreTiketRepository(firestore)

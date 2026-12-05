@@ -1,5 +1,6 @@
 package com.sampahkita.app.ui.notifikasi
 
+import androidx.compose.runtime.Immutable
 import com.sampahkita.app.data.model.Notifikasi
 import com.sampahkita.app.data.model.Role
 import com.sampahkita.app.data.model.TipeNotifikasi
@@ -18,6 +19,7 @@ enum class KelompokWaktu(val label: String) {
     LEBIH_LAMA("Lebih lama"),
 }
 
+@Immutable
 data class KelompokNotifikasi(val waktu: KelompokWaktu, val notifikasi: List<Notifikasi>)
 
 /** [dibuat] berformat "yyyy-MM-dd HH:mm"; tanggal di masa depan (jam HP meleset) dianggap hari ini. */

@@ -1,4 +1,4 @@
-package com.sampahkita.app.data.remote
+package com.sampahkita.app.data.remote.dto
 
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentId

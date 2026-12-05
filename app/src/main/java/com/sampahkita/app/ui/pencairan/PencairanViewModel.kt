@@ -1,5 +1,6 @@
 package com.sampahkita.app.ui.pencairan
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -12,6 +13,7 @@ import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.StatusTransaksi
 import com.sampahkita.app.data.model.Transaksi
 import com.sampahkita.app.data.model.User
+import com.sampahkita.app.data.repository.BATAS_HALAMAN
 import com.sampahkita.app.data.repository.BankSampahRepository
 import com.sampahkita.app.data.repository.OperasiGagalException
 import com.sampahkita.app.data.repository.PencairanRepository
@@ -54,10 +56,15 @@ fun validasiNominal(nominal: Long?, saldoTersedia: Long): String? = when {
     else -> null
 }
 
+@Immutable
 data class PencairanUiState(
     val saldo: Long = 0,
-    /** Riwayat pencairan (semua status), terbaru dulu. */
+    /** Riwayat pencairan (semua status), terbaru dulu; dimuat per halaman. */
     val pengajuan: List<Transaksi> = emptyList(),
+    /** Semua pengajuan yang masih menunggu validasi (tidak dibatasi halaman). */
+    val menunggu: List<Transaksi> = emptyList(),
+    /** true jika mungkin masih ada pengajuan lama yang belum dimuat. */
+    val bisaMuatLagi: Boolean = false,
     val bankList: List<BankSampah> = emptyList(),
     val bankTerpilih: BankSampah? = null,
     /** Hanya digit, tanpa pemisah ribuan. */
@@ -71,9 +78,10 @@ data class PencairanUiState(
 ) {
     val nominal: Long? get() = inputNominal.toLongOrNull()
 
-    /** Jumlah yang sedang diajukan dan belum divalidasi. */
-    val sedangDiajukan: Long
-        get() = pengajuan.filter { it.status == StatusTransaksi.MENUNGGU_VALIDASI }.sumOf { it.nominal }
+    /** Jumlah yang sedang diajukan dan belum divalidasi (dihitung sekali per state). */
+    val sedangDiajukan: Long by lazy {
+        menunggu.filter { it.status == StatusTransaksi.MENUNGGU_VALIDASI }.sumOf { it.nominal }
+    }
 
     /** Saldo dikurangi pengajuan yang masih menunggu, agar tidak bisa mengajukan melebihi saldo. */
     val saldoTersedia: Long get() = (saldo - sedangDiajukan).coerceAtLeast(0)
@@ -87,7 +95,9 @@ data class PencairanUiState(
 private data class DataPencairan(
     val user: User?,
     val pengajuan: List<Transaksi>,
+    val menunggu: List<Transaksi>,
     val bankList: List<BankSampah>,
+    val batas: Int,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -101,6 +111,9 @@ class PencairanViewModel(
     /** Isian form (bukan dari database). */
     private val lokal = MutableStateFlow(PencairanUiState())
     private val muatUlang = MutableStateFlow(0)
+
+    /** Jumlah pengajuan yang dipantau; bertambah [BATAS_HALAMAN] setiap "muat lagi". */
+    private val batas = MutableStateFlow(BATAS_HALAMAN)
 
     private val _pesan = Channel<String>(Channel.BUFFERED)
     /** Pesan sekali tampil untuk Snackbar. */
@@ -117,6 +130,8 @@ class PencairanViewModel(
                 online = online,
                 saldo = d.user?.saldo ?: 0,
                 pengajuan = d.pengajuan,
+                menunggu = d.menunggu,
+                bisaMuatLagi = d.pengajuan.size >= d.batas,
                 bankList = d.bankList,
                 bankTerpilih = d.bankList.firstOrNull { it.id == l.bankTerpilih?.id } ?: d.bankList.firstOrNull(),
             )
@@ -125,17 +140,30 @@ class PencairanViewModel(
 
     private fun dataPencairan(): Flow<DataPencairan> =
         authRepository.currentUser.map { it?.id }.distinctUntilChanged().flatMapLatest { uid ->
+            val pengajuan = if (uid == null) {
+                flowOf(emptyList<Transaksi>() to BATAS_HALAMAN)
+            } else {
+                batas.flatMapLatest { n -> pencairanRepository.pengajuanSaya(uid, n).map { it to n } }
+            }
             combine(
                 authRepository.currentUser,
-                if (uid == null) flowOf(emptyList()) else pencairanRepository.pengajuanSaya(uid),
+                pengajuan,
+                if (uid == null) flowOf(emptyList()) else pencairanRepository.pengajuanMenunggu(uid),
                 bankSampahRepository.bankSampah(),
-            ) { user, pengajuan, bankList -> DataPencairan(user, pengajuan, bankList) }
+            ) { user, (riwayat, n), menunggu, bankList -> DataPencairan(user, riwayat, menunggu, bankList, n) }
         }
 
     /** Form lengkap (saldo, pengajuan, bank) saat ini. */
     private val sekarang: PencairanUiState? get() = uiState.value.dataOrNull()
 
     fun cobaLagi() = muatUlang.update { it + 1 }
+
+    /** Dipanggil saat riwayat pengajuan di-scroll mendekati akhir. */
+    fun muatLagi() {
+        val s = sekarang ?: return
+        // Hanya jika halaman terakhir penuh, agar tidak menambah batas berkali-kali sebelum data tiba.
+        if (s.bisaMuatLagi && s.pengajuan.size >= batas.value) batas.update { it + BATAS_HALAMAN }
+    }
 
     fun onNominalChange(teks: String) = lokal.update {
         it.copy(inputNominal = teks.filter(Char::isDigit).trimStart('0').take(9), tampilkanError = true)

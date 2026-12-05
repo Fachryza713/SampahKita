@@ -1,5 +1,6 @@
 package com.sampahkita.app.ui.katalog
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -31,6 +32,7 @@ import kotlin.math.roundToLong
 const val LANGKAH_KG = 0.5
 const val MAKS_KG = 100.0
 
+@Immutable
 data class KatalogUiState(
     val bankList: List<BankSampah> = emptyList(),
     val bankTerpilih: BankSampah? = null,
@@ -43,12 +45,12 @@ data class KatalogUiState(
     /** kategoriId yang inputnya sempat melebihi [MAKS_KG]. */
     val melebihiMaks: Set<String> = emptySet(),
 ) {
-    /** Total estimasi, dihitung ulang setiap state berubah. */
-    val totalEstimasi: Long
-        get() = kategori.sumOf { k -> (berat[k.id] ?: 0.0) * k.hargaPerKg }.roundToLong()
+    /** Total estimasi; dihitung sekali per state, sekalipun dibaca berkali-kali saat rekomposisi. */
+    val totalEstimasi: Long by lazy {
+        kategori.sumOf { k -> (berat[k.id] ?: 0.0) * k.hargaPerKg }.roundToLong()
+    }
 
-    val itemTerisi: Map<String, Double>
-        get() = berat.filterValues { it > 0.0 }
+    val itemTerisi: Map<String, Double> by lazy { berat.filterValues { it > 0.0 } }
 }
 
 /** Bagian layar katalog yang berasal dari database. */

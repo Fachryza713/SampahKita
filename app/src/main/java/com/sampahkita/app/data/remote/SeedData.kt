@@ -3,6 +3,9 @@ package com.sampahkita.app.data.remote
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
 import com.sampahkita.app.data.dummy.DummyData
+import com.sampahkita.app.data.remote.dto.BankSampahDto
+import com.sampahkita.app.data.remote.dto.HargaDto
+import com.sampahkita.app.data.remote.dto.KategoriDto
 import kotlinx.coroutines.tasks.await
 
 /**

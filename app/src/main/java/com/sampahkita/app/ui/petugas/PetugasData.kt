@@ -1,5 +1,6 @@
 package com.sampahkita.app.ui.petugas
 
+import androidx.compose.runtime.Immutable
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.JenisTransaksi
 import com.sampahkita.app.data.model.StatusTransaksi
@@ -7,6 +8,7 @@ import com.sampahkita.app.data.model.Transaksi
 import java.time.LocalDate
 
 /** Pengajuan pencairan yang menunggu validasi, siap ditampilkan. */
+@Immutable
 data class PengajuanItem(
     val transaksi: Transaksi,
     val namaNasabah: String,
@@ -14,6 +16,7 @@ data class PengajuanItem(
 )
 
 /** Statistik setoran di satu unit pada satu hari. */
+@Immutable
 data class StatHarian(
     val jumlahSetoran: Int = 0,
     val totalKg: Double = 0.0,

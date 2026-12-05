@@ -1,5 +1,6 @@
 package com.sampahkita.app.ui.login
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+@Immutable
 sealed interface LoginStatus {
     data object Idle : LoginStatus
     data object Loading : LoginStatus
@@ -22,6 +24,7 @@ sealed interface LoginStatus {
     data class Sukses(val user: User) : LoginStatus
 }
 
+@Immutable
 data class LoginUiState(
     val identifier: String = "",
     val password: String = "",

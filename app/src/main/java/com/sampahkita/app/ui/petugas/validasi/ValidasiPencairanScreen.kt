@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
@@ -35,6 +36,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -49,9 +51,11 @@ import com.sampahkita.app.ui.common.formatTanggal
 import com.sampahkita.app.ui.components.EmptyState
 import com.sampahkita.app.ui.components.KontenUiState
 import com.sampahkita.app.ui.components.LoadingState
+import com.sampahkita.app.ui.components.MuatLagiSaatDekatAkhir
 import com.sampahkita.app.ui.components.PesanButuhKoneksi
 import com.sampahkita.app.ui.components.SkeletonKartu
 import com.sampahkita.app.ui.components.SkeletonTeks
+import com.sampahkita.app.ui.components.TIPE_MUAT_LAGI
 import com.sampahkita.app.ui.petugas.PengajuanItem
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -84,20 +88,25 @@ fun ValidasiPencairanScreen(viewModel: ValidasiPencairanViewModel = viewModel(fa
                 )
             },
         ) { state ->
+            val listState = rememberLazyListState()
+            MuatLagiSaatDekatAkhir(listState, state.bisaMuatLagi, viewModel::muatLagi)
+
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item {
+                item(contentType = "ringkasan") {
                     Text(
-                        text = "${state.pengajuan.size} pengajuan menunggu",
+                        // Daftar dimuat per halaman: "50+" selama masih ada halaman berikutnya.
+                        text = "${state.pengajuan.size}${if (state.bisaMuatLagi) "+" else ""} pengajuan menunggu",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (!state.online) PesanButuhKoneksi(Modifier.padding(top = 4.dp))
                 }
-                items(state.pengajuan, key = { it.transaksi.id }) { item ->
+                items(state.pengajuan, key = { it.transaksi.id }, contentType = { "pengajuan" }) { item ->
                     PengajuanCard(
                         item = item,
                         sedangDiproses = state.diproses == item.transaksi.id,
@@ -106,11 +115,17 @@ fun ValidasiPencairanScreen(viewModel: ValidasiPencairanViewModel = viewModel(fa
                         onTolak = { viewModel.mulaiTolak(item) },
                     )
                 }
+                if (state.bisaMuatLagi) {
+                    // Halaman berikutnya sedang dimuat: kartu skeleton, bukan spinner.
+                    item(key = "muatLagi", contentType = TIPE_MUAT_LAGI) { SkeletonKartu(132.dp) }
+                }
             }
         }
     }
 
-    val state = uiState.dataOrNull() ?: return
+    // Layar ini hanya ikut rekomposisi saat dialog dibuka/ditutup atau isinya berubah.
+    val stateDialog by remember { derivedStateOf { uiState.dataOrNull()?.takeIf { it.ditolak != null } } }
+    val state = stateDialog ?: return
     state.ditolak?.let { item ->
         AlertDialog(
             onDismissRequest = viewModel::batalTolak,

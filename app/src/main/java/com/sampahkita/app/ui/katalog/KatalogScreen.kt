@@ -20,7 +20,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Info
@@ -30,8 +29,6 @@ import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
@@ -39,17 +36,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,15 +56,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.KategoriSampah
-import com.sampahkita.app.ui.common.formatJarak
+import com.sampahkita.app.ui.common.PilihBankDropdown
+import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggalPanjang
 import com.sampahkita.app.ui.common.kategoriIcon
 import com.sampahkita.app.ui.components.EmptyState
 import com.sampahkita.app.ui.components.KontenUiState
 import com.sampahkita.app.ui.components.LoadingState
+import com.sampahkita.app.ui.components.ModifierTombolStepper
 import com.sampahkita.app.ui.components.SkeletonBaris
 import com.sampahkita.app.ui.components.SkeletonKartu
 import com.sampahkita.app.ui.components.SkeletonTeks
@@ -82,6 +78,10 @@ fun KatalogScreen(
     viewModel: KatalogViewModel = viewModel(factory = KatalogViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // Nilai turunan simulasi: bagian yang membacanya hanya rekomposisi saat nilainya berubah,
+    // bukan di setiap ketikan berat.
+    val totalEstimasi by remember { derivedStateOf { uiState.dataOrNull()?.totalEstimasi ?: 0L } }
+    val adaIsian by remember { derivedStateOf { uiState.dataOrNull()?.itemTerisi?.isNotEmpty() == true } }
 
     Scaffold(
         topBar = {
@@ -121,7 +121,7 @@ fun KatalogScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item {
+                item(contentType = "judul") {
                     Text(
                         text = "Harga Sampah Hari Ini",
                         style = MaterialTheme.typography.headlineSmall,
@@ -143,17 +143,19 @@ fun KatalogScreen(
                         )
                     }
                 }
-                item {
+                item(contentType = "pilihBank") {
                     PilihBankDropdown(
                         bankList = state.bankList,
                         terpilih = state.bankTerpilih,
                         onPilih = viewModel::pilihBank,
                     )
                 }
-                items(state.kategori, key = { it.id }) { KategoriHargaItem(it) }
-                item {
+                items(state.kategori, key = { it.id }, contentType = { "harga" }) { KategoriHargaItem(it) }
+                item(contentType = "simulasi") {
                     SimulasiCard(
                         state = state,
+                        totalEstimasi = { totalEstimasi },
+                        adaIsian = { adaIsian },
                         onTambah = viewModel::tambah,
                         onKurangi = viewModel::kurangi,
                         onInput = viewModel::onInputBerat,
@@ -161,58 +163,6 @@ fun KatalogScreen(
                         onBuatTiket = { onBuatTiket(state.bankTerpilih?.id, state.itemTerisi) },
                     )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PilihBankDropdown(
-    bankList: List<BankSampah>,
-    terpilih: BankSampah?,
-    onPilih: (BankSampah) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        OutlinedCard(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Storefront, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = "Bank Sampah",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = terpilih?.nama ?: "Pilih Bank Sampah",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Pilih Bank Sampah")
-            }
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            bankList.forEach { bank ->
-                DropdownMenuItem(
-                    text = {
-                        Column {
-                            Text(bank.nama)
-                            Text(
-                                text = formatJarak(bank.jarakKm),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    },
-                    onClick = {
-                        onPilih(bank)
-                        expanded = false
-                    },
-                )
             }
         }
     }
@@ -261,6 +211,8 @@ private fun KategoriHargaItem(kategori: KategoriSampah) {
 @Composable
 private fun SimulasiCard(
     state: KatalogUiState,
+    totalEstimasi: () -> Long,
+    adaIsian: () -> Boolean,
     onTambah: (String) -> Unit,
     onKurangi: (String) -> Unit,
     onInput: (String, String) -> Unit,
@@ -287,7 +239,7 @@ private fun SimulasiCard(
                     modifier = Modifier.weight(1f),
                 )
                 // Selalu ada (hanya nonaktif) agar tata letak tidak bergeser.
-                TextButton(onClick = onReset, enabled = state.itemTerisi.isNotEmpty()) { Text("Reset") }
+                TombolReset(aktif = adaIsian, onClick = onReset)
             }
             Text(
                 text = "Masukkan perkiraan berat per kategori (langkah 0,5 kg, maks 100 kg).",
@@ -312,12 +264,7 @@ private fun SimulasiCard(
                 modifier = Modifier.padding(vertical = 12.dp),
                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.2f),
             )
-            Text(
-                text = "Estimasi pendapatan: ${formatRupiah(state.totalEstimasi)}",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-            )
+            TeksEstimasi(totalEstimasi)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                 Icon(
                     Icons.Outlined.Info,
@@ -333,16 +280,42 @@ private fun SimulasiCard(
                 )
             }
             Spacer(Modifier.height(16.dp))
-            Button(
-                onClick = onBuatTiket,
-                enabled = state.itemTerisi.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(Icons.Outlined.QrCode, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Buat Tiket Setor")
-            }
+            TombolBuatTiket(aktif = adaIsian, onClick = onBuatTiket)
         }
+    }
+}
+
+/*
+ * Tiga bagian di bawah membaca nilai turunan lewat lambda di dalam scope-nya sendiri, sehingga
+ * di-skip saat kartu simulasi rekomposisi karena berat berubah, dan hanya digambar ulang saat
+ * total/aktifnya benar-benar berubah.
+ */
+
+@Composable
+private fun TombolReset(aktif: () -> Boolean, onClick: () -> Unit) {
+    TextButton(onClick = onClick, enabled = aktif()) { Text("Reset") }
+}
+
+@Composable
+private fun TeksEstimasi(totalEstimasi: () -> Long) {
+    Text(
+        text = "Estimasi pendapatan: ${formatRupiah(totalEstimasi())}",
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSecondaryContainer,
+    )
+}
+
+@Composable
+private fun TombolBuatTiket(aktif: () -> Boolean, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        enabled = aktif(),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Icon(Icons.Outlined.QrCode, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text("Buat Tiket Setor")
     }
 }
 
@@ -374,7 +347,7 @@ private fun BeratRow(
                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.75f),
                 )
             }
-            FilledTonalIconButton(onClick = onKurangi, enabled = berat > 0.0, colors = stepperColors(), modifier = Modifier.size(36.dp)) {
+            FilledTonalIconButton(onClick = onKurangi, enabled = berat > 0.0, colors = stepperColors(), modifier = ModifierTombolStepper) {
                 Icon(Icons.Outlined.Remove, contentDescription = "Kurangi ${kategori.nama}")
             }
             OutlinedTextField(
@@ -387,18 +360,16 @@ private fun BeratRow(
                 isError = melebihiMaks,
                 textStyle = TextStyle(textAlign = TextAlign.Center),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier
-                    .width(80.dp)
-                    .padding(horizontal = 4.dp),
+                // Lebar tampil sama seperti sebelumnya (80dp dikurangi padding 2 × 4dp).
+                modifier = Modifier.width(72.dp),
             )
-            FilledTonalIconButton(onClick = onTambah, enabled = berat < MAKS_KG, colors = stepperColors(), modifier = Modifier.size(36.dp)) {
+            FilledTonalIconButton(onClick = onTambah, enabled = berat < MAKS_KG, colors = stepperColors(), modifier = ModifierTombolStepper) {
                 Icon(Icons.Outlined.Add, contentDescription = "Tambah ${kategori.nama}")
             }
             Text(
                 text = "kg",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.padding(start = 4.dp),
             )
         }
         if (melebihiMaks) {

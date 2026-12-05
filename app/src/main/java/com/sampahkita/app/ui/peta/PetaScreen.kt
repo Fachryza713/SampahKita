@@ -54,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -85,7 +86,8 @@ fun PetaScreen(
     viewModel: PetaViewModel = viewModel(factory = PetaViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val state = uiState.dataOrNull() ?: PetaUiState()
+    // Sheet detail hanya ikut rekomposisi saat Bank Sampah yang dipilih berubah, bukan saat mengetik.
+    val terpilih by remember { derivedStateOf { uiState.dataOrNull()?.terpilih } }
     val snackbarHostState = remember { SnackbarHostState() }
 
     // Jarak ke Bank Sampah dihitung di HP jika izin lokasi diberikan; tanpa izin daftar urut nama.
@@ -122,15 +124,17 @@ fun PetaScreen(
                 .padding(innerPadding),
         ) {
             val tinggiPeta = maxHeight * 0.4f
+            // Dibaca di sini (bukan di PetaScreen) agar perubahan daftar tidak ikut menyusun ulang Scaffold.
+            val state = uiState.dataOrNull() ?: PetaUiState()
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item {
+                item(contentType = "peta") {
                     PetaPlaceholder(Modifier.fillMaxWidth().height(tinggiPeta))
                 }
-                item {
+                item(contentType = "cari") {
                     OutlinedTextField(
                         value = state.query,
                         onValueChange = viewModel::onQueryChange,
@@ -151,7 +155,7 @@ fun PetaScreen(
                             .padding(horizontal = 16.dp),
                     )
                 }
-                item {
+                item(contentType = "filter") {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.padding(horizontal = 16.dp),
@@ -162,23 +166,23 @@ fun PetaScreen(
                 }
                 when (uiState) {
                     // Kartu Bank Sampah di bawah peta dan kolom pencarian.
-                    UiState.Loading -> item {
+                    UiState.Loading -> item(contentType = "status") {
                         LoadingState(contentPadding = PaddingValues(horizontal = 16.dp)) {
                             repeat(3) { SkeletonKartu(96.dp) }
                         }
                     }
-                    UiState.Empty -> item {
+                    UiState.Empty -> item(contentType = "status") {
                         EmptyState(
                             ikon = Icons.Outlined.Storefront,
                             judul = "Belum ada Bank Sampah",
                             deskripsi = "Data Bank Sampah belum diisi.",
                         )
                     }
-                    is UiState.Error -> item { ErrorState((uiState as UiState.Error).pesan, viewModel::cobaLagi) }
+                    is UiState.Error -> item(contentType = "status") { ErrorState((uiState as UiState.Error).pesan, viewModel::cobaLagi) }
                     is UiState.Success -> {
                         val hasil = state.hasil
                         if (hasil.isEmpty()) {
-                            item {
+                            item(contentType = "status") {
                                 EmptyState(
                                     ikon = Icons.Outlined.SearchOff,
                                     judul = "Bank Sampah tidak ditemukan",
@@ -187,7 +191,7 @@ fun PetaScreen(
                                 )
                             }
                         } else {
-                            items(hasil, key = { it.bank.id }) { item ->
+                            items(hasil, key = { it.bank.id }, contentType = { "bankSampah" }) { item ->
                                 BankSampahCard(
                                     item = item,
                                     onClick = { viewModel.pilih(item) },
@@ -201,7 +205,7 @@ fun PetaScreen(
         }
     }
 
-    state.terpilih?.let { item ->
+    terpilih?.let { item ->
         ModalBottomSheet(
             onDismissRequest = { viewModel.pilih(null) },
             sheetState = sheetState,

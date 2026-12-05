@@ -121,7 +121,7 @@ class PetugasTest {
     @Test
     fun simpanHargaMengubahKatalog() = runBlocking {
         val repo = FakeKategoriRepository()
-        repo.updateHarga("bs-01", "k-01", 3_000L)
+        repo.simpanHarga("bs-01", mapOf("k-01" to 3_000L))
         assertEquals(3_000L, repo.kategori("bs-01").first().first { it.id == "k-01" }.hargaPerKg)
         assertEquals(3_000L, repo.kategori(null).first().first { it.id == "k-01" }.hargaPerKg)
     }

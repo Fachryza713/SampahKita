@@ -8,12 +8,18 @@ import java.util.Locale
 
 val LocaleIndonesia: Locale = Locale.forLanguageTag("id-ID")
 
-private val angkaFormat: NumberFormat = NumberFormat.getIntegerInstance(LocaleIndonesia)
+/*
+ * Semua formatter dibuat sekali (bukan di setiap rekomposisi). DateTimeFormatter thread-safe;
+ * NumberFormat tidak, padahal formatRupiah juga dipanggil dari transaksi Firestore (thread latar),
+ * jadi dibuat sekali per thread.
+ */
+private val angkaFormat: ThreadLocal<NumberFormat> =
+    ThreadLocal.withInitial { NumberFormat.getIntegerInstance(LocaleIndonesia) }
 private val tanggalInput = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 private val tanggalOutput = DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm", LocaleIndonesia)
 
 /** 45500 → "Rp45.500". */
-fun formatRupiah(nominal: Long): String = "Rp" + angkaFormat.format(nominal)
+fun formatRupiah(nominal: Long): String = "Rp" + angkaFormat.get()!!.format(nominal)
 
 /** 12.4 → "12,4 kg". */
 fun formatKg(kg: Double): String = String.format(LocaleIndonesia, "%.1f kg", kg)

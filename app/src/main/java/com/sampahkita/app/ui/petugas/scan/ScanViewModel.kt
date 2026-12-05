@@ -1,5 +1,6 @@
 package com.sampahkita.app.ui.petugas.scan
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -62,6 +63,7 @@ private fun sudahLewat(berlakuSampai: String, sekarang: LocalDateTime): Boolean 
 fun parseBerat(teks: String): Double? =
     teks.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 && it <= MAKS_BERAT_KG }
 
+@Immutable
 sealed interface HasilScan {
     data object Kosong : HasilScan
     /** [bisaDicobaLagi]: gagal karena jaringan/server (bukan aturan tiket), tampilkan "Coba lagi". */
@@ -75,6 +77,7 @@ sealed interface HasilScan {
     data class Sukses(val kode: String, val namaNasabah: String, val totalKg: Double, val nominal: Long) : HasilScan
 }
 
+@Immutable
 data class ScanUiState(
     val kodeInput: String = "",
     val isMencari: Boolean = false,
@@ -87,23 +90,22 @@ data class ScanUiState(
 ) {
     private val ditemukan get() = hasil as? HasilScan.Ditemukan
 
-    /** kategoriId → berat aktual valid (null jika ada input tidak valid). */
-    val beratValid: Map<String, Double>?
-        get() {
-            val t = ditemukan?.tiket ?: return null
-            val hasil = t.items.associate { it.kategoriId to parseBerat(beratInput[it.kategoriId].orEmpty()) }
-            return if (hasil.values.all { it != null }) hasil.mapValues { it.value!! } else null
-        }
+    /** kategoriId → berat aktual valid (null jika ada input tidak valid). Dihitung sekali per state. */
+    val beratValid: Map<String, Double>? by lazy {
+        val t = ditemukan?.tiket ?: return@lazy null
+        val hasil = t.items.associate { it.kategoriId to parseBerat(beratInput[it.kategoriId].orEmpty()) }
+        if (hasil.values.all { it != null }) hasil.mapValues { it.value!! } else null
+    }
 
-    val total: Long
-        get() {
-            val d = ditemukan ?: return 0
-            return d.tiket.items.sumOf { item ->
-                val kg = parseBerat(beratInput[item.kategoriId].orEmpty()) ?: 0.0
-                val harga = d.kategori.firstOrNull { it.id == item.kategoriId }?.hargaPerKg ?: 0
-                kg * harga
-            }.roundToLong()
-        }
+    /** Dihitung sekali per state. */
+    val total: Long by lazy {
+        val d = ditemukan ?: return@lazy 0L
+        d.tiket.items.sumOf { item ->
+            val kg = parseBerat(beratInput[item.kategoriId].orEmpty()) ?: 0.0
+            val harga = d.kategori.firstOrNull { it.id == item.kategoriId }?.hargaPerKg ?: 0
+            kg * harga
+        }.roundToLong()
+    }
 
     val bisaKonfirmasi: Boolean get() = beratValid != null && !isMenyimpan && online
 }

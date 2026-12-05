@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -58,13 +59,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.auth.PESAN_USERNAME_DIPAKAI
+import com.sampahkita.app.ui.components.LoadingState
+import com.sampahkita.app.ui.components.SkeletonBox
+import com.sampahkita.app.ui.components.SkeletonKartu
 import com.sampahkita.app.ui.profil.inisial
 import com.sampahkita.app.ui.register.FieldTeks
 import com.sampahkita.app.ui.register.StatusUsername
 import com.sampahkita.app.ui.register.TampilHurufKecil
-import com.sampahkita.app.ui.components.LoadingState
-import com.sampahkita.app.ui.components.SkeletonBox
-import com.sampahkita.app.ui.components.SkeletonKartu
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -185,7 +186,7 @@ fun EditProfilScreen(
                 enabled = state.bisaSimpan,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
+                    .heightIn(min = 48.dp),
             ) {
                 if (state.isLoading) {
                     CircularProgressIndicator(

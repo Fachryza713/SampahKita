@@ -58,9 +58,17 @@ class FakeTransaksiRepository(
 
     // ---------- PencairanRepository ----------
 
-    override fun pengajuanSaya(nasabahId: String): Flow<List<Transaksi>> = semua.map { list ->
+    override fun pengajuanSaya(nasabahId: String, batas: Int): Flow<List<Transaksi>> = semua.map { list ->
         list.filter { it.jenis == JenisTransaksi.PENCAIRAN && it.nasabahId == nasabahId }
             .sortedByDescending { it.tanggal }
+            .take(batas)
+    }
+
+    override fun pengajuanMenunggu(nasabahId: String): Flow<List<Transaksi>> = semua.map { list ->
+        list.filter {
+            it.jenis == JenisTransaksi.PENCAIRAN && it.nasabahId == nasabahId &&
+                it.status == StatusTransaksi.MENUNGGU_VALIDASI
+        }
     }
 
     override suspend fun ajukan(nasabah: User, nominal: Long, bank: BankSampah) {
@@ -91,13 +99,14 @@ class FakeTransaksiRepository(
             }
     }
 
-    override fun daftarMenunggu(): Flow<List<Transaksi>> = semua.map { list ->
+    override fun daftarMenunggu(batas: Int): Flow<List<Transaksi>> = semua.map { list ->
         list.filter { it.jenis == JenisTransaksi.PENCAIRAN && it.status == StatusTransaksi.MENUNGGU_VALIDASI }
             .sortedBy { it.tanggal }
+            .take(batas)
     }
 
     override suspend fun setujui(transaksiId: String, petugas: User) {
-        val t = pengajuanMenunggu(transaksiId)
+        val t = cariPengajuanMenunggu(transaksiId)
         val saldo = users.getUser(t.nasabahId)?.saldo ?: 0
         if (saldo < t.nominal) throw OperasiGagalException("Saldo nasabah tidak mencukupi")
         ganti(t.copy(status = StatusTransaksi.BERHASIL, petugas = petugas.nama))
@@ -113,7 +122,7 @@ class FakeTransaksiRepository(
     }
 
     override suspend fun tolak(transaksiId: String, petugas: User, alasan: String) {
-        val t = pengajuanMenunggu(transaksiId)
+        val t = cariPengajuanMenunggu(transaksiId)
         ganti(t.copy(status = StatusTransaksi.DITOLAK, petugas = petugas.nama, alasanDitolak = alasan))
         notifikasi.tambah(
             uid = t.nasabahId,
@@ -160,7 +169,7 @@ class FakeTransaksiRepository(
         )
     }
 
-    private fun pengajuanMenunggu(id: String): Transaksi {
+    private fun cariPengajuanMenunggu(id: String): Transaksi {
         val t = semua.value.firstOrNull { it.id == id } ?: throw OperasiGagalException("Pengajuan tidak ditemukan")
         if (t.jenis != JenisTransaksi.PENCAIRAN || t.status != StatusTransaksi.MENUNGGU_VALIDASI) {
             throw OperasiGagalException("Pengajuan sudah diproses petugas lain")

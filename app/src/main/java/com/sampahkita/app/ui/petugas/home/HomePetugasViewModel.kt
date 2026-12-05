@@ -1,5 +1,6 @@
 package com.sampahkita.app.ui.petugas.home
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -9,6 +10,7 @@ import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.Role
 import com.sampahkita.app.data.model.User
+import com.sampahkita.app.data.repository.BATAS_HALAMAN
 import com.sampahkita.app.data.repository.BankSampahRepository
 import com.sampahkita.app.data.repository.NotifikasiRepository
 import com.sampahkita.app.data.repository.PencairanRepository
@@ -34,12 +36,15 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import java.time.LocalDate
 
+@Immutable
 data class HomePetugasUiState(
     val petugas: User? = null,
     val unit: BankSampah? = null,
     val stat: StatHarian = StatHarian(),
-    /** Semua pengajuan menunggu (layar menampilkan maks 3). */
+    /** Pengajuan menunggu, maks [BATAS_HALAMAN] terlama (layar menampilkan maks 3). */
     val pengajuan: List<PengajuanItem> = emptyList(),
+    /** true jika mungkin ada lebih dari [pengajuan] (batas halaman tercapai). */
+    val pengajuanTerpotong: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -72,6 +77,7 @@ class HomePetugasViewModel(
                     unit = bankList.firstOrNull { it.id == unitId },
                     stat = statHarian(setoran, unitId, hariIni),
                     pengajuan = pengajuanMenunggu(menunggu, bankList),
+                    pengajuanTerpotong = menunggu.size >= BATAS_HALAMAN,
                 )
             }
         }

@@ -7,8 +7,8 @@ import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.toObject
 import com.google.firebase.firestore.toObjects
 import com.sampahkita.app.data.model.Notifikasi
+import com.sampahkita.app.data.remote.dto.NotifikasiDto
 import com.sampahkita.app.data.repository.BATAS_HITUNG_BELUM_DIBACA
-import com.sampahkita.app.data.repository.BATAS_NOTIFIKASI
 import com.sampahkita.app.data.repository.NotifikasiRepository
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -30,8 +30,8 @@ class FirestoreNotifikasiRepository(private val db: FirebaseFirestore) : Notifik
     private fun terbaru(uid: String, batas: Long) =
         koleksi(uid).orderBy(Field.CREATED_AT, Query.Direction.DESCENDING).limit(batas)
 
-    override fun notifikasi(uid: String): Flow<List<Notifikasi>> =
-        terbaru(uid, BATAS_NOTIFIKASI.toLong()).snapshotFlow()
+    override fun notifikasi(uid: String, batas: Int): Flow<List<Notifikasi>> =
+        terbaru(uid, batas.toLong()).snapshotFlow()
             .map { snapshot -> snapshot.toObjects<NotifikasiDto>().map { it.toDomain() } }
 
     override fun jumlahBelumDibaca(uid: String): Flow<Int> =

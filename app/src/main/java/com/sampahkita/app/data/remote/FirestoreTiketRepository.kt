@@ -14,6 +14,13 @@ import com.sampahkita.app.data.model.StatusTiket
 import com.sampahkita.app.data.model.TiketSetor
 import com.sampahkita.app.data.model.TipeNotifikasi
 import com.sampahkita.app.data.model.User
+import com.sampahkita.app.data.remote.dto.HargaDto
+import com.sampahkita.app.data.remote.dto.ItemTiketDto
+import com.sampahkita.app.data.remote.dto.NotifikasiDto
+import com.sampahkita.app.data.remote.dto.StatusTransaksiFirestore
+import com.sampahkita.app.data.remote.dto.TiketDto
+import com.sampahkita.app.data.remote.dto.TransaksiDto
+import com.sampahkita.app.data.remote.dto.UserDto
 import com.sampahkita.app.data.repository.MASA_BERLAKU_TIKET_JAM
 import com.sampahkita.app.data.repository.OperasiGagalException
 import com.sampahkita.app.data.repository.POLA_KODE_TIKET

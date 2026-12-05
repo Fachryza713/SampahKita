@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -42,7 +43,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -68,9 +68,11 @@ import com.sampahkita.app.ui.common.formatTanggal
 import com.sampahkita.app.ui.components.EmptyState
 import com.sampahkita.app.ui.components.KontenUiState
 import com.sampahkita.app.ui.components.LoadingState
+import com.sampahkita.app.ui.components.MuatLagiSaatDekatAkhir
 import com.sampahkita.app.ui.components.SkeletonBaris
 import com.sampahkita.app.ui.components.SkeletonKartu
 import com.sampahkita.app.ui.components.SkeletonTeks
+import com.sampahkita.app.ui.components.TIPE_MUAT_LAGI
 import com.sampahkita.app.ui.components.TombolAksi
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -133,7 +135,9 @@ fun TabunganScreen(
         }
     }
 
-    uiState.dataOrNull()?.let { state ->
+    // Layar ini hanya ikut rekomposisi saat detail dibuka/ditutup, bukan setiap uiState berubah.
+    val stateDetail by remember { derivedStateOf { uiState.dataOrNull()?.takeIf { it.terpilih != null } } }
+    stateDetail?.let { state ->
         state.terpilih?.let { t ->
             ModalBottomSheet(
                 onDismissRequest = { viewModel.pilihTransaksi(null) },
@@ -154,16 +158,7 @@ private fun DaftarTransaksi(
     onPilih: (Transaksi) -> Unit,
 ) {
     val listState = rememberLazyListState()
-    val dekatAkhir by remember {
-        derivedStateOf {
-            val info = listState.layoutInfo
-            val terakhir = info.visibleItemsInfo.lastOrNull()?.index ?: 0
-            info.totalItemsCount > 0 && terakhir >= info.totalItemsCount - 5
-        }
-    }
-    LaunchedEffect(dekatAkhir, bisaMuatLagi) {
-        if (dekatAkhir && bisaMuatLagi) onMuatLagi()
-    }
+    MuatLagiSaatDekatAkhir(listState, bisaMuatLagi, onMuatLagi)
 
     LazyColumn(
         state = listState,
@@ -172,14 +167,14 @@ private fun DaftarTransaksi(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         kelompok.forEach { grup ->
-            item(key = grup.bulan.toString()) { HeaderBulan(grup.bulan) }
-            items(grup.transaksi, key = { it.id }) { t ->
+            item(key = grup.bulan.toString(), contentType = "bulan") { HeaderBulan(grup.bulan) }
+            items(grup.transaksi, key = { it.id }, contentType = { "transaksi" }) { t ->
                 TransaksiRow(t, onClick = { onPilih(t) })
             }
         }
         if (bisaMuatLagi) {
             // Halaman berikutnya sedang dimuat: baris skeleton, bukan spinner.
-            item(key = "muatLagi") { SkeletonBaris() }
+            item(key = "muatLagi", contentType = TIPE_MUAT_LAGI) { SkeletonBaris() }
         }
     }
 }
@@ -382,7 +377,7 @@ private fun DetailTransaksi(t: Transaksi, state: TabunganUiState) {
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.End,
-                                modifier = Modifier.width(96.dp),
+                                modifier = Modifier.widthIn(min = 96.dp),
                             )
                         }
                     }

@@ -10,8 +10,6 @@ import kotlinx.coroutines.flow.Flow
 interface UserRepository {
     fun user(id: String): Flow<User?>
 
-    suspend fun getUser(id: String): User?
-
     /**
      * Simpan nama dan no. HP (sudah divalidasi & dinormalisasi). Jika [usernameBaru] tidak null,
      * username ikut diganti dalam satu transaksi: klaim `usernames/{baru}`, lepas `usernames/{lama}`.

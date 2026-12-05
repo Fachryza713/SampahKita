@@ -7,6 +7,7 @@ import com.google.firebase.firestore.toObject
 import com.google.firebase.firestore.toObjects
 import com.sampahkita.app.data.model.JenisTransaksi
 import com.sampahkita.app.data.model.Transaksi
+import com.sampahkita.app.data.remote.dto.TransaksiDto
 import com.sampahkita.app.data.repository.TransaksiRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map

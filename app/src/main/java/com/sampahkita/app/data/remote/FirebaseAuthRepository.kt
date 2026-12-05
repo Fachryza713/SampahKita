@@ -21,6 +21,9 @@ import com.sampahkita.app.data.auth.PESAN_USERNAME_DIPAKAI
 import com.sampahkita.app.data.model.Role
 import com.sampahkita.app.data.model.TipeNotifikasi
 import com.sampahkita.app.data.model.User
+import com.sampahkita.app.data.remote.dto.NotifikasiDto
+import com.sampahkita.app.data.remote.dto.UserDto
+import com.sampahkita.app.data.remote.dto.UsernameDto
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose

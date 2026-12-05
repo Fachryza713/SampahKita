@@ -1,5 +1,6 @@
 package com.sampahkita.app.ui.petugas.katalog
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -47,6 +48,7 @@ fun validasiHarga(teks: String): String? {
     }
 }
 
+@Immutable
 data class KelolaKatalogUiState(
     val unit: BankSampah? = null,
     /** Harga tersimpan saat ini. */

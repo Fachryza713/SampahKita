@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,6 +41,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -66,7 +68,12 @@ import com.sampahkita.app.ui.components.SkeletonTeks
 @Composable
 fun KelolaKatalogScreen(viewModel: KelolaKatalogViewModel = viewModel(factory = KelolaKatalogViewModel.Factory)) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val state = uiState.dataOrNull() ?: KelolaKatalogUiState()
+    // Tombol simpan & dialog hanya rekomposisi saat nilai yang dibacanya berubah.
+    val bisaSimpan by remember {
+        derivedStateOf { uiState.dataOrNull()?.let { it.adaPerubahan && !it.isMenyimpan } == true }
+    }
+    val isMenyimpan by remember { derivedStateOf { uiState.dataOrNull()?.isMenyimpan == true } }
+    val stateDialog by remember { derivedStateOf { uiState.dataOrNull()?.takeIf { it.sedangDiedit != null } } }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) { viewModel.pesan.collect { snackbarHostState.showSnackbar(it) } }
@@ -78,10 +85,10 @@ fun KelolaKatalogScreen(viewModel: KelolaKatalogViewModel = viewModel(factory = 
             Box(Modifier.padding(16.dp)) {
                 Button(
                     onClick = viewModel::simpan,
-                    enabled = state.adaPerubahan && !state.isMenyimpan,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    enabled = bisaSimpan,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
-                    if (state.isMenyimpan) {
+                    if (isMenyimpan) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
                     } else {
                         Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -115,7 +122,7 @@ fun KelolaKatalogScreen(viewModel: KelolaKatalogViewModel = viewModel(factory = 
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                item {
+                item(contentType = "judul") {
                     Text(
                         text = state.unit?.nama ?: "",
                         style = MaterialTheme.typography.titleMedium,
@@ -138,7 +145,7 @@ fun KelolaKatalogScreen(viewModel: KelolaKatalogViewModel = viewModel(factory = 
                     }
                     Spacer(Modifier.height(4.dp))
                 }
-                items(state.kategori, key = { it.id }) { k ->
+                items(state.kategori, key = { it.id }, contentType = { "harga" }) { k ->
                     HargaItem(
                         kategori = k,
                         hargaBaru = state.draft[k.id]?.takeIf { it != k.hargaPerKg },
@@ -149,6 +156,7 @@ fun KelolaKatalogScreen(viewModel: KelolaKatalogViewModel = viewModel(factory = 
         }
     }
 
+    val state = stateDialog ?: return
     state.sedangDiedit?.let { k ->
         val error = state.errorInput
         AlertDialog(

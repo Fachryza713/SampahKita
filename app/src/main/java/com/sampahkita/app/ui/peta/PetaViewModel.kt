@@ -1,5 +1,6 @@
 package com.sampahkita.app.ui.peta
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -24,8 +25,10 @@ import kotlinx.coroutines.flow.update
 import java.time.LocalTime
 
 /** Bank Sampah beserta status buka saat ini. */
+@Immutable
 data class BankSampahItem(val bank: BankSampah, val isBuka: Boolean)
 
+@Immutable
 data class PetaUiState(
     val query: String = "",
     /** Urutkan dari yang terdekat (jika mati, atau lokasi HP belum ada: urut nama A–Z). */
@@ -34,17 +37,16 @@ data class PetaUiState(
     val semua: List<BankSampahItem> = emptyList(),
     val terpilih: BankSampahItem? = null,
 ) {
-    /** Daftar setelah pencarian dan filter diterapkan. */
-    val hasil: List<BankSampahItem>
-        get() {
-            val q = query.trim()
-            return semua
-                .filter { q.isEmpty() || it.bank.nama.contains(q, true) || it.bank.alamat.contains(q, true) }
-                .filter { !filterBukaSekarang || it.isBuka }
-                .let { list ->
-                    if (filterTerdekat) list.sortedBy { it.bank.jarakKm } else list.sortedBy { it.bank.nama }
-                }
-        }
+    /** Daftar setelah pencarian dan filter diterapkan (dihitung sekali per state). */
+    val hasil: List<BankSampahItem> by lazy {
+        val q = query.trim()
+        semua
+            .filter { q.isEmpty() || it.bank.nama.contains(q, true) || it.bank.alamat.contains(q, true) }
+            .filter { !filterBukaSekarang || it.isBuka }
+            .let { list ->
+                if (filterTerdekat) list.sortedBy { it.bank.jarakKm } else list.sortedBy { it.bank.nama }
+            }
+    }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

@@ -8,6 +8,11 @@ import com.sampahkita.app.data.model.Role
 import com.sampahkita.app.data.model.StatusTiket
 import com.sampahkita.app.data.model.StatusTransaksi
 import com.sampahkita.app.data.model.isBukaPada
+import com.sampahkita.app.data.remote.dto.ItemTiketDto
+import com.sampahkita.app.data.remote.dto.StatusTransaksiFirestore
+import com.sampahkita.app.data.remote.dto.TiketDto
+import com.sampahkita.app.data.remote.dto.TransaksiDto
+import com.sampahkita.app.data.remote.dto.UserDto
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals

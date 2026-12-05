@@ -1,11 +1,13 @@
 package com.sampahkita.app.ui.common
 
 import android.util.Log
+import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
 /** Kondisi data satu layar. */
+@Immutable
 sealed interface UiState<out T> {
     data object Loading : UiState<Nothing>
     data class Success<out T>(val data: T) : UiState<T>

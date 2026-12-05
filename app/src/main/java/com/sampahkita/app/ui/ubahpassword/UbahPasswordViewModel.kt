@@ -1,5 +1,6 @@
 package com.sampahkita.app.ui.ubahpassword
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -8,11 +9,11 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.auth.PESAN_PASSWORD_LAMA_SALAH
 import com.sampahkita.app.di.appContainer
+import com.sampahkita.app.ui.common.toPesanIndonesia
 import com.sampahkita.app.ui.register.KekuatanPassword
 import com.sampahkita.app.ui.register.kekuatanPassword
 import com.sampahkita.app.ui.register.validasiKonfirmasi
 import com.sampahkita.app.ui.register.validasiPassword
-import com.sampahkita.app.ui.common.toPesanIndonesia
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +27,7 @@ const val PESAN_PASSWORD_DIUBAH = "Password berhasil diubah"
 
 enum class FieldPassword { LAMA, BARU, KONFIRMASI }
 
+@Immutable
 data class UbahPasswordUiState(
     val passwordLama: String = "",
     val passwordBaru: String = "",

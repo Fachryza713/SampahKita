@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -42,6 +44,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -62,9 +65,11 @@ import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
 import com.sampahkita.app.ui.components.KontenUiState
 import com.sampahkita.app.ui.components.LoadingState
+import com.sampahkita.app.ui.components.MuatLagiSaatDekatAkhir
 import com.sampahkita.app.ui.components.PesanButuhKoneksi
 import com.sampahkita.app.ui.components.SkeletonBaris
 import com.sampahkita.app.ui.components.SkeletonKartu
+import com.sampahkita.app.ui.components.TIPE_MUAT_LAGI
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -108,13 +113,17 @@ fun PencairanScreen(
                 }
             },
         ) { state ->
+            val listState = rememberLazyListState()
+            MuatLagiSaatDekatAkhir(listState, state.bisaMuatLagi, viewModel::muatLagi)
+
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 // Saldo tersedia
-                item {
+                item(contentType = "saldo") {
                     Card(
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -139,7 +148,7 @@ fun PencairanScreen(
                 }
 
                 // Nominal
-                item {
+                item(contentType = "nominal") {
                     Text(
                         text = "Nominal pencairan",
                         style = MaterialTheme.typography.titleSmall,
@@ -190,7 +199,7 @@ fun PencairanScreen(
                 }
 
                 // Bank
-                item {
+                item(contentType = "pilihBank") {
                     PilihBankDropdown(
                         bankList = state.bankList,
                         terpilih = state.bankTerpilih,
@@ -200,7 +209,7 @@ fun PencairanScreen(
                 }
 
                 // Catatan + tombol
-                item {
+                item(contentType = "tombol") {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
@@ -224,7 +233,7 @@ fun PencairanScreen(
                             viewModel.mintaKonfirmasi()
                         },
                         enabled = !state.isMengirim && state.online,
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
                         if (state.isMengirim) {
                             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
@@ -238,7 +247,7 @@ fun PencairanScreen(
                 }
 
                 // Riwayat pengajuan
-                item {
+                item(contentType = "judul") {
                     Text(
                         text = "Pengajuan sebelumnya",
                         style = MaterialTheme.typography.titleSmall,
@@ -248,7 +257,7 @@ fun PencairanScreen(
                     )
                 }
                 if (state.pengajuan.isEmpty()) {
-                    item {
+                    item(contentType = "kosong") {
                         Text(
                             text = "Belum ada pengajuan pencairan.",
                             style = MaterialTheme.typography.bodyMedium,
@@ -256,14 +265,19 @@ fun PencairanScreen(
                         )
                     }
                 } else {
-                    items(state.pengajuan, key = { it.id }) { PengajuanRow(it) }
+                    items(state.pengajuan, key = { it.id }, contentType = { "pengajuan" }) { PengajuanRow(it) }
+                }
+                if (state.bisaMuatLagi) {
+                    // Halaman berikutnya sedang dimuat: baris skeleton, bukan spinner.
+                    item(key = "muatLagi", contentType = TIPE_MUAT_LAGI) { SkeletonBaris() }
                 }
             }
         }
     }
 
-    val state = uiState.dataOrNull() ?: return
-    if (state.konfirmasi) {
+    // Layar ini hanya ikut rekomposisi saat dialog dibuka/ditutup, bukan setiap uiState berubah.
+    val stateDialog by remember { derivedStateOf { uiState.dataOrNull()?.takeIf { it.konfirmasi } } }
+    stateDialog?.let { state ->
         AlertDialog(
             onDismissRequest = viewModel::batalKonfirmasi,
             icon = { Icon(Icons.Outlined.Payments, contentDescription = null) },

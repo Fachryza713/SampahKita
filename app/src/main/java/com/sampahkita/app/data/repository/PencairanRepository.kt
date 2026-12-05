@@ -11,8 +11,14 @@ fun isiNotifPengajuan(namaNasabah: String, nominal: Long, namaBank: String): Str
     "$namaNasabah mengajukan pencairan ${formatRupiah(nominal)} di $namaBank."
 
 interface PencairanRepository {
-    /** Nasabah: semua pengajuan pencairan miliknya, terbaru dulu (real-time). */
-    fun pengajuanSaya(nasabahId: String): Flow<List<Transaksi>>
+    /** Nasabah: pengajuan pencairan miliknya, terbaru dulu, maksimal [batas] (real-time). */
+    fun pengajuanSaya(nasabahId: String, batas: Int = BATAS_HALAMAN): Flow<List<Transaksi>>
+
+    /**
+     * Nasabah: semua pengajuan miliknya yang masih menunggu validasi (real-time), terpisah dari
+     * [pengajuanSaya] agar saldo tersedia tetap benar walau riwayatnya dibatasi per halaman.
+     */
+    fun pengajuanMenunggu(nasabahId: String): Flow<List<Transaksi>>
 
     /**
      * Nasabah: buat transaksi PENCAIRAN berstatus menunggu validasi, sekaligus notifikasi ke
@@ -21,8 +27,8 @@ interface PencairanRepository {
      */
     suspend fun ajukan(nasabah: User, nominal: Long, bank: BankSampah)
 
-    /** Petugas: semua pengajuan yang menunggu validasi, yang paling lama di atas (real-time). */
-    fun daftarMenunggu(): Flow<List<Transaksi>>
+    /** Petugas: pengajuan yang menunggu validasi, yang paling lama di atas, maksimal [batas] (real-time). */
+    fun daftarMenunggu(batas: Int = BATAS_HALAMAN): Flow<List<Transaksi>>
 
     /**
      * Petugas: setujui dalam satu transaksi (saldo nasabah berkurang + notifikasi).

@@ -5,6 +5,8 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.toObject
 import com.sampahkita.app.data.auth.PESAN_USERNAME_DIPAKAI
 import com.sampahkita.app.data.model.User
+import com.sampahkita.app.data.remote.dto.UserDto
+import com.sampahkita.app.data.remote.dto.UsernameDto
 import com.sampahkita.app.data.repository.OperasiGagalException
 import com.sampahkita.app.data.repository.UserRepository
 import kotlinx.coroutines.flow.Flow
@@ -16,9 +18,6 @@ class FirestoreUserRepository(private val db: FirebaseFirestore) : UserRepositor
     override fun user(id: String): Flow<User?> =
         db.collection(FirestorePaths.USERS).document(id).snapshotFlow()
             .map { it.toObject<UserDto>()?.toDomain() }
-
-    override suspend fun getUser(id: String): User? =
-        db.collection(FirestorePaths.USERS).document(id).get().await().toObject<UserDto>()?.toDomain()
 
     override suspend fun ubahProfil(uid: String, nama: String, noHp: String, usernameBaru: String?) {
         val userRef = db.collection(FirestorePaths.USERS).document(uid)

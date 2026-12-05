@@ -28,7 +28,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -63,7 +65,11 @@ fun HomePetugasScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val jumlahBelumDibaca by viewModel.jumlahBelumDibaca.collectAsStateWithLifecycle()
-    val judul = uiState.dataOrNull()
+    // Judul TopAppBar hanya rekomposisi saat nama/unit berubah, bukan setiap statistik berubah.
+    val namaPetugas by remember {
+        derivedStateOf { uiState.dataOrNull()?.petugas?.nama?.substringBefore(' ') ?: "Petugas" }
+    }
+    val namaUnit by remember { derivedStateOf { uiState.dataOrNull()?.unit?.nama ?: "Unit Bank Sampah" } }
 
     Scaffold(
         topBar = {
@@ -71,7 +77,7 @@ fun HomePetugasScreen(
                 title = {
                     Column {
                         Text(
-                            text = "Halo, ${judul?.petugas?.nama?.substringBefore(' ') ?: "Petugas"} 👋",
+                            text = "Halo, $namaPetugas 👋",
                             style = MaterialTheme.typography.titleLarge,
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -83,7 +89,7 @@ fun HomePetugasScreen(
                             )
                             Spacer(Modifier.width(4.dp))
                             Text(
-                                text = judul?.unit?.nama ?: "Unit Bank Sampah",
+                                text = namaUnit,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -118,7 +124,7 @@ fun HomePetugasScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item {
+                item(contentType = "statistik") {
                     Card(
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -136,7 +142,7 @@ fun HomePetugasScreen(
                         }
                     }
                 }
-                item {
+                item(contentType = "scan") {
                     Button(
                         onClick = onScan,
                         contentPadding = PaddingValues(vertical = 20.dp),
@@ -147,7 +153,7 @@ fun HomePetugasScreen(
                         Text("Scan QR Nasabah", style = MaterialTheme.typography.titleMedium)
                     }
                 }
-                item {
+                item(contentType = "judul") {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                         Text(
                             text = "Pencairan menunggu validasi",
@@ -160,7 +166,7 @@ fun HomePetugasScreen(
                     }
                 }
                 if (state.pengajuan.isEmpty()) {
-                    item {
+                    item(contentType = "kosong") {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 Icons.Outlined.CheckCircle,
@@ -176,13 +182,19 @@ fun HomePetugasScreen(
                         }
                     }
                 } else {
-                    items(state.pengajuan.take(MAKS_PENGAJUAN_DI_BERANDA), key = { it.transaksi.id }) {
+                    items(
+                        state.pengajuan.take(MAKS_PENGAJUAN_DI_BERANDA),
+                        key = { it.transaksi.id },
+                        contentType = { "pengajuan" },
+                    ) {
                         PengajuanRingkas(it)
                     }
                     if (state.pengajuan.size > MAKS_PENGAJUAN_DI_BERANDA) {
-                        item {
+                        item(contentType = "lainnya") {
+                            val sisa = state.pengajuan.size - MAKS_PENGAJUAN_DI_BERANDA
                             Text(
-                                text = "+${state.pengajuan.size - MAKS_PENGAJUAN_DI_BERANDA} pengajuan lainnya",
+                                // Daftar dibatasi satu halaman: "47+" jika masih ada yang belum dimuat.
+                                text = if (state.pengajuanTerpotong) "$sisa+ pengajuan lainnya" else "+$sisa pengajuan lainnya",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

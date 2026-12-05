@@ -20,7 +20,7 @@ class FakeUserRepository : UserRepository {
 
     override fun user(id: String): Flow<User?> = users.map { it[id] }
 
-    override suspend fun getUser(id: String): User? = users.value[id]
+    suspend fun getUser(id: String): User? = users.value[id]
 
     override suspend fun ubahProfil(uid: String, nama: String, noHp: String, usernameBaru: String?) {
         val baru = usernameBaru?.lowercase()

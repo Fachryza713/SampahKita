@@ -28,7 +28,8 @@ class PencairanTest {
         val repo = FakeTransaksiRepository(sekarang = { LocalDateTime.of(2026, 11, 20, 23, 30) })
         repo.ajukan(DummyData.nasabah, 25_000, DummyData.bankSampah.first())
         val pencairan = repo.pengajuanSaya(DummyData.nasabah.id).first()
-        val state = PencairanUiState(saldo = 45_500, pengajuan = pencairan)
+        val menunggu = repo.pengajuanMenunggu(DummyData.nasabah.id).first()
+        val state = PencairanUiState(saldo = 45_500, pengajuan = pencairan, menunggu = menunggu)
 
         assertEquals(StatusTransaksi.MENUNGGU_VALIDASI, pencairan.first().status) // terbaru di atas
         assertEquals(25_000L, state.sedangDiajukan)

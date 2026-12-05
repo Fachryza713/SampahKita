@@ -13,6 +13,14 @@ import com.sampahkita.app.data.model.TiketSetor
 import com.sampahkita.app.data.model.TipeNotifikasi
 import com.sampahkita.app.data.model.Transaksi
 import com.sampahkita.app.data.model.User
+import com.sampahkita.app.data.remote.dto.BankSampahDto
+import com.sampahkita.app.data.remote.dto.ItemTiketDto
+import com.sampahkita.app.data.remote.dto.KategoriDto
+import com.sampahkita.app.data.remote.dto.NotifikasiDto
+import com.sampahkita.app.data.remote.dto.StatusTransaksiFirestore
+import com.sampahkita.app.data.remote.dto.TiketDto
+import com.sampahkita.app.data.remote.dto.TransaksiDto
+import com.sampahkita.app.data.remote.dto.UserDto
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId

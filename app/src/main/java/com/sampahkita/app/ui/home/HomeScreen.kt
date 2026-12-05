@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,7 +48,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -91,7 +94,10 @@ fun HomeScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val jumlahBelumDibaca by viewModel.jumlahBelumDibaca.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
-    val user = uiState.dataOrNull()?.user
+    // Dibaca di judul TopAppBar saja: berubah hanya saat nama berganti, bukan setiap uiState berubah.
+    val salam by remember {
+        derivedStateOf { uiState.dataOrNull()?.user?.let { "Halo, ${it.namaDepan()} 👋" } ?: "Halo 👋" }
+    }
 
     Scaffold(
         topBar = {
@@ -99,7 +105,7 @@ fun HomeScreen(
                 title = {
                     Column {
                         Text(
-                            text = user?.let { "Halo, ${it.namaDepan()} 👋" } ?: "Halo 👋",
+                            text = salam,
                             style = MaterialTheme.typography.titleLarge,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -145,7 +151,7 @@ private fun HomeContent(state: HomeUiState, onNavigate: (Screen) -> Unit) {
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        item {
+        item(contentType = "saldo") {
             SaldoCard(
                 saldo = state.user?.saldo ?: 0,
                 totalKg = state.user?.totalKg ?: 0.0,
@@ -155,7 +161,7 @@ private fun HomeContent(state: HomeUiState, onNavigate: (Screen) -> Unit) {
             )
         }
         state.tiketAktif?.let { tiket ->
-            item(key = "tiketAktif") {
+            item(key = "tiketAktif", contentType = "tiketAktif") {
                 TiketAktifCard(
                     tiket = tiket,
                     namaBank = state.namaBank(tiket.bankSampahId),
@@ -164,10 +170,10 @@ private fun HomeContent(state: HomeUiState, onNavigate: (Screen) -> Unit) {
                 )
             }
         }
-        item {
+        item(contentType = "aksiCepat") {
             AksiCepat(onNavigate = onNavigate, modifier = Modifier.padding(horizontal = 16.dp))
         }
-        item {
+        item(contentType = "hargaHariIni") {
             SectionHeader(judul = "Harga Hari Ini", onLihatSemua = { onNavigate(Screen.Katalog) })
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
@@ -177,7 +183,7 @@ private fun HomeContent(state: HomeUiState, onNavigate: (Screen) -> Unit) {
             }
         }
         state.bankTerdekat?.let { bank ->
-            item {
+            item(contentType = "bankTerdekat") {
                 SectionHeader(judul = "Bank Sampah Terdekat")
                 BankTerdekatCard(
                     bank = bank,
@@ -186,11 +192,11 @@ private fun HomeContent(state: HomeUiState, onNavigate: (Screen) -> Unit) {
                 )
             }
         }
-        item {
+        item(contentType = "judul") {
             SectionHeader(judul = "Aktivitas Terakhir", onLihatSemua = { onNavigate(Screen.Tabungan) })
         }
         if (state.transaksiTerakhir.isEmpty()) {
-            item {
+            item(contentType = "kosong") {
                 Text(
                     text = "Belum ada aktivitas.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -199,7 +205,7 @@ private fun HomeContent(state: HomeUiState, onNavigate: (Screen) -> Unit) {
                 )
             }
         } else {
-            items(state.transaksiTerakhir, key = { it.id }) { transaksi ->
+            items(state.transaksiTerakhir, key = { it.id }, contentType = { "transaksi" }) { transaksi ->
                 TransaksiItem(transaksi, modifier = Modifier.padding(horizontal = 16.dp))
             }
         }
@@ -389,7 +395,7 @@ private fun SectionHeader(judul: String, onLihatSemua: (() -> Unit)? = null) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 16.dp, end = 4.dp)
-            .height(40.dp),
+            .heightIn(min = 40.dp),
     ) {
         Text(
             text = judul,

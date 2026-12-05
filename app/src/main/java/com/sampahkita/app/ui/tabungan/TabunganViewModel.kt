@@ -1,6 +1,7 @@
 package com.sampahkita.app.ui.tabungan
 
 import android.util.Log
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -48,8 +49,10 @@ enum class FilterTabungan(val label: String) {
 }
 
 /** Satu kelompok bulan, mis. "2026-11" berisi transaksi November 2026. */
+@Immutable
 data class KelompokBulan(val bulan: YearMonth, val transaksi: List<Transaksi>)
 
+@Immutable
 data class TabunganUiState(
     val user: User? = null,
     val semua: List<Transaksi> = emptyList(),
@@ -61,8 +64,9 @@ data class TabunganUiState(
     /** true jika mungkin masih ada transaksi lama yang belum dimuat. */
     val bisaMuatLagi: Boolean = false,
 ) {
-    val kelompok: List<KelompokBulan>
-        get() = kelompokkanPerBulan(
+    /** Dihitung sekali per state (urut + kelompok per bulan), sekalipun dibaca berkali-kali. */
+    val kelompok: List<KelompokBulan> by lazy {
+        kelompokkanPerBulan(
             semua.filter {
                 when (filter) {
                     FilterTabungan.SEMUA -> true
@@ -71,9 +75,9 @@ data class TabunganUiState(
                 }
             },
         )
+    }
 
-    val setoranBulanIni: Int
-        get() = jumlahSetoranBulan(semua, bulanIni)
+    val setoranBulanIni: Int by lazy { jumlahSetoranBulan(semua, bulanIni) }
 
     fun kategoriById(id: String) = kategori.firstOrNull { it.id == id }
 

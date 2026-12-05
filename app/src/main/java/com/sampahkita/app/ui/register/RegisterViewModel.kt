@@ -1,5 +1,6 @@
 package com.sampahkita.app.ui.register
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -22,6 +23,7 @@ import kotlinx.coroutines.launch
 
 enum class FieldDaftar { NAMA, USERNAME, EMAIL, NO_HP, PASSWORD, KONFIRMASI }
 
+@Immutable
 sealed interface StatusUsername {
     /** Belum dicek (kosong, format salah, atau sedang diketik). */
     data object BelumDicek : StatusUsername
@@ -31,6 +33,7 @@ sealed interface StatusUsername {
     data class GagalCek(val pesan: String) : StatusUsername
 }
 
+@Immutable
 data class RegisterUiState(
     val nama: String = "",
     /** Persis seperti yang diketik (ditampilkan huruf kecil); pakai [usernameNormal] untuk logika. */

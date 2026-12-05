@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -112,7 +113,7 @@ fun ScanScreen(viewModel: ScanViewModel = viewModel(factory = ScanViewModel.Fact
                                 viewModel.cari()
                             },
                             enabled = !state.isMencari,
-                            modifier = Modifier.height(56.dp).padding(top = 6.dp),
+                            modifier = Modifier.heightIn(min = 56.dp).padding(top = 6.dp),
                         ) {
                             if (state.isMencari) {
                                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
@@ -302,7 +303,7 @@ private fun FormTimbangan(
             Button(
                 onClick = onKonfirmasi,
                 enabled = state.bisaKonfirmasi,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {
                 if (state.isMenyimpan) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalContentColor.current)

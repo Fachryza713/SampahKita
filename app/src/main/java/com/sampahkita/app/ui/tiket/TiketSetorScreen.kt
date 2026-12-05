@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -54,6 +56,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,6 +83,7 @@ import com.sampahkita.app.ui.common.kategoriIcon
 import com.sampahkita.app.ui.components.EmptyState
 import com.sampahkita.app.ui.components.KontenUiState
 import com.sampahkita.app.ui.components.LoadingState
+import com.sampahkita.app.ui.components.ModifierTombolStepper
 import com.sampahkita.app.ui.components.SkeletonBox
 import com.sampahkita.app.ui.components.SkeletonKartu
 import kotlin.math.roundToLong
@@ -91,7 +95,10 @@ fun TiketSetorScreen(
     viewModel: TiketSetorViewModel = viewModel(factory = TiketSetorViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val tiket = uiState.dataOrNull()?.tiketAktif
+    // Judul hanya berubah saat berpindah langkah, bukan setiap isian form berubah.
+    val judul by remember {
+        derivedStateOf { if (uiState.dataOrNull()?.tiketAktif == null) "Setor Sampah" else "Drop-Off Pass" }
+    }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) {
@@ -100,7 +107,7 @@ fun TiketSetorScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text(if (tiket == null) "Setor Sampah" else "Drop-Off Pass") })
+            TopAppBar(title = { Text(judul) })
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
@@ -222,19 +229,21 @@ private fun FormTiket(
                             FilledTonalIconButton(
                                 onClick = { onKurangi(k.id) },
                                 enabled = berat > TiketSetorViewModel.MIN_KG,
-                                modifier = Modifier.size(36.dp),
+                                modifier = ModifierTombolStepper,
                             ) { Icon(Icons.Outlined.Remove, contentDescription = "Kurangi ${k.nama}") }
                             Text(
                                 text = formatKg(berat),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center,
-                                modifier = Modifier.width(72.dp),
+                                // 60dp + ruang sentuh tombol (2 × 6dp) = lebar 72dp semula; melebar
+                                // sendiri jika font sistem diperbesar agar "100,0 kg" tidak terpotong.
+                                modifier = Modifier.widthIn(min = 60.dp),
                             )
                             FilledTonalIconButton(
                                 onClick = { onTambah(k.id) },
                                 enabled = berat < TiketSetorViewModel.MAX_KG,
-                                modifier = Modifier.size(36.dp),
+                                modifier = ModifierTombolStepper,
                             ) { Icon(Icons.Outlined.Add, contentDescription = "Tambah ${k.nama}") }
                         }
                     }
@@ -273,7 +282,7 @@ private fun FormTiket(
         Button(
             onClick = onBuatTiket,
             enabled = state.bisaBuatTiket,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) {
             if (state.isMembuat) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
@@ -437,7 +446,7 @@ private fun DropOffPass(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.End,
-                            modifier = Modifier.width(96.dp),
+                            modifier = Modifier.widthIn(min = 96.dp),
                         )
                     }
                 }

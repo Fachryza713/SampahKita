@@ -1,5 +1,6 @@
 package com.sampahkita.app.ui.editprofil
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -36,6 +37,7 @@ const val PESAN_PROFIL_DIPERBARUI = "Profil berhasil diperbarui"
 
 enum class FieldEdit { NAMA, USERNAME, NO_HP }
 
+@Immutable
 data class EditProfilUiState(
     /** Profil saat halaman dibuka; null selama belum terbaca. */
     val awal: User? = null,

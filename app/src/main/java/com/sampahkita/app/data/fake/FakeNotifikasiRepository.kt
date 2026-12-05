@@ -3,7 +3,6 @@ package com.sampahkita.app.data.fake
 import com.sampahkita.app.data.model.Notifikasi
 import com.sampahkita.app.data.model.TipeNotifikasi
 import com.sampahkita.app.data.repository.BATAS_HITUNG_BELUM_DIBACA
-import com.sampahkita.app.data.repository.BATAS_NOTIFIKASI
 import com.sampahkita.app.data.repository.NotifikasiRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,8 +20,8 @@ class FakeNotifikasiRepository(
     private val semua = MutableStateFlow<Map<String, List<Notifikasi>>>(emptyMap())
     private var nomorUrut = 0
 
-    override fun notifikasi(uid: String): Flow<List<Notifikasi>> = semua.map { map ->
-        map[uid].orEmpty().sortedByDescending { it.dibuat }.take(BATAS_NOTIFIKASI)
+    override fun notifikasi(uid: String, batas: Int): Flow<List<Notifikasi>> = semua.map { map ->
+        map[uid].orEmpty().sortedByDescending { it.dibuat }.take(batas)
     }
 
     override fun jumlahBelumDibaca(uid: String): Flow<Int> = semua.map { map ->

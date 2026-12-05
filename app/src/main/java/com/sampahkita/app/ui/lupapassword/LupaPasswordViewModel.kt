@@ -1,5 +1,6 @@
 package com.sampahkita.app.ui.lupapassword
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -7,8 +8,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.di.appContainer
-import com.sampahkita.app.ui.register.validasiEmail
 import com.sampahkita.app.ui.common.toPesanIndonesia
+import com.sampahkita.app.ui.register.validasiEmail
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +25,7 @@ const val JEDA_KIRIM_ULANG_DETIK = 60
 const val PESAN_LINK_TERKIRIM =
     "Jika email terdaftar, link reset sudah dikirim. Cek kotak masuk atau folder spam."
 
+@Immutable
 data class LupaPasswordUiState(
     /** Email atau username. */
     val identifier: String = "",

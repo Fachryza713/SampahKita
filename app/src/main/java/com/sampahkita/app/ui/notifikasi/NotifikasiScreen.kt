@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -44,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -65,8 +67,10 @@ import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.components.EmptyState
 import com.sampahkita.app.ui.components.KontenUiState
 import com.sampahkita.app.ui.components.LoadingState
+import com.sampahkita.app.ui.components.MuatLagiSaatDekatAkhir
 import com.sampahkita.app.ui.components.SkeletonBaris
 import com.sampahkita.app.ui.components.SkeletonTeks
+import com.sampahkita.app.ui.components.TIPE_MUAT_LAGI
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -77,6 +81,10 @@ fun NotifikasiScreen(
     viewModel: NotifikasiViewModel = viewModel(factory = NotifikasiViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // Tombol "Tandai semua dibaca" hanya rekomposisi saat status aktifnya berubah.
+    val bisaTandaiSemua by remember {
+        derivedStateOf { uiState.dataOrNull()?.let { it.adaBelumDibaca && !it.sedangMenandai } == true }
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -115,7 +123,7 @@ fun NotifikasiScreen(
                 actions = {
                     IconButton(
                         onClick = viewModel::tandaiSemuaDibaca,
-                        enabled = uiState.dataOrNull()?.let { it.adaBelumDibaca && !it.sedangMenandai } == true,
+                        enabled = bisaTandaiSemua,
                     ) {
                         Icon(Icons.Outlined.DoneAll, contentDescription = "Tandai semua dibaca")
                     }
@@ -146,6 +154,7 @@ fun NotifikasiScreen(
                 state = state,
                 onKlik = { n -> viewModel.buka(n)?.let(onBuka) },
                 onHapus = hapusDenganUrungkan,
+                onMuatLagi = viewModel::muatLagi,
             )
         }
     }
@@ -156,13 +165,18 @@ private fun DaftarNotifikasi(
     state: NotifikasiUiState,
     onKlik: (Notifikasi) -> Unit,
     onHapus: (Notifikasi) -> Unit,
+    onMuatLagi: () -> Unit,
 ) {
+    val listState = rememberLazyListState()
+    MuatLagiSaatDekatAkhir(listState, state.bisaMuatLagi, onMuatLagi)
+
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp),
     ) {
         state.kelompok.forEach { kelompok ->
-            item(key = "judul-${kelompok.waktu.name}") {
+            item(key = "judul-${kelompok.waktu.name}", contentType = "judul") {
                 Text(
                     text = kelompok.waktu.label,
                     style = MaterialTheme.typography.titleSmall,
@@ -173,7 +187,7 @@ private fun DaftarNotifikasi(
                         .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
                 )
             }
-            items(kelompok.notifikasi, key = { it.id }) { n ->
+            items(kelompok.notifikasi, key = { it.id }, contentType = { "notifikasi" }) { n ->
                 ItemGeserHapus(
                     onHapus = { onHapus(n) },
                     modifier = Modifier.animateItem(),
@@ -184,6 +198,12 @@ private fun DaftarNotifikasi(
                         onClick = { onKlik(n) },
                     )
                 }
+            }
+        }
+        if (state.bisaMuatLagi) {
+            // Halaman berikutnya sedang dimuat: baris skeleton, bukan spinner.
+            item(key = "muatLagi", contentType = TIPE_MUAT_LAGI) {
+                SkeletonBaris(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
         }
     }

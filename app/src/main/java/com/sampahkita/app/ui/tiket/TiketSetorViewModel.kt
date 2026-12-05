@@ -1,5 +1,6 @@
 package com.sampahkita.app.ui.tiket
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -46,6 +47,7 @@ private const val LANGKAH_KG = 0.5
 private const val MAKS_KG = 100.0
 private const val BERAT_AWAL_KG = 1.0
 
+@Immutable
 data class TiketSetorUiState(
     val bankList: List<BankSampah> = emptyList(),
     val bankTerpilih: BankSampah? = null,
@@ -58,8 +60,10 @@ data class TiketSetorUiState(
     /** Jika ada, tampilkan langkah 2 (Drop-Off Pass). */
     val tiketAktif: TiketSetor? = null,
 ) {
-    val estimasi: Long
-        get() = kategori.sumOf { k -> (dipilih[k.id] ?: 0.0) * k.hargaPerKg }.roundToLong()
+    /** Dihitung sekali per state. */
+    val estimasi: Long by lazy {
+        kategori.sumOf { k -> (dipilih[k.id] ?: 0.0) * k.hargaPerKg }.roundToLong()
+    }
 
     val bisaBuatTiket: Boolean
         get() = bankTerpilih != null && dipilih.isNotEmpty() && !isMembuat

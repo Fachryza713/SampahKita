@@ -1,5 +1,6 @@
 package com.sampahkita.app.ui.home
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -38,6 +39,7 @@ import kotlinx.coroutines.flow.update
 /** Jumlah transaksi di "Aktivitas Terakhir". */
 private const val JUMLAH_AKTIVITAS = 3
 
+@Immutable
 data class HomeUiState(
     val user: User? = null,
     /** Harga hari ini di [bankTerdekat]. */

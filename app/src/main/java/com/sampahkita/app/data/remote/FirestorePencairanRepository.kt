@@ -13,6 +13,11 @@ import com.sampahkita.app.data.model.JenisTransaksi
 import com.sampahkita.app.data.model.TipeNotifikasi
 import com.sampahkita.app.data.model.Transaksi
 import com.sampahkita.app.data.model.User
+import com.sampahkita.app.data.remote.dto.BankSampahDto
+import com.sampahkita.app.data.remote.dto.NotifikasiDto
+import com.sampahkita.app.data.remote.dto.StatusTransaksiFirestore
+import com.sampahkita.app.data.remote.dto.TransaksiDto
+import com.sampahkita.app.data.remote.dto.UserDto
 import com.sampahkita.app.data.repository.OperasiGagalException
 import com.sampahkita.app.data.repository.PencairanRepository
 import com.sampahkita.app.data.repository.isiNotifPengajuan
@@ -27,12 +32,22 @@ class FirestorePencairanRepository(private val db: FirebaseFirestore) : Pencaira
 
     private val koleksi get() = db.collection(FirestorePaths.TRANSAKSI)
 
-    override fun pengajuanSaya(nasabahId: String): Flow<List<Transaksi>> =
-        // Hanya filter kesamaan (tanpa orderBy) sehingga tidak butuh indeks komposit; urut di HP.
+    /** Indeks komposit userId + jenis + createdAt (lihat `firestore.indexes.json`). */
+    override fun pengajuanSaya(nasabahId: String, batas: Int): Flow<List<Transaksi>> =
         koleksi.whereEqualTo(Field.USER_ID, nasabahId)
             .whereEqualTo(Field.JENIS, JenisTransaksi.PENCAIRAN.name)
+            .orderBy(Field.CREATED_AT, Query.Direction.DESCENDING)
+            .limit(batas.toLong())
             .snapshotFlow()
-            .map { snapshot -> snapshot.toObjects<TransaksiDto>().map { it.toDomain() }.sortedByDescending { it.tanggal } }
+            .map { snapshot -> snapshot.toObjects<TransaksiDto>().map { it.toDomain() } }
+
+    /** Hanya filter kesamaan: tidak butuh indeks komposit. Jumlahnya kecil (hanya yang menunggu). */
+    override fun pengajuanMenunggu(nasabahId: String): Flow<List<Transaksi>> =
+        koleksi.whereEqualTo(Field.USER_ID, nasabahId)
+            .whereEqualTo(Field.JENIS, JenisTransaksi.PENCAIRAN.name)
+            .whereEqualTo(Field.STATUS, StatusTransaksiFirestore.MENUNGGU.name)
+            .snapshotFlow()
+            .map { snapshot -> snapshot.toObjects<TransaksiDto>().map { it.toDomain() } }
 
     override suspend fun ajukan(nasabah: User, nominal: Long, bank: BankSampah) {
         val petugasIds = petugasUnit(bank.id)
@@ -81,10 +96,11 @@ class FirestorePencairanRepository(private val db: FirebaseFirestore) : Pencaira
         emptyList()
     }
 
-    override fun daftarMenunggu(): Flow<List<Transaksi>> =
+    override fun daftarMenunggu(batas: Int): Flow<List<Transaksi>> =
         koleksi.whereEqualTo(Field.JENIS, JenisTransaksi.PENCAIRAN.name)
             .whereEqualTo(Field.STATUS, StatusTransaksiFirestore.MENUNGGU.name)
             .orderBy(Field.CREATED_AT, Query.Direction.ASCENDING)
+            .limit(batas.toLong())
             .snapshotFlow()
             .map { snapshot -> snapshot.toObjects<TransaksiDto>().map { it.toDomain() } }
 

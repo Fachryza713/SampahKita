@@ -1,5 +1,6 @@
 package com.sampahkita.app.ui.register
 
+import android.app.Activity
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -8,16 +9,23 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.auth.DataPendaftaran
+import com.sampahkita.app.data.auth.HasilGoogle
+import com.sampahkita.app.data.auth.LoginGoogleDibatalkan
 import com.sampahkita.app.data.auth.PESAN_USERNAME_DIPAKAI
+import com.sampahkita.app.data.koneksi.StatusKoneksi
 import com.sampahkita.app.data.model.User
 import com.sampahkita.app.di.appContainer
+import com.sampahkita.app.ui.common.PESAN_TANPA_KONEKSI
 import com.sampahkita.app.ui.common.toPesanIndonesia
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -52,6 +60,10 @@ data class RegisterUiState(
     val error: String? = null,
     /** Terisi setelah akun berhasil dibuat → tampilkan dialog. */
     val berhasil: User? = null,
+    /** Proses tombol "Daftar dengan Google". */
+    val sedangGoogle: Boolean = false,
+    /** Terisi setelah masuk dengan Google → beranda atau Lengkapi Profil. */
+    val hasilGoogle: HasilGoogle? = null,
 ) {
     fun validasi(field: FieldDaftar): String? = when (field) {
         FieldDaftar.NAMA -> validasiNama(nama)
@@ -73,14 +85,24 @@ data class RegisterUiState(
         get() = FieldDaftar.entries.all { validasi(it) == null } && setuju &&
             statusUsername == StatusUsername.Tersedia
 
-    val bisaDaftar: Boolean get() = formValid && !isLoading
+    val bisaDaftar: Boolean get() = formValid && !isLoading && !sedangGoogle
+
+    /** Form & tombol aktif jika tidak ada proses yang berjalan. */
+    val aktif: Boolean get() = !isLoading && !sedangGoogle && hasilGoogle == null
 }
 
 @OptIn(FlowPreview::class)
-class RegisterViewModel(private val authRepository: AuthRepository) : ViewModel() {
+class RegisterViewModel(
+    private val authRepository: AuthRepository,
+    private val statusKoneksi: StatusKoneksi,
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(RegisterUiState())
     val uiState: StateFlow<RegisterUiState> = _uiState.asStateFlow()
+
+    private val _pesan = Channel<String>(Channel.BUFFERED)
+    /** Error daftar dengan Google, sekali tampil di Snackbar. */
+    val pesan: Flow<String> = _pesan.receiveAsFlow()
 
     /** Username terakhir yang diketik; dicek setelah berhenti mengetik 500 ms. */
     private val usernameDiketik = MutableStateFlow("")
@@ -159,13 +181,34 @@ class RegisterViewModel(private val authRepository: AuthRepository) : ViewModel(
         }
     }
 
+    /** Daftar dengan Google: fungsi yang sama dengan "Masuk dengan Google" di Login. */
+    fun daftarDenganGoogle(activity: Activity) {
+        if (!_uiState.value.aktif) return
+        if (!statusKoneksi.online.value) {
+            _pesan.trySend(PESAN_TANPA_KONEKSI)
+            return
+        }
+        _uiState.update { it.copy(sedangGoogle = true, error = null) }
+        viewModelScope.launch {
+            val hasil = authRepository.masukDenganGoogle(activity)
+            hasil.exceptionOrNull()?.let { e ->
+                // Pilihan akun ditutup pengguna: diam saja.
+                if (e !is LoginGoogleDibatalkan) _pesan.send(e.toPesanIndonesia())
+            }
+            _uiState.update { it.copy(sedangGoogle = false, hasilGoogle = hasil.getOrNull()) }
+        }
+    }
+
     /** Ubah isi form dan hapus error server sebelumnya. */
     private fun ubah(perubahan: RegisterUiState.() -> RegisterUiState) =
         _uiState.update { it.perubahan().copy(error = null) }
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
-            initializer { RegisterViewModel(appContainer().authRepository) }
+            initializer {
+                val c = appContainer()
+                RegisterViewModel(authRepository = c.authRepository, statusKoneksi = c.statusKoneksi)
+            }
         }
     }
 }

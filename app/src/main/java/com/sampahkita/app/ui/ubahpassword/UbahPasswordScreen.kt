@@ -2,6 +2,7 @@ package com.sampahkita.app.ui.ubahpassword
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
@@ -22,6 +24,8 @@ import androidx.compose.material.icons.outlined.LockReset
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -37,10 +41,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -48,6 +55,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sampahkita.app.R
 import com.sampahkita.app.ui.register.FieldTeks
 import com.sampahkita.app.ui.register.IndikatorKekuatan
 
@@ -140,63 +148,95 @@ fun UbahPasswordScreen(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(
-                text = "Masukkan password lama untuk memastikan ini memang kamu.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
+            if (state.dikelolaGoogle) {
+                InfoPasswordGoogle()
+            } else {
+                Text(
+                    text = "Masukkan password lama untuk memastikan ini memang kamu.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
 
-            FieldPasswordDenganMata(
-                field = FieldPassword.LAMA,
-                nilai = state.passwordLama,
-                onNilaiChange = viewModel::onPasswordLamaChange,
-                label = "Password lama",
-                ikon = Icons.Outlined.Key,
-            )
+                FieldPasswordDenganMata(
+                    field = FieldPassword.LAMA,
+                    nilai = state.passwordLama,
+                    onNilaiChange = viewModel::onPasswordLamaChange,
+                    label = "Password lama",
+                    ikon = Icons.Outlined.Key,
+                )
 
-            FieldPasswordDenganMata(
-                field = FieldPassword.BARU,
-                nilai = state.passwordBaru,
-                onNilaiChange = viewModel::onPasswordBaruChange,
-                label = "Password baru",
-                ikon = Icons.Outlined.Lock,
-                pendukung = "Minimal 8 karakter, berisi huruf dan angka",
-            )
-            if (state.passwordBaru.isNotEmpty()) {
-                IndikatorKekuatan(state.kekuatan)
-            }
+                FieldPasswordDenganMata(
+                    field = FieldPassword.BARU,
+                    nilai = state.passwordBaru,
+                    onNilaiChange = viewModel::onPasswordBaruChange,
+                    label = "Password baru",
+                    ikon = Icons.Outlined.Lock,
+                    pendukung = "Minimal 8 karakter, berisi huruf dan angka",
+                )
+                if (state.passwordBaru.isNotEmpty()) {
+                    IndikatorKekuatan(state.kekuatan)
+                }
 
-            FieldPasswordDenganMata(
-                field = FieldPassword.KONFIRMASI,
-                nilai = state.konfirmasi,
-                onNilaiChange = viewModel::onKonfirmasiChange,
-                label = "Konfirmasi password baru",
-                ikon = Icons.Outlined.LockReset,
-                imeAction = ImeAction.Done,
-            )
+                FieldPasswordDenganMata(
+                    field = FieldPassword.KONFIRMASI,
+                    nilai = state.konfirmasi,
+                    onNilaiChange = viewModel::onKonfirmasiChange,
+                    label = "Konfirmasi password baru",
+                    ikon = Icons.Outlined.LockReset,
+                    imeAction = ImeAction.Done,
+                )
 
-            Spacer(Modifier.height(8.dp))
-            Button(
-                onClick = {
-                    focusManager.clearFocus()
-                    viewModel.simpan()
-                },
-                enabled = state.bisaSimpan,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp),
-            ) {
-                if (state.isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp,
-                        color = LocalContentColor.current,
-                    )
-                } else {
-                    Text("Ubah Password")
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        focusManager.clearFocus()
+                        viewModel.simpan()
+                    },
+                    enabled = state.bisaSimpan,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                ) {
+                    if (state.isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                            color = LocalContentColor.current,
+                        )
+                    } else {
+                        Text("Ubah Password")
+                    }
                 }
             }
+        }
+    }
+}
+
+/** Pengganti form untuk akun yang hanya masuk dengan Google. */
+@Composable
+private fun InfoPasswordGoogle() {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(16.dp),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_google),
+                contentDescription = null,
+                tint = Color.Unspecified, // logo merek tetap berwarna asli
+                modifier = Modifier.size(24.dp),
+            )
+            Spacer(Modifier.width(16.dp))
+            Text(
+                text = "Akun ini masuk dengan Google. Password dikelola oleh Google.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }

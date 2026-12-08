@@ -1,5 +1,6 @@
 package com.sampahkita.app.ui.register
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +35,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -41,10 +43,13 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,21 +73,42 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sampahkita.app.data.auth.HasilGoogle
 import com.sampahkita.app.data.auth.PESAN_USERNAME_DIPAKAI
 import com.sampahkita.app.data.model.User
+import com.sampahkita.app.ui.login.TombolGoogle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RegisterScreen(
     onKembali: () -> Unit,
     onDaftarBerhasil: (User) -> Unit,
+    /** Daftar dengan Google memakai akun Google baru. */
+    onPerluLengkapiProfil: () -> Unit,
     viewModel: RegisterViewModel = viewModel(factory = RegisterViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
-    val aktif = !state.isLoading
+    val activity = LocalActivity.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val aktif = state.aktif
     val transformasiPassword =
         if (state.passwordTerlihat) VisualTransformation.None else PasswordVisualTransformation()
+
+    LaunchedEffect(viewModel) {
+        viewModel.pesan.collect { pesan ->
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(pesan)
+        }
+    }
+    LaunchedEffect(state.hasilGoogle) {
+        when (val hasil = state.hasilGoogle) {
+            // Email Google yang sudah terdaftar: langsung masuk, tanpa dialog pendaftaran.
+            is HasilGoogle.SudahPunyaProfil -> onDaftarBerhasil(hasil.user)
+            is HasilGoogle.PerluLengkapiProfil -> onPerluLengkapiProfil()
+            null -> Unit
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -95,6 +121,7 @@ fun RegisterScreen(
                 },
             )
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         contentWindowInsets = WindowInsets.safeDrawing,
     ) { innerPadding ->
         Column(
@@ -113,6 +140,29 @@ fun RegisterScreen(
                 modifier = Modifier.padding(bottom = 8.dp),
             )
 
+            TombolGoogle(
+                teks = "Daftar dengan Google",
+                onClick = {
+                    focusManager.clearFocus()
+                    activity?.let(viewModel::daftarDenganGoogle)
+                },
+                memuat = state.sedangGoogle,
+                enabled = aktif,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(vertical = 12.dp),
+            ) {
+                HorizontalDivider(Modifier.weight(1f))
+                Text(
+                    text = "atau daftar dengan email",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
+                HorizontalDivider(Modifier.weight(1f))
+            }
+
             FieldTeks(
                 nilai = state.nama,
                 onNilaiChange = viewModel::onNamaChange,
@@ -123,7 +173,14 @@ fun RegisterScreen(
                 enabled = aktif,
             )
 
-            FieldUsername(state = state, viewModel = viewModel, enabled = aktif)
+            FieldUsername(
+                nilai = state.username,
+                status = state.statusUsername,
+                errorValidasi = state.errorUntuk(FieldDaftar.USERNAME),
+                onNilaiChange = viewModel::onUsernameChange,
+                onSentuh = { viewModel.sentuh(FieldDaftar.USERNAME) },
+                enabled = aktif,
+            )
 
             FieldTeks(
                 nilai = state.email,
@@ -264,21 +321,29 @@ fun RegisterScreen(
     }
 }
 
+/** Field username dengan status cek ketersediaan; dipakai Daftar dan Lengkapi Profil. */
 @Composable
-private fun FieldUsername(state: RegisterUiState, viewModel: RegisterViewModel, enabled: Boolean) {
-    val status = state.statusUsername
-    val error = state.errorUntuk(FieldDaftar.USERNAME) ?: when (status) {
+internal fun FieldUsername(
+    nilai: String,
+    status: StatusUsername,
+    /** Error validasi format (sudah memperhitungkan "disentuh"). */
+    errorValidasi: String?,
+    onNilaiChange: (String) -> Unit,
+    onSentuh: () -> Unit,
+    enabled: Boolean,
+) {
+    val error = errorValidasi ?: when (status) {
         StatusUsername.Dipakai -> PESAN_USERNAME_DIPAKAI
         is StatusUsername.GagalCek -> status.pesan
         else -> null
     }
     FieldTeks(
-        nilai = state.username,
-        onNilaiChange = viewModel::onUsernameChange,
+        nilai = nilai,
+        onNilaiChange = onNilaiChange,
         label = "Username",
         ikon = Icons.Outlined.AlternateEmail,
         error = error,
-        onSentuh = { viewModel.sentuh(FieldDaftar.USERNAME) },
+        onSentuh = onSentuh,
         enabled = enabled,
         keyboardType = KeyboardType.Ascii,
         visualTransformation = TampilHurufKecil,

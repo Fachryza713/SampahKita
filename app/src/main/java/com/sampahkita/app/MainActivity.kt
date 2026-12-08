@@ -14,7 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import com.sampahkita.app.data.model.User
+import com.sampahkita.app.data.auth.StatusSesi
 import com.sampahkita.app.navigation.AppNavHost
 import com.sampahkita.app.navigation.ruteAwal
 import com.sampahkita.app.notifikasi.EXTRA_BUKA_NOTIFIKASI
@@ -44,27 +44,27 @@ class MainActivity : ComponentActivity() {
         // savedInstanceState != null: dibuat ulang (mis. rotasi), permintaan sudah ditangani.
         if (savedInstanceState == null) periksaIntent(intent)
         enableEdgeToEdge()
-        // Splash tetap tampil sampai tema tersimpan, status login, dan role diketahui, sehingga
-        // frame pertama sudah Login / Beranda / Beranda Petugas dengan tema yang benar.
+        // Splash tetap tampil sampai tema tersimpan dan status sesi (login, role, perlu lengkapi
+        // profil) diketahui, sehingga frame pertama sudah Login / Beranda / Beranda Petugas /
+        // Lengkapi Profil dengan tema yang benar.
         lifecycleScope.launch {
             themeViewModel.sudahDimuat.first { it }
-            tampilkanKonten(ruteAwal(penggunaSaatIni()))
+            tampilkanKonten(ruteAwal(statusSesiAwal()))
             kontenSiap = true
         }
     }
 
     /**
-     * Pengguna yang tersimpan di sesi (null = belum login). Biasanya instan dari cache Firestore;
+     * Status sesi tersimpan (null = belum diketahui). Biasanya instan dari cache Firestore;
      * dibatasi waktu agar splash tidak menggantung bila profil belum pernah tersimpan di HP dan
      * jaringan bermasalah (jatuh ke Login).
      */
-    private suspend fun penggunaSaatIni(): User? {
-        var diketahui = false
-        val user = withTimeoutOrNull(BATAS_TUNGGU_SESI_MS) {
-            (application as SampahKitaApp).container.authRepository.currentUser.first().also { diketahui = true }
+    private suspend fun statusSesiAwal(): StatusSesi? {
+        val status = withTimeoutOrNull(BATAS_TUNGGU_SESI_MS) {
+            (application as SampahKitaApp).container.authRepository.statusSesi.first()
         }
-        if (!diketahui) Log.w(TAG, "Status login belum diketahui setelah $BATAS_TUNGGU_SESI_MS ms")
-        return user
+        if (status == null) Log.w(TAG, "Status login belum diketahui setelah $BATAS_TUNGGU_SESI_MS ms")
+        return status
     }
 
     override fun onNewIntent(intent: Intent) {

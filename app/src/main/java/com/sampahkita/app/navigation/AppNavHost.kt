@@ -16,8 +16,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.sampahkita.app.data.auth.AuthRepository
+import com.sampahkita.app.data.auth.StatusSesi
 import com.sampahkita.app.data.model.Role
-import com.sampahkita.app.data.model.User
 import com.sampahkita.app.data.preferences.ThemeMode
 import com.sampahkita.app.ui.home.HomeScreen
 import com.sampahkita.app.ui.peta.PetaScreen
@@ -32,6 +32,7 @@ import com.sampahkita.app.ui.register.RegisterScreen
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.sampahkita.app.ui.components.BannerOffline
+import com.sampahkita.app.ui.lengkapiprofil.LengkapiProfilScreen
 import com.sampahkita.app.ui.login.LoginScreen
 import com.sampahkita.app.ui.lupapassword.LupaPasswordScreen
 import com.sampahkita.app.ui.notifikasi.MintaIzinNotifikasi
@@ -51,8 +52,15 @@ private const val KUNCI_PESAN_PROFIL = "pesan_profil"
 fun homeRouteFor(role: Role): String =
     if (role == Role.PETUGAS) Screen.HomePetugas.route else Screen.Home.route
 
-/** Layar pertama setelah splash: Login jika belum masuk, selain itu beranda sesuai peran. */
-fun ruteAwal(user: User?): String = user?.let { homeRouteFor(it.role) } ?: Screen.Login.route
+/**
+ * Layar pertama setelah splash: beranda sesuai peran jika sudah masuk, Lengkapi Profil untuk
+ * akun Google baru, selain itu (termasuk status belum diketahui) Login.
+ */
+fun ruteAwal(status: StatusSesi?): String = when (status) {
+    is StatusSesi.Masuk -> homeRouteFor(status.user.role)
+    is StatusSesi.PerluLengkapiProfil -> Screen.LengkapiProfil.route
+    StatusSesi.BelumMasuk, null -> Screen.Login.route
+}
 
 /** Layar sebelum masuk akun: halaman Notifikasi belum boleh dibuka di sini. */
 private val ruteSebelumMasuk = setOf(
@@ -77,8 +85,10 @@ fun AppNavHost(
     navController: NavHostController = rememberNavController(),
 ) {
     val isDark = themeMode.isDarkTheme()
-    val currentUser by remember(authRepository) { authRepository.currentUser }
+    // null = belum diketahui (sesaat sebelum emisi pertama).
+    val statusSesi by remember(authRepository) { authRepository.statusSesi }
         .collectAsStateWithLifecycle(initialValue = null)
+    val currentUser = (statusSesi as? StatusSesi.Masuk)?.user
     val backStackEntry by navController.currentBackStackEntryAsState()
     // Buang bagian argumen opsional, mis. "tiket_setor?bankSampahId={...}" → "tiket_setor".
     val currentRoute = backStackEntry?.destination?.route?.substringBefore('?')
@@ -86,6 +96,22 @@ fun AppNavHost(
     val role = currentUser?.role
     val navItems = role?.let { navItemsFor(it) }.orEmpty()
     val showBottomBar = navItems.any { it.screen.route == currentRoute }
+
+    // Akun Google baru wajib melengkapi profil dulu, dari layar mana pun. Layar Lengkapi Profil
+    // ditutup otomatis saat profil tersimpan (→ beranda) atau saat logout (→ Login).
+    LaunchedEffect(statusSesi, currentRoute) {
+        val route = currentRoute ?: return@LaunchedEffect
+        when (val status = statusSesi) {
+            is StatusSesi.PerluLengkapiProfil -> navController.gantiSemuaDengan(Screen.LengkapiProfil.route)
+            is StatusSesi.Masuk -> if (route == Screen.LengkapiProfil.route) {
+                navController.gantiSemuaDengan(homeRouteFor(status.user.role))
+            }
+            StatusSesi.BelumMasuk -> if (route == Screen.LengkapiProfil.route) {
+                navController.gantiSemuaDengan(Screen.Login.route)
+            }
+            null -> Unit
+        }
+    }
 
     // Dari pop-up notifikasi: tunggu sampai splash selesai dan user sudah masuk.
     LaunchedEffect(bukaNotifikasi, currentUser?.id, currentRoute) {
@@ -142,6 +168,13 @@ fun AppNavHost(
                     onLupaPassword = {
                         navController.navigate(Screen.LupaPassword.route) { launchSingleTop = true }
                     },
+                    onPerluLengkapiProfil = { navController.gantiSemuaDengan(Screen.LengkapiProfil.route) },
+                )
+            }
+            composable(Screen.LengkapiProfil.route) {
+                LengkapiProfilScreen(
+                    onTersimpan = { user -> navController.gantiSemuaDengan(homeRouteFor(user.role)) },
+                    onKeluar = { navController.gantiSemuaDengan(Screen.Login.route) },
                 )
             }
             composable(Screen.LupaPassword.route) {
@@ -158,6 +191,7 @@ fun AppNavHost(
                             popUpTo(Screen.Login.route) { inclusive = true }
                         }
                     },
+                    onPerluLengkapiProfil = { navController.gantiSemuaDengan(Screen.LengkapiProfil.route) },
                 )
             }
             composable(Screen.Home.route) {
@@ -350,6 +384,18 @@ private fun NavHostController.hapusStateTabTersimpan() {
     val dilewati = setOf(Screen.Login.route, Screen.Home.route, Screen.HomePetugas.route)
     graph.filter { it.route?.substringBefore('?') !in dilewati }
         .forEach { clearBackStack(it.id) }
+}
+
+/**
+ * Buka [route] sebagai satu-satunya layar di back stack. Diabaikan jika sudah di sana, karena
+ * layar dan pemantau status sesi bisa meminta perpindahan yang sama hampir bersamaan.
+ */
+private fun NavHostController.gantiSemuaDengan(route: String) {
+    if (currentDestination?.route == route) return
+    navigate(route) {
+        popUpTo(graph.id) { inclusive = true }
+        launchSingleTop = true
+    }
 }
 
 /** Buka route sebagai tab bottom nav (state tab lain tetap tersimpan). */

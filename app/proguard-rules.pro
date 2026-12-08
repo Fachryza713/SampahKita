@@ -8,3 +8,9 @@
 # Signature: tipe generik `List<ItemTiketDto>` dibaca saat deserialisasi.
 # RuntimeVisibleAnnotations: @DocumentId dan @ServerTimestamp dibaca saat runtime.
 -keepattributes Signature,RuntimeVisibleAnnotations,AnnotationDefault
+
+# Credential Manager (login Google): provider Play Services dimuat lewat refleksi.
+-if class androidx.credentials.CredentialManager
+-keep class androidx.credentials.playservices.** {
+  *;
+}

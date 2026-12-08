@@ -41,6 +41,8 @@ data class UbahPasswordUiState(
     val isLoading: Boolean = false,
     /** true setelah berhasil → layar kembali ke Profil. */
     val tersimpan: Boolean = false,
+    /** Akun hanya masuk dengan Google (tanpa provider password): form disembunyikan. */
+    val dikelolaGoogle: Boolean = false,
 ) {
     fun validasi(field: FieldPassword): String? = when (field) {
         FieldPassword.LAMA -> if (passwordLama.isEmpty()) "Password lama wajib diisi" else null
@@ -56,12 +58,13 @@ data class UbahPasswordUiState(
     val kekuatan: KekuatanPassword get() = kekuatanPassword(passwordBaru)
 
     val bisaSimpan: Boolean
-        get() = FieldPassword.entries.all { validasi(it) == null } && errorLama == null && !isLoading && !tersimpan
+        get() = FieldPassword.entries.all { validasi(it) == null } && errorLama == null && !isLoading && !tersimpan &&
+            !dikelolaGoogle
 }
 
 class UbahPasswordViewModel(private val authRepository: AuthRepository) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(UbahPasswordUiState())
+    private val _uiState = MutableStateFlow(UbahPasswordUiState(dikelolaGoogle = !authRepository.akunPunyaPassword()))
     val uiState: StateFlow<UbahPasswordUiState> = _uiState.asStateFlow()
 
     private val _pesan = Channel<String>(Channel.BUFFERED)

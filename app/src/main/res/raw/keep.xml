@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Resource shrinker (build release): string dari google-services.json ini hanya dibaca lewat
+    getIdentifier() di FirebaseAuthRepository, jadi tandai sebagai terpakai.
+    File ini tidak ikut dikemas ke APK.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@string/default_web_client_id" />

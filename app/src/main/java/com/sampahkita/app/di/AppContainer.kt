@@ -90,7 +90,7 @@ class AppContainer(context: Context) {
     private val palsu: DataPalsu? = if (pakaiDataPalsu) DataPalsu() else null
 
     val userRepository: UserRepository = palsu?.users ?: FirestoreUserRepository(firestore)
-    val authRepository: AuthRepository = palsu?.auth ?: FirebaseAuthRepository(firebaseAuth, firestore, appScope)
+    val authRepository: AuthRepository = palsu?.auth ?: FirebaseAuthRepository(appContext, firebaseAuth, firestore, appScope)
     val kategoriRepository: KategoriRepository =
         palsu?.kategori ?: FirestoreKategoriRepository(firestore, appScope, uidSaatIni = { firebaseAuth.currentUser?.uid })
     val bankSampahRepository: BankSampahRepository =

@@ -6,6 +6,8 @@ sealed class Screen(val route: String, val judul: String) {
     data object Login : Screen("login", "Masuk")
     data object Register : Screen("register", "Daftar")
     data object LupaPassword : Screen("lupa_password", "Lupa Password")
+    /** Akun Google baru: isi profil sebelum masuk penuh. */
+    data object LengkapiProfil : Screen("lengkapi_profil", "Lengkapi Profil")
 
     // Nasabah
     data object Home : Screen("home", "Beranda")

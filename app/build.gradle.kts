@@ -68,5 +68,9 @@ dependencies {
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.messaging) // dipakai di fitur 20 (notifikasi)
     implementation(libs.kotlinx.coroutines.play.services)
+    // Login Google: Credential Manager + Sign in with Google → ID token untuk Firebase Auth.
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
     testImplementation(libs.junit)
 }

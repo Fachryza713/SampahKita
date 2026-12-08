@@ -1,5 +1,6 @@
 package com.sampahkita.app.ui.login
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,7 +45,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,23 +63,33 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.R
 import com.sampahkita.app.data.model.User
-import kotlinx.coroutines.launch
 
 @Composable
 fun LoginScreen(
     onLoginBerhasil: (User) -> Unit,
     onDaftar: () -> Unit,
     onLupaPassword: () -> Unit,
+    onPerluLengkapiProfil: () -> Unit,
     viewModel: LoginViewModel = viewModel(factory = LoginViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+    val activity = LocalActivity.current
 
     val status = state.status
     LaunchedEffect(status) {
-        if (status is LoginStatus.Sukses) onLoginBerhasil(status.user)
+        when (status) {
+            is LoginStatus.Sukses -> onLoginBerhasil(status.user)
+            LoginStatus.PerluLengkapiProfil -> onPerluLengkapiProfil()
+            else -> Unit
+        }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.pesan.collect { pesan ->
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(pesan)
+        }
     }
 
     Scaffold(
@@ -221,28 +231,15 @@ fun LoginScreen(
                 HorizontalDivider(Modifier.weight(1f))
             }
 
-            OutlinedButton(
-                // TODO: Credential Manager + Firebase GoogleAuthProvider
+            TombolGoogle(
+                teks = "Masuk dengan Google",
                 onClick = {
-                    scope.launch {
-                        snackbarHostState.currentSnackbarData?.dismiss()
-                        snackbarHostState.showSnackbar("Login Google segera hadir")
-                    }
+                    focusManager.clearFocus()
+                    activity?.let(viewModel::masukDenganGoogle)
                 },
+                memuat = status is LoginStatus.LoadingGoogle,
                 enabled = !state.isLoading,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_google),
-                    contentDescription = null,
-                    tint = Color.Unspecified, // logo merek tetap berwarna asli
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.width(12.dp))
-                Text("Masuk dengan Google")
-            }
+            )
 
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -256,6 +253,40 @@ fun LoginScreen(
                     enabled = !state.isLoading,
                 ) { Text("Daftar") }
             }
+        }
+    }
+}
+
+/**
+ * Tombol outlined "Masuk/Daftar dengan Google" berlogo "G" berwarna (pedoman merek Google).
+ * Dipakai di Login dan Daftar.
+ */
+@Composable
+fun TombolGoogle(
+    teks: String,
+    onClick: () -> Unit,
+    memuat: Boolean,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp),
+    ) {
+        if (memuat) {
+            ButtonProgress()
+        } else {
+            Icon(
+                painter = painterResource(R.drawable.ic_google),
+                contentDescription = null,
+                tint = Color.Unspecified, // logo merek tetap berwarna asli
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(teks)
         }
     }
 }

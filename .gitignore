@@ -14,4 +14,4 @@ local.properties
 prompts/
 
 # Firebase: konfigurasi proyek, jangan di-commit ke repo publik
-google-services.json
+google-services.json*

@@ -74,5 +74,13 @@ dependencies {
     implementation(libs.googleid)
     // Foto profil: orientasi EXIF untuk JPG/PNG di Android 8.x (Android 9+ pakai ImageDecoder).
     implementation(libs.androidx.exifinterface)
+    // QR tiket setor: ZXing membuat QR di HP nasabah; CameraX + ML Kit (bundled, tanpa Google Play
+    // Services) memindainya di HP petugas.
+    implementation(libs.zxing.core)
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.mlkit.barcode.scanning)
     testImplementation(libs.junit)
 }

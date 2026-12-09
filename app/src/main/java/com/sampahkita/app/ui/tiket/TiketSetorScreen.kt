@@ -1,8 +1,10 @@
 package com.sampahkita.app.ui.tiket
 
+import android.content.ClipData
+import android.os.Build
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,18 +21,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material.icons.outlined.TimerOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,6 +51,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -57,14 +65,19 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -73,6 +86,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.model.BankSampah
+import com.sampahkita.app.data.model.StatusTiket
 import com.sampahkita.app.data.model.TiketSetor
 import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatJarak
@@ -86,6 +100,9 @@ import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.ModifierTombolStepper
 import com.sampahkita.app.ui.components.SkeletonBox
 import com.sampahkita.app.ui.components.SkeletonKartu
+import com.sampahkita.app.util.buatIsiQr
+import kotlinx.coroutines.launch
+import java.time.LocalDateTime
 import kotlin.math.roundToLong
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,12 +114,28 @@ fun TiketSetorScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     // Judul hanya berubah saat berpindah langkah, bukan setiap isian form berubah.
     val judul by remember {
-        derivedStateOf { if (uiState.dataOrNull()?.tiketAktif == null) "Setor Sampah" else "Drop-Off Pass" }
+        derivedStateOf { if (uiState.dataOrNull()?.tiketDitampilkan == null) "Setor Sampah" else "Drop-Off Pass" }
     }
     val snackbarHostState = remember { SnackbarHostState() }
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val activity = LocalActivity.current
 
     LaunchedEffect(Unit) {
         viewModel.pesan.collect { snackbarHostState.showSnackbar(it) }
+    }
+    // Tiket yang sudah selesai/batal/kedaluwarsa tidak muncul lagi saat tab Setor dibuka kembali.
+    // Putar layar (Activity dibuat ulang) bukan berarti meninggalkan layar.
+    DisposableEffect(viewModel) {
+        onDispose { if (activity?.isChangingConfigurations != true) viewModel.tutupTiketSelesai() }
+    }
+
+    fun salinKode(kode: String) {
+        scope.launch {
+            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Kode tiket", kode)))
+            // Android 13+ sudah menampilkan konfirmasi sistem sendiri.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) snackbarHostState.showSnackbar("Kode tiket disalin")
+        }
     }
 
     Scaffold(
@@ -136,7 +169,7 @@ fun TiketSetorScreen(
             },
         ) { state ->
             AnimatedContent(
-                targetState = state.tiketAktif,
+                targetState = state.tiketDitampilkan,
                 contentKey = { it?.id },
                 label = "langkahTiket",
             ) { tiketSaatIni ->
@@ -154,7 +187,12 @@ fun TiketSetorScreen(
                         tiket = tiketSaatIni,
                         state = state,
                         onBatalkan = viewModel::batalkanTiket,
-                        onKembaliKeBeranda = onKembaliKeBeranda,
+                        onKembaliKeBeranda = {
+                            viewModel.tutupTiketSelesai()
+                            onKembaliKeBeranda()
+                        },
+                        onBuatTiketBaru = viewModel::tutupTiketSelesai,
+                        onSalinKode = ::salinKode,
                     )
                 }
             }
@@ -357,9 +395,43 @@ private fun DropOffPass(
     state: TiketSetorUiState,
     onBatalkan: () -> Unit,
     onKembaliKeBeranda: () -> Unit,
+    onBuatTiketBaru: () -> Unit,
+    onSalinKode: (String) -> Unit,
+) {
+    val jam = rememberJamDetik()
+    // Berubah sekali saat masa berlaku habis, bukan setiap detik.
+    val status by remember(tiket) { derivedStateOf { tiket.statusPada(jam.value) } }
+
+    if (status == StatusTiket.SELESAI) {
+        SetoranDikonfirmasi(tiket, onKembaliKeBeranda)
+    } else {
+        KartuDropOffPass(
+            tiket = tiket,
+            status = status,
+            jam = jam,
+            state = state,
+            onBatalkan = onBatalkan,
+            onKembaliKeBeranda = onKembaliKeBeranda,
+            onBuatTiketBaru = onBuatTiketBaru,
+            onSalinKode = onSalinKode,
+        )
+    }
+}
+
+@Composable
+private fun KartuDropOffPass(
+    tiket: TiketSetor,
+    status: StatusTiket,
+    jam: State<LocalDateTime>,
+    state: TiketSetorUiState,
+    onBatalkan: () -> Unit,
+    onKembaliKeBeranda: () -> Unit,
+    onBuatTiketBaru: () -> Unit,
+    onSalinKode: (String) -> Unit,
 ) {
     var konfirmasiBatal by rememberSaveable { mutableStateOf(false) }
     val bank = state.bankById(tiket.bankSampahId)
+    val menunggu = status == StatusTiket.MENUNGGU
 
     Column(
         Modifier
@@ -369,7 +441,7 @@ private fun DropOffPass(
             .padding(bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        LabelLangkah("Langkah 2 dari 2 · Tiket siap dipindai")
+        if (menunggu) LabelLangkah("Langkah 2 dari 2 · Tiket siap dipindai")
 
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -386,33 +458,50 @@ private fun DropOffPass(
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f),
                     )
-                    BadgeMenunggu()
+                    BadgeStatusTiket(status)
                 }
                 Spacer(Modifier.height(16.dp))
 
-                QrPlaceholder()
+                if (menunggu) {
+                    // Layar terang & tidak mati hanya selama QR tampil.
+                    LayarTerangSelamaTampil()
+                    val isiQr = remember(tiket.id, tiket.kodeQr) { buatIsiQr(tiket) }
+                    QrTiket(isi = isiQr, contentDescription = "QR tiket ${tiket.kodeQr}")
+                } else {
+                    TiketTidakBerlaku(status, tiket.berlakuSampai)
+                }
 
                 Spacer(Modifier.height(12.dp))
-                Text(
-                    text = tiket.kodeQr,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                    Icon(
-                        Icons.Outlined.Schedule,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "Berlaku sampai ${formatTanggal(tiket.berlakuSampai)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = tiket.kodeQr,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        color = if (menunggu) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (menunggu) {
+                        IconButton(onClick = { onSalinKode(tiket.kodeQr) }) {
+                            Icon(Icons.Outlined.ContentCopy, contentDescription = "Salin kode tiket")
+                        }
+                    }
+                }
+                if (menunggu) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                        Icon(
+                            Icons.Outlined.Schedule,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "Berlaku sampai ${formatTanggal(tiket.berlakuSampai)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    SisaWaktu(jam, tiket.berlakuSampai)
                 }
 
                 HorizontalDivider(Modifier.padding(vertical = 16.dp))
@@ -467,38 +556,51 @@ private fun DropOffPass(
             }
         }
 
-        Spacer(Modifier.height(12.dp))
-        // Instruksi
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.secondaryContainer)
-                .padding(12.dp),
-        ) {
-            Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = "Tunjukkan tiket ini ke petugas Bank Sampah untuk dipindai.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-            )
-        }
+        if (menunggu) {
+            Spacer(Modifier.height(12.dp))
+            // Instruksi
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .padding(12.dp),
+            ) {
+                Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Tunjukkan QR ini ke petugas Bank Sampah untuk dipindai. Layar otomatis dibuat terang.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
 
-        Spacer(Modifier.height(16.dp))
-        Button(onClick = onKembaliKeBeranda, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Outlined.Home, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Kembali ke Beranda")
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = onKembaliKeBeranda, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Outlined.Home, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Kembali ke Beranda")
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = { konfirmasiBatal = true },
+                enabled = !state.isMembatalkan,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(if (state.isMembatalkan) "Membatalkan…" else "Batalkan Tiket") }
+        } else {
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = onBuatTiketBaru, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Outlined.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Buat Tiket Baru")
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = onKembaliKeBeranda, modifier = Modifier.fillMaxWidth()) {
+                Text("Kembali ke Beranda")
+            }
         }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = { konfirmasiBatal = true },
-            enabled = !state.isMembatalkan,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text(if (state.isMembatalkan) "Membatalkan…" else "Batalkan Tiket") }
     }
 
     if (konfirmasiBatal) {
@@ -522,44 +624,142 @@ private fun DropOffPass(
     }
 }
 
+/** Dibaca di sini saja, agar hanya teks ini yang berubah setiap detik. */
 @Composable
-private fun QrPlaceholder() {
-    // TODO: generate QR dari kodeQr (ZXing)
-    Box(
-        contentAlignment = Alignment.Center,
+private fun SisaWaktu(jam: State<LocalDateTime>, berlakuSampai: String) {
+    val sisa = teksSisaWaktu(berlakuSampai, jam.value) ?: return
+    Text(
+        text = "Sisa waktu $sisa",
+        style = MaterialTheme.typography.labelLarge,
+        fontFamily = FontFamily.Monospace,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 2.dp),
+    )
+}
+
+/** Pengganti QR saat tiket BATAL/KEDALUWARSA: QR disembunyikan agar tidak dipindai. */
+@Composable
+private fun TiketTidakBerlaku(status: StatusTiket, berlakuSampai: String) {
+    val dibatalkan = status == StatusTiket.BATAL
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .size(220.dp)
+            .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .border(2.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)),
+            .padding(24.dp),
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(
+            imageVector = if (dibatalkan) Icons.Outlined.Block else Icons.Outlined.TimerOff,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(48.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = if (dibatalkan) "Tiket dibatalkan" else "Tiket kedaluwarsa",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = if (dibatalkan) {
+                "QR tiket ini tidak bisa dipindai lagi. Buat tiket baru untuk menyetor sampah."
+            } else {
+                "Masa berlaku habis pada ${formatTanggal(berlakuSampai)}. Buat tiket baru untuk menyetor sampah."
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** Petugas sudah mengonfirmasi: QR diganti ringkasan setoran. */
+@Composable
+private fun SetoranDikonfirmasi(tiket: TiketSetor, onKembaliKeBeranda: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .padding(top = 32.dp, bottom = 24.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(112.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+        ) {
             Icon(
-                imageVector = Icons.Outlined.QrCode2,
+                Icons.Outlined.CheckCircle,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(96.dp),
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(72.dp),
             )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "QR akan tampil di sini",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = "Setoran dikonfirmasi",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Text(
+            text = tiket.kodeQr,
+            style = MaterialTheme.typography.bodyMedium,
+            fontFamily = FontFamily.Monospace,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(24.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        ) {
+            Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "+${formatRupiah(tiket.total ?: 0)}",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = "Total ${formatKg(tiket.totalKgAktual)} · saldo sudah bertambah",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+        Button(onClick = onKembaliKeBeranda, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Icon(Icons.Outlined.Home, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Kembali ke Beranda")
         }
     }
 }
 
 @Composable
-fun BadgeMenunggu() {
+fun BadgeStatusTiket(status: StatusTiket) {
+    val c = MaterialTheme.colorScheme
+    val (teks, latar, warnaTeks) = when (status) {
+        StatusTiket.MENUNGGU -> Triple("Menunggu", c.tertiaryContainer, c.onTertiaryContainer)
+        StatusTiket.SELESAI -> Triple("Selesai", c.primaryContainer, c.onPrimaryContainer)
+        StatusTiket.BATAL -> Triple("Dibatalkan", c.errorContainer, c.onErrorContainer)
+        StatusTiket.KEDALUWARSA -> Triple("Kedaluwarsa", c.surfaceVariant, c.onSurfaceVariant)
+    }
     Text(
-        text = "Menunggu",
+        text = teks,
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onTertiaryContainer,
+        color = warnaTeks,
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.tertiaryContainer)
+            .background(latar)
             .padding(horizontal = 10.dp, vertical = 4.dp),
     )
 }

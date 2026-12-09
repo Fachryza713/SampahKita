@@ -21,12 +21,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.QrCode
+import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material3.Card
@@ -59,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.model.JenisTransaksi
 import com.sampahkita.app.data.model.StatusTransaksi
+import com.sampahkita.app.data.model.TiketSetor
 import com.sampahkita.app.data.model.Transaksi
 import com.sampahkita.app.ui.common.LocaleIndonesia
 import com.sampahkita.app.ui.common.dataOrNull
@@ -83,6 +86,8 @@ private val formatBulan = DateTimeFormatter.ofPattern("MMMM yyyy", LocaleIndones
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TabunganScreen(
+    /** Buka Drop-Off Pass (QR) tiket yang masih menunggu dipindai. */
+    onBukaTiket: (tiketId: String) -> Unit,
     onSetorSampah: () -> Unit,
     viewModel: TabunganViewModel = viewModel(factory = TabunganViewModel.Factory),
 ) {
@@ -105,6 +110,14 @@ fun TabunganScreen(
         ) { state ->
             Column(Modifier.fillMaxSize()) {
                 Ringkasan(state, Modifier.padding(horizontal = 16.dp))
+                if (state.tiketMenunggu.isNotEmpty()) {
+                    TiketMenunggu(
+                        tiket = state.tiketMenunggu,
+                        namaBank = { id -> state.bankById(id)?.nama ?: "Bank Sampah" },
+                        onBuka = onBukaTiket,
+                        modifier = Modifier.padding(horizontal = 16.dp).padding(top = 12.dp),
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
                 PrimaryTabRow(selectedTabIndex = state.filter.ordinal) {
                     FilterTabungan.entries.forEach { f ->
@@ -211,6 +224,51 @@ private fun StatKecil(label: String, nilai: String, modifier: Modifier = Modifie
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.bodySmall)
         Text(nilai, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+// ---------- Tiket menunggu ----------
+
+/** Tiket yang belum dipindai petugas; ketuk untuk membuka QR-nya lagi. */
+@Composable
+private fun TiketMenunggu(
+    tiket: List<TiketSetor>,
+    namaBank: (String) -> String,
+    onBuka: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = "Tiket menunggu dipindai",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        tiket.forEach { t ->
+            Card(
+                onClick = { onBuka(t.id) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                ),
+            ) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.QrCode2, contentDescription = null, modifier = Modifier.size(28.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(t.kodeQr, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "${namaBank(t.bankSampahId)} · s.d. ${formatTanggal(t.berlakuSampai)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Lihat QR tiket ${t.kodeQr}")
+                }
+            }
+        }
     }
 }
 

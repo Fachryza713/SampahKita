@@ -9,6 +9,12 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Indikator offline (ConnectivityManager.NetworkCallback). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Petugas memindai QR tiket dengan CameraX. Karena izin ini dideklarasikan, kamera foto profil
+         (TakePicture) juga harus meminta izin dulu. HP tanpa kamera tetap bisa memasang aplikasi. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
 
     <application
         android:name=".SampahKitaApp"
@@ -32,8 +38,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Foto profil dari kamera: file sementara di cacheDir/kamera, dibagikan ke aplikasi kamera.
-             Izin CAMERA sengaja tidak dideklarasikan (tidak perlu untuk intent kamera). -->
+        <!-- Foto profil dari kamera: file sementara di cacheDir/kamera, dibagikan ke aplikasi kamera. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

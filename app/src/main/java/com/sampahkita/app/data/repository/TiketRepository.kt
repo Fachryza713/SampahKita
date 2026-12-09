@@ -7,6 +7,7 @@ import com.sampahkita.app.data.model.StatusTiket
 import com.sampahkita.app.data.model.TiketSetor
 import com.sampahkita.app.data.model.User
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 interface TiketRepository {
@@ -28,10 +29,22 @@ interface TiketRepository {
         kategori: List<KategoriSampah>,
     ): TiketSetor
 
+    /**
+     * Satu tiket milik [nasabahId] (real-time), mis. Drop-Off Pass yang menunggu dipindai; null jika
+     * tidak ada di [tiketSaya]. Sengaja lewat query yang sama, bukan listener dokumen: listener dokumen
+     * tiket yang baru dibuat ditolak Security Rules selama penulisannya belum sampai di server.
+     * Offline tetap dikirim dari cache, sehingga QR masih bisa ditampilkan.
+     */
+    fun tiket(nasabahId: String, tiketId: String): Flow<TiketSetor?> =
+        tiketSaya(nasabahId).map { list -> list.firstOrNull { it.id == tiketId } }.distinctUntilChanged()
+
     suspend fun batalkan(tiketId: String)
 
     /** Petugas: cari tiket berdasarkan kode QR (tidak peka huruf besar/kecil). null jika tidak ada. */
     suspend fun cariByKode(kode: String): TiketSetor?
+
+    /** Petugas: cari tiket berdasarkan id dokumen (dari QR). null jika tidak ada atau id tidak valid. */
+    suspend fun cariById(tiketId: String): TiketSetor?
 
     /**
      * Petugas: konfirmasi setoran dengan berat aktual (kategoriId → kg) dalam satu transaksi:

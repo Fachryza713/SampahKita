@@ -12,6 +12,7 @@ import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.ItemSetor
 import com.sampahkita.app.data.model.KategoriSampah
+import com.sampahkita.app.data.model.StatusTiket
 import com.sampahkita.app.data.model.TiketSetor
 import com.sampahkita.app.data.repository.BankSampahRepository
 import com.sampahkita.app.data.repository.KategoriRepository
@@ -36,16 +37,32 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Duration
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToLong
 
 private const val LANGKAH_KG = 0.5
 private const val MAKS_KG = 100.0
 private const val BERAT_AWAL_KG = 1.0
+
+private val FORMAT_WAKTU_TIKET: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+
+/** Hitung mundur masa berlaku, mis. "23:41:07"; null jika sudah lewat atau format tidak dikenal. */
+fun teksSisaWaktu(berlakuSampai: String, sekarang: LocalDateTime): String? {
+    val batas = runCatching { LocalDateTime.parse(berlakuSampai, FORMAT_WAKTU_TIKET) }.getOrNull() ?: return null
+    val sisa = Duration.between(sekarang, batas)
+    if (sisa.isNegative || sisa.isZero) return null
+    val detik = sisa.seconds
+    return String.format(Locale.ROOT, "%02d:%02d:%02d", detik / 3600, (detik % 3600) / 60, detik % 60)
+}
 
 @Immutable
 data class TiketSetorUiState(
@@ -57,8 +74,11 @@ data class TiketSetorUiState(
     val dipilih: Map<String, Double> = emptyMap(),
     val isMembuat: Boolean = false,
     val isMembatalkan: Boolean = false,
-    /** Jika ada, tampilkan langkah 2 (Drop-Off Pass). */
-    val tiketAktif: TiketSetor? = null,
+    /**
+     * Jika ada, tampilkan langkah 2 (Drop-Off Pass) untuk tiket ini, real-time: QR selama MENUNGGU,
+     * layar sukses setelah petugas mengonfirmasi, keterangan jika BATAL/KEDALUWARSA.
+     */
+    val tiketDitampilkan: TiketSetor? = null,
 ) {
     /** Dihitung sekali per state. */
     val estimasi: Long by lazy {
@@ -78,7 +98,7 @@ private data class DataTiket(
     val bankList: List<BankSampah>,
     val bankTerpilih: BankSampah?,
     val kategori: List<KategoriSampah>,
-    val tiketAktif: TiketSetor?,
+    val tiketDitampilkan: TiketSetor?,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -87,7 +107,7 @@ class TiketSetorViewModel(
     private val kategoriRepository: KategoriRepository,
     private val bankSampahRepository: BankSampahRepository,
     private val tiketRepository: TiketRepository,
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
     /** Pilihan kategori & berat (bukan dari database). Isi awal dari Katalog jika ada. */
@@ -102,24 +122,38 @@ class TiketSetorViewModel(
     private val bankDipilihId = MutableStateFlow<String?>(savedStateHandle[Screen.TiketSetor.ARG_BANK_SAMPAH_ID])
     private val muatUlang = MutableStateFlow(0)
 
+    /**
+     * Id tiket yang sedang ditampilkan. Diisi dari argumen navigasi, saat tiket dibuat, atau dari tiket
+     * MENUNGGU terakhir; lalu dipantau sampai ditutup, agar status SELESAI bisa ditampilkan (tiket
+     * aktif sendiri hilang begitu dikonfirmasi). Disimpan di SavedStateHandle agar selamat dari
+     * process death.
+     */
+    private val tiketDipantauId: StateFlow<String?> =
+        savedStateHandle.getStateFlow(Screen.TiketSetor.ARG_TIKET_ID, null)
+
     private val _pesan = Channel<String>(Channel.BUFFERED)
     /** Pesan sekali tampil untuk Snackbar. */
     val pesan: Flow<String> = _pesan.receiveAsFlow()
 
-    /** Tiket aktif real-time: begitu petugas mengonfirmasi, layar kembali ke form. */
+    /** Tiket real-time: begitu petugas mengonfirmasi, QR berganti layar sukses. */
     val uiState: StateFlow<UiState<TiketSetorUiState>> = combine(
         muatUlang.flatMapLatest { dataTiket().asUiState { it.bankList.isEmpty() } },
         lokal,
     ) { hasil, l ->
         hasil.map { d ->
-            l.copy(bankList = d.bankList, bankTerpilih = d.bankTerpilih, kategori = d.kategori, tiketAktif = d.tiketAktif)
+            l.copy(
+                bankList = d.bankList,
+                bankTerpilih = d.bankTerpilih,
+                kategori = d.kategori,
+                tiketDitampilkan = d.tiketDitampilkan,
+            )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
     private fun dataTiket(): Flow<DataTiket> =
         authRepository.currentUser.map { it?.id }.distinctUntilChanged().flatMapLatest { uid ->
             val banks = bankSampahRepository.bankSampah()
-            val tiket = if (uid == null) flowOf(null) else tiketRepository.tiketAktif(uid)
+            val tiket: Flow<TiketSetor?> = if (uid == null) flowOf(null) else tiketDitampilkan(uid)
             // Ada tiket aktif: tampilkan harga sesuai bank pada tiket.
             val terpilih = combine(banks, tiket, bankDipilihId) { list, t, id ->
                 list.firstOrNull { it.id == (t?.bankSampahId ?: id) } ?: list.firstOrNull()
@@ -128,6 +162,28 @@ class TiketSetorViewModel(
                 .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else kategoriRepository.kategori(id) }
             combine(banks, terpilih, kategori, tiket) { list, bank, k, t -> DataTiket(list, bank, k, t) }
         }
+
+    private fun tiketDitampilkan(uid: String): Flow<TiketSetor?> = tiketDipantauId.flatMapLatest { id ->
+        if (id != null) {
+            tiketRepository.tiket(uid, id)
+        } else {
+            // Belum ada tiket dipilih: tiket MENUNGGU terakhir (jika ada) dipantau mulai sekarang.
+            tiketRepository.tiketAktif(uid).onEach { t -> if (t != null) pantau(t.id) }
+        }
+    }
+
+    private fun pantau(tiketId: String?) {
+        savedStateHandle[Screen.TiketSetor.ARG_TIKET_ID] = tiketId
+    }
+
+    /**
+     * Tutup tiket yang sudah selesai/batal/kedaluwarsa agar layar kembali ke form (atau ke tiket
+     * MENUNGGU lain). Tiket MENUNGGU tetap dipantau.
+     */
+    fun tutupTiketSelesai() {
+        val tiket = uiState.value.dataOrNull()?.tiketDitampilkan ?: return
+        if (tiket.statusPada(LocalDateTime.now()) != StatusTiket.MENUNGGU) pantau(null)
+    }
 
     fun pilihBank(bank: BankSampah) {
         bankDipilihId.value = bank.id
@@ -160,7 +216,8 @@ class TiketSetorViewModel(
                 val items = s.kategori.mapNotNull { k ->
                     s.dipilih[k.id]?.let { ItemSetor(kategoriId = k.id, perkiraanKg = it) }
                 }
-                tiketRepository.buatTiket(nasabah, bank.id, items, s.kategori)
+                val tiket = tiketRepository.buatTiket(nasabah, bank.id, items, s.kategori)
+                pantau(tiket.id)
                 lokal.update { it.copy(dipilih = emptyMap()) }
             } catch (e: CancellationException) {
                 throw e
@@ -174,11 +231,14 @@ class TiketSetorViewModel(
 
     fun batalkanTiket() {
         if (lokal.value.isMembatalkan) return
-        val tiket = uiState.value.dataOrNull()?.tiketAktif ?: return
+        val tiket = uiState.value.dataOrNull()?.tiketDitampilkan ?: return
         lokal.update { it.copy(isMembatalkan = true) }
         viewModelScope.launch {
             try {
                 tiketRepository.batalkan(tiket.id)
+                // Dibatalkan sendiri: langsung kembali ke form.
+                pantau(null)
+                _pesan.send("Tiket ${tiket.kodeQr} dibatalkan")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

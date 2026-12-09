@@ -21,7 +21,12 @@ import com.sampahkita.app.di.appContainer
 import com.sampahkita.app.ui.common.formatAngkaKg
 import com.sampahkita.app.ui.common.formatTanggal
 import com.sampahkita.app.ui.common.toPesanIndonesia
+import com.sampahkita.app.util.TiketQr
+import com.sampahkita.app.util.bacaIsiQr
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,6 +34,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
@@ -37,6 +43,12 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToLong
 
 const val MAKS_BERAT_KG = 100.0
+
+const val PESAN_QR_BUKAN_TIKET = "QR ini bukan tiket SampahKita"
+const val PESAN_QR_TIDAK_COCOK = "QR tiket tidak valid: kode tidak cocok dengan data tiket."
+
+/** QR asing: pemindaian dilanjutkan setelah jeda ini. */
+const val JEDA_QR_ASING_MS = 2_000L
 
 private val FORMAT_WAKTU: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
@@ -94,7 +106,18 @@ data class ScanUiState(
     val online: Boolean = true,
     /** fotoVersi nasabah pemilik tiket yang ditemukan; null = avatar inisial. */
     val fotoVersiNasabah: Long? = null,
+    /**
+     * Analisis kamera dihentikan setelah QR terbaca, agar QR yang sama tidak diproses berkali-kali.
+     * Dilanjutkan lewat "Scan berikutnya" ([ScanViewModel.reset]) atau 2 detik setelah QR asing.
+     */
+    val jedaKamera: Boolean = false,
 ) {
+    /** Kamera tampil selama formulir timbangan / layar sukses belum terbuka. */
+    val tampilKamera: Boolean get() = hasil !is HasilScan.Ditemukan && hasil !is HasilScan.Sukses
+
+    /** Kamera sedang menganalisis frame (mencari QR). */
+    val kameraAktif: Boolean get() = tampilKamera && !jedaKamera && !isMencari
+
     private val ditemukan get() = hasil as? HasilScan.Ditemukan
 
     /** kategoriId → berat aktual valid (null jika ada input tidak valid). Dihitung sekali per state. */
@@ -129,6 +152,16 @@ class ScanViewModel(
     /** Memantau foto profil nasabah tiket yang sedang ditampilkan. */
     private var jobFotoNasabah: Job? = null
 
+    /** Menunggu 2 detik setelah QR asing sebelum kamera memindai lagi. */
+    private var jobJeda: Job? = null
+
+    /** QR terakhir yang valid, untuk "Coba lagi" saat pencarian gagal karena jaringan. */
+    private var qrTerakhir: TiketQr? = null
+
+    private val _pesan = Channel<String>(Channel.CONFLATED)
+    /** Pesan sekali tampil untuk Snackbar. */
+    val pesan: Flow<String> = _pesan.receiveAsFlow()
+
     private val _uiState = MutableStateFlow(ScanUiState(online = statusKoneksi.online.value))
     val uiState: StateFlow<ScanUiState> = _uiState.asStateFlow()
 
@@ -140,6 +173,7 @@ class ScanViewModel(
 
     fun onKodeChange(teks: String) = _uiState.update { it.copy(kodeInput = teks.uppercase().take(24)) }
 
+    /** Input kode manual. */
     fun cari() {
         val kode = _uiState.value.kodeInput.trim()
         if (kode.isEmpty()) {
@@ -147,12 +181,59 @@ class ScanViewModel(
             return
         }
         if (_uiState.value.isMencari) return
+        qrTerakhir = null
+        proses(kode) { tiketRepository.cariByKode(kode) }
+    }
+
+    /**
+     * Teks QR dari kamera. Bukan QR SampahKita: Snackbar lalu lanjut memindai setelah 2 detik.
+     * QR tiket: kamera dijeda, tiket dicari lewat id-nya, lalu sama seperti input manual.
+     * @return true jika QR tiket SampahKita (layar memberi getar singkat).
+     */
+    fun onQrTerbaca(teks: String): Boolean {
+        if (!_uiState.value.kameraAktif) return false
+        val qr = bacaIsiQr(teks)
+        jobJeda?.cancel()
+        if (qr == null) {
+            _uiState.update { it.copy(jedaKamera = true) }
+            _pesan.trySend(PESAN_QR_BUKAN_TIKET)
+            jobJeda = viewModelScope.launch {
+                delay(JEDA_QR_ASING_MS)
+                _uiState.update { it.copy(jedaKamera = false) }
+            }
+            return false
+        }
+        qrTerakhir = qr
+        _uiState.update { it.copy(jedaKamera = true, kodeInput = qr.kode) }
+        proses(qr.kode) { cariDariQr(qr) }
+        return true
+    }
+
+    /** Ulangi pencarian terakhir (QR atau kode manual) setelah gagal karena jaringan. */
+    fun cobaLagi() {
+        val qr = qrTerakhir
+        if (qr == null) {
+            cari()
+        } else if (!_uiState.value.isMencari) {
+            proses(qr.kode) { cariDariQr(qr) }
+        }
+    }
+
+    /** Tiket dari id di QR; kode di QR harus sama dengan kode di dokumen. */
+    private suspend fun cariDariQr(qr: TiketQr): TiketSetor? {
+        val tiket = tiketRepository.cariById(qr.tiketId) ?: return null
+        if (!tiket.kodeQr.equals(qr.kode, ignoreCase = true)) throw OperasiGagalException(PESAN_QR_TIDAK_COCOK)
+        return tiket
+    }
+
+    /** Ambil tiket lalu periksa dengan [periksaTiket]; hasilnya formulir timbangan atau pesan penolakan. */
+    private fun proses(kode: String, ambil: suspend () -> TiketSetor?) {
         jobFotoNasabah?.cancel()
         _uiState.update { it.copy(isMencari = true, fotoVersiNasabah = null) }
         viewModelScope.launch {
             val hasil = try {
                 val petugas = authRepository.currentUser.first()
-                val tiket = tiketRepository.cariByKode(kode)
+                val tiket = ambil()
                 val banks = bankSampahRepository.bankSampah().first()
                 val error = periksaTiket(
                     tiket = tiket,
@@ -231,9 +312,11 @@ class ScanViewModel(
         }
     }
 
-    /** Kembali ke kondisi awal untuk memindai tiket berikutnya. */
+    /** Kembali ke kondisi awal untuk memindai tiket berikutnya; kamera aktif lagi. */
     fun reset() {
         jobFotoNasabah?.cancel()
+        jobJeda?.cancel()
+        qrTerakhir = null
         _uiState.update { ScanUiState(online = it.online) }
     }
 

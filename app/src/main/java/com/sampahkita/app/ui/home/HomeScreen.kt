@@ -90,6 +90,8 @@ fun HomeScreen(
     onToggleTheme: () -> Unit,
     onBukaNotifikasi: () -> Unit,
     onNavigate: (Screen) -> Unit,
+    /** Buka Drop-Off Pass (QR) tiket ini. */
+    onBukaTiket: (tiketId: String) -> Unit,
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -152,7 +154,7 @@ fun HomeScreen(
                 onCobaLagi = viewModel::refresh,
                 loading = { HomeSkeleton() },
             ) { state ->
-                HomeContent(state = state, onNavigate = onNavigate)
+                HomeContent(state = state, onNavigate = onNavigate, onBukaTiket = onBukaTiket)
             }
         }
     }
@@ -161,7 +163,11 @@ fun HomeScreen(
 private fun User.namaDepan(): String = nama.substringBefore(' ')
 
 @Composable
-private fun HomeContent(state: HomeUiState, onNavigate: (Screen) -> Unit) {
+private fun HomeContent(
+    state: HomeUiState,
+    onNavigate: (Screen) -> Unit,
+    onBukaTiket: (tiketId: String) -> Unit,
+) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp),
@@ -181,7 +187,7 @@ private fun HomeContent(state: HomeUiState, onNavigate: (Screen) -> Unit) {
                 TiketAktifCard(
                     tiket = tiket,
                     namaBank = state.namaBank(tiket.bankSampahId),
-                    onClick = { onNavigate(Screen.TiketSetor) },
+                    onClick = { onBukaTiket(tiket.id) },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
@@ -338,7 +344,7 @@ private fun TiketAktifCard(
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Lihat tiket")
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Lihat QR tiket")
         }
     }
 }

@@ -102,4 +102,28 @@ class FakeTiketRepositoryTest {
             assertEquals("Tiket kedaluwarsa", e.message)
         }
     }
+    @Test
+    fun tiketDipantauBerubahJadiSelesaiDenganTotal() = runBlocking {
+        val tiket = repo.buatTiket(nasabah, "bs-01", items, DummyData.kategori)
+        assertEquals(StatusTiket.MENUNGGU, repo.tiket(nasabah.id, tiket.id).first()?.status)
+        assertNull(repo.tiket(nasabah.id, tiket.id).first()?.total)
+
+        val hasil = repo.konfirmasiSetoran(tiket.id, mapOf("k-01" to 2.0), DummyData.petugas)
+        val selesai = repo.tiket(nasabah.id, tiket.id).first()!!
+        assertEquals(StatusTiket.SELESAI, selesai.status)
+        assertEquals(hasil.total, selesai.total)
+        assertEquals(2.0, selesai.totalKgAktual, 0.0)
+        assertNull(repo.tiket(nasabah.id, "tidak-ada").first())
+        // Tiket nasabah lain tidak bisa dipantau.
+        assertNull(repo.tiket("u-lain", tiket.id).first())
+    }
+
+    @Test
+    fun cariByIdUntukQr() = runBlocking {
+        val tiket = repo.buatTiket(nasabah, "bs-01", items, DummyData.kategori)
+        assertEquals(tiket.kodeQr, repo.cariById(tiket.id)?.kodeQr)
+        assertNull(repo.cariById("tidak-ada"))
+        waktu = waktu.plusHours(25)
+        assertEquals(StatusTiket.KEDALUWARSA, repo.cariById(tiket.id)?.status)
+    }
 }

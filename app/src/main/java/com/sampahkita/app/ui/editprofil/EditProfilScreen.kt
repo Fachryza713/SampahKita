@@ -1,6 +1,8 @@
 package com.sampahkita.app.ui.editprofil
 
+import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -54,8 +56,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -84,6 +88,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.auth.PESAN_USERNAME_DIPAKAI
@@ -141,6 +146,38 @@ fun EditProfilScreen(
         val uri = uriKamera
         uriKamera = null
         if (berhasil && uri != null) viewModel.onFotoDipilih(uri) else hapusBerkasKamera(context)
+    }
+
+    fun bukaKamera() {
+        val uri = buatUriKamera(context)
+        uriKamera = uri.toString()
+        try {
+            ambilFoto.launch(uri)
+        } catch (e: ActivityNotFoundException) {
+            uriKamera = null
+            hapusBerkasKamera(context)
+            tampilkan("Aplikasi kamera tidak ditemukan")
+        }
+    }
+
+    // Manifest mendeklarasikan izin CAMERA (pemindai QR petugas), sehingga intent kamera ditolak
+    // sistem (SecurityException) jika izin itu belum diberikan. Minta dulu; ditolak → sarankan galeri.
+    val mintaIzinKamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { diberikan ->
+        if (diberikan) {
+            bukaKamera()
+        } else {
+            scope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                val hasil = snackbarHostState.showSnackbar(
+                    message = "Izin kamera ditolak. Pilih foto dari galeri saja.",
+                    actionLabel = "Galeri",
+                    duration = SnackbarDuration.Long,
+                )
+                if (hasil == SnackbarResult.ActionPerformed) {
+                    pilihGaleri.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }
+            }
+        }
     }
 
     LaunchedEffect(viewModel) {
@@ -279,15 +316,9 @@ fun EditProfilScreen(
             },
             onKamera = {
                 sheetFoto = false
-                val uri = buatUriKamera(context)
-                uriKamera = uri.toString()
-                try {
-                    ambilFoto.launch(uri)
-                } catch (e: ActivityNotFoundException) {
-                    uriKamera = null
-                    hapusBerkasKamera(context)
-                    tampilkan("Aplikasi kamera tidak ditemukan")
-                }
+                val adaIzin = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                    PackageManager.PERMISSION_GRANTED
+                if (adaIzin) bukaKamera() else mintaIzinKamera.launch(Manifest.permission.CAMERA)
             },
             onHapus = {
                 sheetFoto = false

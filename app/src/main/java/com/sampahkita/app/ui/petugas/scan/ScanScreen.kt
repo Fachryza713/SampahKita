@@ -1,6 +1,5 @@
 package com.sampahkita.app.ui.petugas.scan
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,17 +35,25 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -65,7 +72,6 @@ import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.PesanButuhKoneksi
 import com.sampahkita.app.ui.components.SkeletonBaris
 import com.sampahkita.app.ui.components.SkeletonKartu
-import com.sampahkita.app.ui.theme.DarkColorScheme
 import kotlin.math.roundToLong
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -73,8 +79,22 @@ import kotlin.math.roundToLong
 fun ScanScreen(viewModel: ScanViewModel = viewModel(factory = ScanViewModel.Factory)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
+    val haptic = LocalHapticFeedback.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val fokusKode = remember { FocusRequester() }
+    val snackbarHostState = remember { SnackbarHostState() }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Scan & Timbang") }) }) { innerPadding ->
+    LaunchedEffect(viewModel) {
+        viewModel.pesan.collect { pesan ->
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(pesan)
+        }
+    }
+
+    Scaffold(
+        topBar = { TopAppBar(title = { Text("Scan & Timbang") }) },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+    ) { innerPadding ->
         Column(
             Modifier
                 .fillMaxSize()
@@ -87,7 +107,24 @@ fun ScanScreen(viewModel: ScanViewModel = viewModel(factory = ScanViewModel.Fact
             when (val hasil = state.hasil) {
                 is HasilScan.Sukses -> LayarSukses(hasil, onBerikutnya = viewModel::reset)
                 else -> {
-                    KameraPlaceholder()
+                    if (state.tampilKamera) {
+                        PemindaiQr(
+                            aktif = state.kameraAktif,
+                            keterangan = when {
+                                state.isMencari -> "Memeriksa tiket…"
+                                state.jedaKamera -> "Pemindaian dijeda"
+                                else -> "Arahkan kamera ke QR tiket nasabah"
+                            },
+                            onQrTerbaca = { teks ->
+                                // Getar singkat hanya untuk QR tiket SampahKita.
+                                if (viewModel.onQrTerbaca(teks)) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            },
+                            onKetikManual = {
+                                fokusKode.requestFocus()
+                                keyboard?.show()
+                            },
+                        )
+                    }
                     // Input kode manual
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
@@ -104,7 +141,9 @@ fun ScanScreen(viewModel: ScanViewModel = viewModel(factory = ScanViewModel.Fact
                                 focusManager.clearFocus()
                                 viewModel.cari()
                             }),
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .focusRequester(fokusKode),
                         )
                         Spacer(Modifier.width(8.dp))
                         FilledTonalButton(
@@ -131,7 +170,7 @@ fun ScanScreen(viewModel: ScanViewModel = viewModel(factory = ScanViewModel.Fact
                             repeat(2) { SkeletonKartu(56.dp) }
                             SkeletonKartu(48.dp)
                         }
-                        hasil is HasilScan.Gagal && hasil.bisaDicobaLagi -> ErrorState(hasil.pesan, onCobaLagi = viewModel::cari)
+                        hasil is HasilScan.Gagal && hasil.bisaDicobaLagi -> ErrorState(hasil.pesan, onCobaLagi = viewModel::cobaLagi)
                         hasil is HasilScan.Gagal -> PesanTiketDitolak(hasil.pesan)
                         hasil is HasilScan.Ditemukan -> FormTimbangan(
                             hasil = hasil,
@@ -144,53 +183,22 @@ fun ScanScreen(viewModel: ScanViewModel = viewModel(factory = ScanViewModel.Fact
                         )
                         else -> Unit
                     }
+                    // Kamera dijeda setelah QR terbaca, atau formulir timbangan terbuka.
+                    if (!state.isMencari && (state.jedaKamera || hasil is HasilScan.Ditemukan)) {
+                        OutlinedButton(
+                            onClick = {
+                                focusManager.clearFocus()
+                                viewModel.reset()
+                            },
+                            enabled = !state.isMenyimpan,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) {
+                            Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Scan berikutnya")
+                        }
+                    }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun KameraPlaceholder() {
-    // TODO: CameraX + ML Kit Barcode
-    // Area kamera selalu gelap: pakai skema warna gelap di bagian ini saja.
-    MaterialTheme(colorScheme = DarkColorScheme) {
-        val warnaBingkai = MaterialTheme.colorScheme.primary
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(240.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerLowest),
-        ) {
-            // Bingkai scan berupa 4 sudut
-            Canvas(Modifier.size(170.dp)) {
-                val p = size.width
-                val l = p * 0.22f
-                val w = 6.dp.toPx()
-                listOf(
-                    Offset(0f, 0f) to listOf(Offset(l, 0f), Offset(0f, l)),
-                    Offset(p, 0f) to listOf(Offset(p - l, 0f), Offset(p, l)),
-                    Offset(0f, p) to listOf(Offset(l, p), Offset(0f, p - l)),
-                    Offset(p, p) to listOf(Offset(p - l, p), Offset(p, p - l)),
-                ).forEach { (sudut, ujung) ->
-                    ujung.forEach { drawLine(warnaBingkai, sudut, it, strokeWidth = w, cap = StrokeCap.Round) }
-                }
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(
-                    Icons.Outlined.QrCodeScanner,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(48.dp),
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "Kamera scanner segera hadir",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
             }
         }
     }

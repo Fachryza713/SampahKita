@@ -66,6 +66,9 @@ class FakeTiketRepository(
     override suspend fun cariByKode(kode: String): TiketSetor? =
         semuaTiket.value.lastOrNull { it.kodeQr.equals(kode.trim(), ignoreCase = true) }?.denganKedaluwarsa()
 
+    override suspend fun cariById(tiketId: String): TiketSetor? =
+        semuaTiket.value.firstOrNull { it.id == tiketId }?.denganKedaluwarsa()
+
     override suspend fun konfirmasiSetoran(
         tiketId: String,
         beratAktual: Map<String, Double>,
@@ -87,7 +90,7 @@ class FakeTiketRepository(
         }
         val totalKg = bulatkanKg(rincian.sumOf { it.beratAktualKg ?: 0.0 })
 
-        ubah(tiketId) { it.copy(status = StatusTiket.SELESAI, items = rincian) }
+        ubah(tiketId) { it.copy(status = StatusTiket.SELESAI, items = rincian, total = total) }
         users.ubahSaldo(nasabah.id, total, totalKg)
         transaksi.catatSetoran(
             nasabah = nasabah,

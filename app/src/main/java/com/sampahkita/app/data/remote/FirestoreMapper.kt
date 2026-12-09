@@ -127,6 +127,7 @@ fun TiketDto.toDomain(sekarang: Instant = Instant.now()): TiketSetor {
         dibuat = createdAt.keTeksWaktu(),
         nasabahId = nasabahId,
         nasabahNama = nasabahNama,
+        total = total,
     )
 }
 

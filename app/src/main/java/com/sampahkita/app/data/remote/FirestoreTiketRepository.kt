@@ -102,6 +102,11 @@ class FirestoreTiketRepository(
         return koleksi.document(k).get().await().toObject<TiketDto>()?.toDomain(sekarang())
     }
 
+    override suspend fun cariById(tiketId: String): TiketSetor? {
+        if (!idTiketValid(tiketId)) return null
+        return koleksi.document(tiketId).get().await().toObject<TiketDto>()?.toDomain(sekarang())
+    }
+
     override suspend fun konfirmasiSetoran(
         tiketId: String,
         beratAktual: Map<String, Double>,
@@ -192,3 +197,8 @@ class FirestoreTiketRepository(
 }
 
 private fun Instant.keTimestamp(): Timestamp = Timestamp(epochSecond, nano)
+
+/** Id dokumen dari QR: cegah path Firestore tidak valid seperti "a/b". */
+private val POLA_ID_TIKET = Regex("[A-Za-z0-9_-]{1,64}")
+
+private fun idTiketValid(tiketId: String): Boolean = POLA_ID_TIKET.matches(tiketId)

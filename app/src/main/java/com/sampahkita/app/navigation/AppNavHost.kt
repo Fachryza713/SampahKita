@@ -199,6 +199,7 @@ fun AppNavHost(
                     isDark = isDark,
                     onToggleTheme = { onThemeModeChange(toggledThemeMode(isDark)) },
                     onBukaNotifikasi = { navController.navigate(Screen.Notifikasi.route) { launchSingleTop = true } },
+                    onBukaTiket = navController::bukaDropOffPass,
                     onNavigate = { tujuan ->
                         // Tujuan yang ada di bottom nav dibuka sebagai tab; sisanya ditumpuk biasa.
                         if (nasabahNavItems.any { it.screen == tujuan }) {
@@ -235,7 +236,7 @@ fun AppNavHost(
                     },
                 )
             }
-            // TiketSetor: placeholder (fitur 07) yang sudah menerima bankSampahId & items opsional.
+            // TiketSetor: bankSampahId & items opsional (dari Peta/Katalog), tiketId opsional (buka Drop-Off Pass).
             composable(
                 route = Screen.TiketSetor.routePattern,
                 arguments = listOf(
@@ -249,14 +250,21 @@ fun AppNavHost(
                         nullable = true
                         defaultValue = null
                     },
+                    navArgument(Screen.TiketSetor.ARG_TIKET_ID) {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
                 ),
             ) {
                 // Argumen dibaca TiketSetorViewModel lewat SavedStateHandle.
                 TiketSetorScreen(
                     onKembaliKeBeranda = {
-                        navController.navigate(Screen.Home.route) {
-                            popUpTo(Screen.Home.route) { inclusive = false }
-                            launchSingleTop = true
+                        // popBackStack, bukan navigate + popUpTo + launchSingleTop ke Beranda: kombinasi
+                        // itu membuat lifecycle Beranda tertahan di bawah STARTED, sehingga datanya
+                        // (saldo, tiket aktif) berhenti diperbarui sampai layar lain dibuka di atasnya.
+                        if (!navController.popBackStack(Screen.Home.route, inclusive = false)) {
+                            navController.gantiSemuaDengan(Screen.Home.route)
                         }
                     },
                 )
@@ -278,6 +286,7 @@ fun AppNavHost(
             ) {
                 // Argumen dibaca TabunganViewModel lewat SavedStateHandle.
                 TabunganScreen(
+                    onBukaTiket = navController::bukaDropOffPass,
                     onSetorSampah = {
                         navController.navigate(Screen.TiketSetor.route) {
                             popUpTo(Screen.Home.route) { saveState = true }
@@ -394,6 +403,17 @@ private fun NavHostController.gantiSemuaDengan(route: String) {
     if (currentDestination?.route == route) return
     navigate(route) {
         popUpTo(graph.id) { inclusive = true }
+        launchSingleTop = true
+    }
+}
+
+/**
+ * Nasabah: buka Drop-Off Pass (QR) tiket [tiketId] di tab Setor. Tanpa restoreState, agar argumen
+ * tiketId dipakai dan bukan tiket yang tersimpan di state tab sebelumnya (sama seperti dari Peta).
+ */
+private fun NavHostController.bukaDropOffPass(tiketId: String) {
+    navigate(Screen.TiketSetor.createRoute(tiketId = tiketId)) {
+        popUpTo(Screen.Home.route) { saveState = true }
         launchSingleTop = true
     }
 }

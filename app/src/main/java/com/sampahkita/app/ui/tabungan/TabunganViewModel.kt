@@ -13,11 +13,14 @@ import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.JenisTransaksi
 import com.sampahkita.app.data.model.KategoriSampah
+import com.sampahkita.app.data.model.StatusTiket
+import com.sampahkita.app.data.model.TiketSetor
 import com.sampahkita.app.data.model.Transaksi
 import com.sampahkita.app.data.model.User
 import com.sampahkita.app.data.repository.BATAS_HALAMAN
 import com.sampahkita.app.data.repository.BankSampahRepository
 import com.sampahkita.app.data.repository.KategoriRepository
+import com.sampahkita.app.data.repository.TiketRepository
 import com.sampahkita.app.data.repository.TransaksiRepository
 import com.sampahkita.app.di.appContainer
 import com.sampahkita.app.navigation.Screen
@@ -63,6 +66,8 @@ data class TabunganUiState(
     val bulanIni: YearMonth = YearMonth.now(),
     /** true jika mungkin masih ada transaksi lama yang belum dimuat. */
     val bisaMuatLagi: Boolean = false,
+    /** Tiket setor yang masih MENUNGGU dipindai; QR-nya bisa dibuka lagi dari sini. */
+    val tiketMenunggu: List<TiketSetor> = emptyList(),
 ) {
     /** Dihitung sekali per state (urut + kelompok per bulan), sekalipun dibaca berkali-kali. */
     val kelompok: List<KelompokBulan> by lazy {
@@ -101,6 +106,7 @@ private data class DataTabungan(
     val kategori: List<KategoriSampah>,
     val bankList: List<BankSampah>,
     val batas: Int,
+    val tiketMenunggu: List<TiketSetor>,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -109,6 +115,7 @@ class TabunganViewModel(
     private val kategoriRepository: KategoriRepository,
     private val bankSampahRepository: BankSampahRepository,
     private val transaksiRepository: TransaksiRepository,
+    private val tiketRepository: TiketRepository,
     private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
 
@@ -131,6 +138,7 @@ class TabunganViewModel(
                 kategori = d.kategori,
                 bankList = d.bankList,
                 bisaMuatLagi = d.transaksi.size >= d.batas,
+                tiketMenunggu = d.tiketMenunggu,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
@@ -142,13 +150,19 @@ class TabunganViewModel(
             } else {
                 batas.flatMapLatest { n -> transaksiRepository.riwayat(uid, n).map { it to n } }
             }
+            val tiketMenunggu = if (uid == null) {
+                flowOf(emptyList())
+            } else {
+                tiketRepository.tiketSaya(uid).map { list -> list.filter { it.status == StatusTiket.MENUNGGU } }
+            }
             combine(
                 authRepository.currentUser,
                 riwayat,
                 kategoriRepository.kategori(null),
                 bankSampahRepository.bankSampah(),
-            ) { user, (transaksi, n), kategori, bankList ->
-                DataTabungan(user, transaksi, kategori, bankList, n)
+                tiketMenunggu,
+            ) { user, (transaksi, n), kategori, bankList, tiket ->
+                DataTabungan(user, transaksi, kategori, bankList, n, tiket)
             }
         }
 
@@ -206,6 +220,7 @@ class TabunganViewModel(
                     kategoriRepository = c.kategoriRepository,
                     bankSampahRepository = c.bankSampahRepository,
                     transaksiRepository = c.transaksiRepository,
+                    tiketRepository = c.tiketRepository,
                     savedStateHandle = createSavedStateHandle(),
                 )
             }

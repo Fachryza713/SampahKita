@@ -16,15 +16,23 @@ sealed class Screen(val route: String, val judul: String) {
     data object TiketSetor : Screen("tiket_setor", "Setor Sampah") {
         const val ARG_BANK_SAMPAH_ID = "bankSampahId"
         const val ARG_ITEMS = "items"
+        /** Buka Drop-Off Pass tiket ini (dari Beranda / Buku Tabungan). */
+        const val ARG_TIKET_ID = "tiketId"
 
         /** Pola route dengan argumen opsional; "tiket_setor" saja tetap cocok. */
-        val routePattern = "$route?$ARG_BANK_SAMPAH_ID={$ARG_BANK_SAMPAH_ID}&$ARG_ITEMS={$ARG_ITEMS}"
+        val routePattern =
+            "$route?$ARG_BANK_SAMPAH_ID={$ARG_BANK_SAMPAH_ID}&$ARG_ITEMS={$ARG_ITEMS}&$ARG_TIKET_ID={$ARG_TIKET_ID}"
 
         /** @param items kategoriId → perkiraan berat (kg). */
-        fun createRoute(bankSampahId: String? = null, items: Map<String, Double> = emptyMap()): String {
+        fun createRoute(
+            bankSampahId: String? = null,
+            items: Map<String, Double> = emptyMap(),
+            tiketId: String? = null,
+        ): String {
             val query = buildList {
                 bankSampahId?.let { add("$ARG_BANK_SAMPAH_ID=${Uri.encode(it)}") }
                 if (items.isNotEmpty()) add("$ARG_ITEMS=${Uri.encode(encodeItems(items))}")
+                tiketId?.let { add("$ARG_TIKET_ID=${Uri.encode(it)}") }
             }
             return if (query.isEmpty()) route else route + "?" + query.joinToString("&")
         }

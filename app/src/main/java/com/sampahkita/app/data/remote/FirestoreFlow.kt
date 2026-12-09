@@ -40,12 +40,12 @@ fun DocumentReference.snapshotFlow(): Flow<DocumentSnapshot> = callbackFlow {
 private const val BATAS_TUNGGU_TULIS_MS = 4_000L
 
 /**
- * Tunggu penulisan biasa dikonfirmasi server, maksimal [BATAS_TUNGGU_TULIS_MS].
+ * Tunggu penulisan biasa dikonfirmasi server, maksimal [batasMs] (bawaan [BATAS_TUNGGU_TULIS_MS]).
  * Offline: `await()` baru selesai setelah online lagi, padahal data sudah tersimpan di cache dan
  * langsung terlihat di listener. Jadi setelah batas waktu, anggap berhasil (penulisan diantre).
  * Error yang datang sebelum batas waktu (mis. ditolak Security Rules) tetap dilempar.
  */
-suspend fun Task<*>.tungguTulis() {
+suspend fun Task<*>.tungguTulis(batasMs: Long = BATAS_TUNGGU_TULIS_MS) {
     addOnFailureListener { Log.w("FirestoreTulis", "Penulisan gagal", it) }
-    withTimeoutOrNull(BATAS_TUNGGU_TULIS_MS) { await() }
+    withTimeoutOrNull(batasMs) { await() }
 }

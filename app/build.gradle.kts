@@ -72,5 +72,7 @@ dependencies {
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services.auth)
     implementation(libs.googleid)
+    // Foto profil: orientasi EXIF untuk JPG/PNG di Android 8.x (Android 9+ pakai ImageDecoder).
+    implementation(libs.androidx.exifinterface)
     testImplementation(libs.junit)
 }

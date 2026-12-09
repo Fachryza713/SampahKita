@@ -1,10 +1,12 @@
 package com.sampahkita.app.data.remote
 
+import com.google.firebase.firestore.Blob
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.toObject
 import com.sampahkita.app.data.auth.PESAN_USERNAME_DIPAKAI
 import com.sampahkita.app.data.model.User
+import com.sampahkita.app.data.remote.dto.FotoProfilDto
 import com.sampahkita.app.data.remote.dto.UserDto
 import com.sampahkita.app.data.remote.dto.UsernameDto
 import com.sampahkita.app.data.repository.OperasiGagalException
@@ -12,6 +14,9 @@ import com.sampahkita.app.data.repository.UserRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+
+/** Upload foto (≤ 200 KB) butuh lebih lama dari penulisan biasa sebelum dianggap diantre. */
+private const val BATAS_TUNGGU_FOTO_MS = 15_000L
 
 class FirestoreUserRepository(private val db: FirebaseFirestore) : UserRepository {
 
@@ -56,5 +61,36 @@ class FirestoreUserRepository(private val db: FirebaseFirestore) : UserRepositor
 
     override suspend fun simpanFcmToken(uid: String, token: String) {
         db.collection(FirestorePaths.USERS).document(uid).update(Field.FCM_TOKEN, token).tungguTulis()
+    }
+
+    override suspend fun uploadFoto(uid: String, jpeg: ByteArray) {
+        val foto = FotoProfilDto(foto = Blob.fromBytes(jpeg), mime = MIME_JPEG, ukuranByte = jpeg.size.toLong())
+        db.batch()
+            .set(db.collection(FirestorePaths.FOTO_PROFIL).document(uid), foto)
+            .update(
+                db.collection(FirestorePaths.USERS).document(uid),
+                mapOf(Field.FOTO_VERSI to System.currentTimeMillis(), Field.UPDATED_AT to FieldValue.serverTimestamp()),
+            )
+            .commit()
+            .tungguTulis(BATAS_TUNGGU_FOTO_MS)
+    }
+
+    override suspend fun hapusFoto(uid: String) {
+        db.batch()
+            .delete(db.collection(FirestorePaths.FOTO_PROFIL).document(uid))
+            .update(
+                db.collection(FirestorePaths.USERS).document(uid),
+                mapOf(Field.FOTO_VERSI to null, Field.UPDATED_AT to FieldValue.serverTimestamp()),
+            )
+            .commit()
+            .tungguTulis()
+    }
+
+    override fun fotoProfil(uid: String): Flow<ByteArray?> =
+        db.collection(FirestorePaths.FOTO_PROFIL).document(uid).snapshotFlow()
+            .map { it.getBlob(Field.FOTO)?.toBytes() }
+
+    private companion object {
+        const val MIME_JPEG = "image/jpeg"
     }
 }

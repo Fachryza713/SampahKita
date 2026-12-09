@@ -14,4 +14,9 @@ data class User(
     val bankSampahId: String? = null,
     /** Mis. "081234567890"; kosong jika belum diisi (akun lama/dibuat lewat Console). */
     val noHp: String = "",
+    /**
+     * Penanda ada foto profil (epoch ms saat terakhir diganti), sekaligus kunci cache foto.
+     * null = belum punya foto, tampilkan avatar inisial. Fotonya sendiri ada di `fotoProfil/{uid}`.
+     */
+    val fotoVersi: Long? = null,
 )

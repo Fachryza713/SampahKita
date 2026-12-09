@@ -24,7 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
@@ -60,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.ui.common.formatKg
 import com.sampahkita.app.ui.common.formatRupiah
+import com.sampahkita.app.ui.components.AvatarProfil
 import com.sampahkita.app.ui.components.ErrorState
 import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.PesanButuhKoneksi
@@ -223,8 +223,14 @@ private fun FormTimbangan(
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(8.dp))
+                AvatarProfil(
+                    uid = hasil.tiket.nasabahId,
+                    nama = hasil.namaNasabah,
+                    fotoVersi = state.fotoVersiNasabah,
+                    size = 40.dp,
+                    contentDescription = "Foto profil ${hasil.namaNasabah}",
+                )
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = hasil.namaNasabah,

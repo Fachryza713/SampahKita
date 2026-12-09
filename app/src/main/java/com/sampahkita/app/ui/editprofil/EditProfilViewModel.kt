@@ -8,6 +8,11 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.auth.PESAN_USERNAME_DIPAKAI
+import com.sampahkita.app.data.foto.FotoTidakValidException
+import com.sampahkita.app.data.foto.PESAN_FOTO_RUSAK
+import com.sampahkita.app.data.foto.PengolahFoto
+import com.sampahkita.app.data.koneksi.PESAN_BUTUH_KONEKSI
+import com.sampahkita.app.data.koneksi.StatusKoneksi
 import com.sampahkita.app.data.model.User
 import com.sampahkita.app.data.repository.UserRepository
 import com.sampahkita.app.di.appContainer
@@ -26,14 +31,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
 const val PESAN_PROFIL_DIPERBARUI = "Profil berhasil diperbarui"
+const val PESAN_FOTO_DIPERBARUI = "Foto profil diperbarui"
+const val PESAN_FOTO_DIHAPUS = "Foto profil dihapus"
 
 enum class FieldEdit { NAMA, USERNAME, NO_HP }
 
@@ -51,7 +60,29 @@ data class EditProfilUiState(
     val isLoading: Boolean = false,
     /** true setelah tersimpan → layar kembali ke Profil. */
     val tersimpan: Boolean = false,
+
+    // ---- Foto profil (disimpan terpisah dari form, tanpa kembali ke Profil) ----
+    /** Versi foto tersimpan saat ini (real-time); null = avatar inisial. */
+    val fotoVersi: Long? = null,
+    /** JPEG hasil olahan yang belum disimpan; ditampilkan sebagai pratinjau. */
+    val pratinjauFoto: ByteArray? = null,
+    /** Sedang decode + kompres foto pilihan. */
+    val memprosesFoto: Boolean = false,
+    /** Sedang upload atau menghapus foto di Firestore. */
+    val mengunggahFoto: Boolean = false,
+    val online: Boolean = true,
 ) {
+    val sibukFoto: Boolean get() = memprosesFoto || mengunggahFoto
+
+    /** Avatar bisa diketuk untuk memilih foto baru. */
+    val bisaGantiFoto: Boolean get() = awal != null && !sibukFoto && !isLoading && !tersimpan
+
+    val bisaSimpanFoto: Boolean get() = pratinjauFoto != null && !sibukFoto && online
+
+    /** "Hapus Foto" hanya ada jika sudah punya foto; offline dinonaktifkan. */
+    val punyaFoto: Boolean get() = fotoVersi != null
+    val bisaHapusFoto: Boolean get() = punyaFoto && !sibukFoto && online
+
     val usernameNormal: String get() = normalisasiUsername(username)
 
     val usernameBerubah: Boolean get() = awal != null && usernameNormal != awal.username.lowercase()
@@ -73,16 +104,21 @@ data class EditProfilUiState(
         get() = FieldEdit.entries.all { validasi(it) == null } &&
             (!usernameBerubah || statusUsername == StatusUsername.Tersedia)
 
-    val bisaSimpan: Boolean get() = adaPerubahan && formValid && !isLoading && !tersimpan
+    val bisaSimpan: Boolean get() = adaPerubahan && formValid && !isLoading && !tersimpan && !mengunggahFoto
+
+    /** Form yang belum disimpan atau foto pratinjau yang belum diunggah. */
+    val adaYangBelumDisimpan: Boolean get() = (adaPerubahan && !tersimpan) || pratinjauFoto != null
 }
 
 @OptIn(FlowPreview::class)
 class EditProfilViewModel(
     private val authRepository: AuthRepository,
     private val userRepository: UserRepository,
+    private val pengolahFoto: PengolahFoto,
+    private val statusKoneksi: StatusKoneksi,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(EditProfilUiState())
+    private val _uiState = MutableStateFlow(EditProfilUiState(online = statusKoneksi.online.value))
     val uiState: StateFlow<EditProfilUiState> = _uiState.asStateFlow()
 
     private val _pesan = Channel<String>(Channel.BUFFERED)
@@ -97,6 +133,14 @@ class EditProfilViewModel(
             // Isi form sekali; perubahan dokumen berikutnya (mis. saldo) tidak menimpa ketikan.
             val user = authRepository.currentUser.filterNotNull().first()
             _uiState.update { it.copy(awal = user, nama = user.nama, username = user.username, noHp = user.noHp) }
+        }
+        viewModelScope.launch {
+            // Foto ikut real-time (mis. diganti dari HP lain), beda dengan isian form.
+            authRepository.currentUser.map { it?.fotoVersi }.distinctUntilChanged()
+                .collect { v -> _uiState.update { it.copy(fotoVersi = v) } }
+        }
+        viewModelScope.launch {
+            statusKoneksi.online.collect { online -> _uiState.update { it.copy(online = online) } }
         }
         viewModelScope.launch {
             usernameDiketik.debounce(500).collectLatest { username ->
@@ -156,11 +200,77 @@ class EditProfilViewModel(
         }
     }
 
+    /** Foto dari Photo Picker / kamera: olah di background lalu tampilkan pratinjau (belum diunggah). */
+    fun onFotoDipilih(uri: String) {
+        if (_uiState.value.sibukFoto) return
+        _uiState.update { it.copy(memprosesFoto = true) }
+        viewModelScope.launch {
+            try {
+                val jpeg = pengolahFoto.olah(uri)
+                _uiState.update { it.copy(memprosesFoto = false, pratinjauFoto = jpeg) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update { it.copy(memprosesFoto = false) }
+                _pesan.send(if (e is FotoTidakValidException) e.message ?: PESAN_FOTO_RUSAK else PESAN_FOTO_RUSAK)
+            }
+        }
+    }
+
+    fun batalFoto() = _uiState.update { if (it.mengunggahFoto) it else it.copy(pratinjauFoto = null) }
+
+    fun simpanFoto() {
+        val s = _uiState.value
+        val awal = s.awal ?: return
+        val jpeg = s.pratinjauFoto ?: return
+        if (s.sibukFoto) return
+        if (!s.online) {
+            _pesan.trySend(PESAN_BUTUH_KONEKSI)
+            return
+        }
+        ubahFoto(PESAN_FOTO_DIPERBARUI, sukses = { it.copy(pratinjauFoto = null) }) {
+            userRepository.uploadFoto(awal.id, jpeg)
+        }
+    }
+
+    /** Dipanggil setelah dialog konfirmasi. */
+    fun hapusFoto() {
+        val s = _uiState.value
+        val awal = s.awal ?: return
+        if (!s.punyaFoto || s.sibukFoto) return
+        if (!s.online) {
+            _pesan.trySend(PESAN_BUTUH_KONEKSI)
+            return
+        }
+        ubahFoto(PESAN_FOTO_DIHAPUS) { userRepository.hapusFoto(awal.id) }
+    }
+
+    private fun ubahFoto(
+        pesanSukses: String,
+        sukses: (EditProfilUiState) -> EditProfilUiState = { it },
+        aksi: suspend () -> Unit,
+    ) {
+        _uiState.update { it.copy(mengunggahFoto = true) }
+        viewModelScope.launch {
+            val pesan = try {
+                aksi()
+                _uiState.update { sukses(it.copy(mengunggahFoto = false)) }
+                pesanSukses
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update { it.copy(mengunggahFoto = false) }
+                e.toPesanIndonesia()
+            }
+            _pesan.send(pesan)
+        }
+    }
+
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val c = appContainer()
-                EditProfilViewModel(c.authRepository, c.userRepository)
+                EditProfilViewModel(c.authRepository, c.userRepository, c.pengolahFoto, c.statusKoneksi)
             }
         }
     }

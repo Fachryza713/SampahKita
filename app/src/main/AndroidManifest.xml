@@ -32,6 +32,18 @@
             </intent-filter>
         </activity>
 
+        <!-- Foto profil dari kamera: file sementara di cacheDir/kamera, dibagikan ke aplikasi kamera.
+             Izin CAMERA sengaja tidak dideklarasikan (tidak perlu untuk intent kamera). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <!-- FCM: belum mengirim push (butuh Cloud Functions), baru menyimpan token. -->
         <service
             android:name=".notifikasi.SampahKitaMessagingService"

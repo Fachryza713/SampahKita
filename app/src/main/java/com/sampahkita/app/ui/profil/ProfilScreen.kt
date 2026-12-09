@@ -63,6 +63,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.BuildConfig
 import com.sampahkita.app.data.model.Role
 import com.sampahkita.app.data.model.User
+import com.sampahkita.app.ui.components.AvatarProfil
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -209,18 +210,14 @@ private fun HeaderProfil(user: User?) {
             .fillMaxWidth()
             .padding(vertical = 8.dp),
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(88.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary),
-        ) {
-            Text(
-                text = user?.let { inisial(it.nama) }.orEmpty(),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimary,
+        if (user != null) {
+            AvatarProfil(uid = user.id, nama = user.nama, fotoVersi = user.fotoVersi, size = 88.dp)
+        } else {
+            Box(
+                Modifier
+                    .size(88.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
             )
         }
         Spacer(Modifier.height(12.dp))

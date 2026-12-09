@@ -5,9 +5,12 @@ import com.sampahkita.app.data.fake.FakeAuthRepository
 import com.sampahkita.app.data.fake.FakeUserRepository
 import com.sampahkita.app.data.repository.OperasiGagalException
 import com.sampahkita.app.ui.register.StatusUsername
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -62,6 +65,54 @@ class EditProfilTest {
         assertFalse(auth.cekUsernameTersedia("nasabah.baru").getOrThrow())
         assertTrue(auth.cekUsernameTersedia(DummyData.nasabah.username).getOrThrow())
         assertEquals(id, auth.login("nasabah.baru", "123456").getOrThrow().id)
+    }
+
+    @Test
+    fun tombolFotoMengikutiStatus() {
+        val jpeg = ByteArray(10)
+        // Belum punya foto: tidak ada "Hapus Foto".
+        assertFalse(terisi.punyaFoto)
+        assertFalse(terisi.bisaHapusFoto)
+        assertTrue(terisi.bisaGantiFoto)
+
+        val pratinjau = terisi.copy(pratinjauFoto = jpeg)
+        assertTrue(pratinjau.bisaSimpanFoto)
+        assertTrue(pratinjau.adaYangBelumDisimpan) // keluar tanpa simpan → dialog buang perubahan
+        assertFalse(pratinjau.copy(online = false).bisaSimpanFoto)
+
+        // Saat upload: semua tombol foto dan Simpan profil nonaktif.
+        val unggah = pratinjau.copy(mengunggahFoto = true, nama = "Rina Lestari Baru")
+        assertFalse(unggah.bisaSimpanFoto)
+        assertFalse(unggah.bisaGantiFoto)
+        assertFalse(unggah.bisaSimpan)
+
+        val punya = terisi.copy(fotoVersi = 1L)
+        assertTrue(punya.bisaHapusFoto)
+        assertFalse(punya.copy(online = false).bisaHapusFoto)
+        assertFalse(punya.copy(memprosesFoto = true).bisaHapusFoto)
+    }
+
+    @Test
+    fun uploadGantiDanHapusFotoDiRepositoryPalsu() = runBlocking {
+        val users = FakeUserRepository()
+        val id = DummyData.nasabah.id
+        assertNull(users.getUser(id)!!.fotoVersi)
+        assertNull(users.fotoProfil(id).first())
+
+        users.uploadFoto(id, byteArrayOf(1, 2, 3))
+        val versi1 = users.getUser(id)!!.fotoVersi!!
+        assertArrayEquals(byteArrayOf(1, 2, 3), users.fotoProfil(id).first())
+
+        // Ganti foto: versi (kunci cache) selalu berubah.
+        users.uploadFoto(id, byteArrayOf(4, 5))
+        assertNotEquals(versi1, users.getUser(id)!!.fotoVersi)
+        assertArrayEquals(byteArrayOf(4, 5), users.fotoProfil(id).first())
+        // Akun lain tidak ikut berubah.
+        assertNull(users.fotoProfil(DummyData.petugas.id).first())
+
+        users.hapusFoto(id)
+        assertNull(users.getUser(id)!!.fotoVersi)
+        assertNull(users.fotoProfil(id).first())
     }
 
     @Test(expected = OperasiGagalException::class)

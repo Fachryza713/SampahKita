@@ -20,6 +20,8 @@ import com.sampahkita.app.data.fake.FakeNotifikasiRepository
 import com.sampahkita.app.data.fake.FakeTiketRepository
 import com.sampahkita.app.data.fake.FakeTransaksiRepository
 import com.sampahkita.app.data.fake.FakeUserRepository
+import com.sampahkita.app.data.foto.PengolahFoto
+import com.sampahkita.app.data.foto.PengolahFotoProfil
 import com.sampahkita.app.data.lokasi.LokasiProvider
 import com.sampahkita.app.data.preferences.NotifikasiPreferences
 import com.sampahkita.app.data.preferences.ThemePreferences
@@ -41,6 +43,7 @@ import com.sampahkita.app.data.repository.TiketRepository
 import com.sampahkita.app.data.repository.TransaksiRepository
 import com.sampahkita.app.data.repository.UserRepository
 import com.sampahkita.app.notifikasi.PemantauNotifikasi
+import com.sampahkita.app.ui.components.PemuatFotoProfil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -99,6 +102,10 @@ class AppContainer(context: Context) {
     val pencairanRepository: PencairanRepository = palsu?.transaksi ?: FirestorePencairanRepository(firestore)
     val tiketRepository: TiketRepository = palsu?.tiket ?: FirestoreTiketRepository(firestore)
     val notifikasiRepository: NotifikasiRepository = palsu?.notifikasi ?: FirestoreNotifikasiRepository(firestore)
+
+    /** Foto profil: kompres di HP (Edit Profil) dan cache bitmap bersama untuk semua avatar. */
+    val pengolahFoto: PengolahFoto = PengolahFotoProfil(appContext)
+    val pemuatFotoProfil = PemuatFotoProfil(userRepository)
 
     /** Pop-up notifikasi sistem + token FCM; dimulai di [SampahKitaApp.onCreate]. */
     val pemantauNotifikasi = PemantauNotifikasi(

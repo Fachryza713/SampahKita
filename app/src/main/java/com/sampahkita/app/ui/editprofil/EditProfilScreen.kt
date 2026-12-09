@@ -1,16 +1,26 @@
 package com.sampahkita.app.ui.editprofil
 
+import android.content.ActivityNotFoundException
+import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -23,17 +33,26 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Phone
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -44,28 +63,47 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.auth.PESAN_USERNAME_DIPAKAI
+import com.sampahkita.app.data.foto.buatUriKamera
+import com.sampahkita.app.data.foto.hapusBerkasKamera
+import com.sampahkita.app.data.koneksi.PESAN_BUTUH_KONEKSI
+import com.sampahkita.app.ui.components.AvatarProfil
 import com.sampahkita.app.ui.components.LoadingState
+import com.sampahkita.app.ui.components.PesanButuhKoneksi
 import com.sampahkita.app.ui.components.SkeletonBox
 import com.sampahkita.app.ui.components.SkeletonKartu
-import com.sampahkita.app.ui.profil.inisial
 import com.sampahkita.app.ui.register.FieldTeks
 import com.sampahkita.app.ui.register.StatusUsername
 import com.sampahkita.app.ui.register.TampilHurufKecil
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Ukuran avatar besar di Edit Profil. */
+private val UKURAN_AVATAR = 96.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,7 +117,31 @@ fun EditProfilScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val focusManager = LocalFocusManager.current
     var dialogBuang by rememberSaveable { mutableStateOf(false) }
-    val adaYangBelumDisimpan = state.adaPerubahan && !state.tersimpan
+    var sheetFoto by rememberSaveable { mutableStateOf(false) }
+    var dialogHapusFoto by rememberSaveable { mutableStateOf(false) }
+    val adaYangBelumDisimpan = state.adaYangBelumDisimpan
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    fun tampilkan(pesan: String) {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(pesan)
+        }
+    }
+
+    // Galeri: Photo Picker, tanpa izin penyimpanan.
+    val pilihGaleri = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) viewModel.onFotoDipilih(uri.toString())
+    }
+    // Kamera: file sementara di cacheDir lewat FileProvider. Disimpan sebagai teks agar selamat
+    // jika Activity dibuat ulang selama aplikasi kamera terbuka.
+    var uriKamera by rememberSaveable { mutableStateOf<String?>(null) }
+    val ambilFoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { berhasil ->
+        val uri = uriKamera
+        uriKamera = null
+        if (berhasil && uri != null) viewModel.onFotoDipilih(uri) else hapusBerkasKamera(context)
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.pesan.collect { pesan ->
@@ -120,7 +182,8 @@ fun EditProfilScreen(
             }
             return@Scaffold
         }
-        val aktif = !state.isLoading && !state.tersimpan
+        // Selama foto diunggah/dihapus, isian lain ikut dikunci.
+        val aktif = !state.isLoading && !state.tersimpan && !state.mengunggahFoto
 
         Column(
             modifier = Modifier
@@ -131,10 +194,13 @@ fun EditProfilScreen(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            // TODO: foto profil
-            AvatarInisial(
-                nama = state.nama.ifBlank { awal.nama },
+            BagianFoto(
+                state = state,
                 uid = awal.id,
+                nama = state.nama.ifBlank { awal.nama },
+                onKetukAvatar = { sheetFoto = true },
+                onSimpanFoto = viewModel::simpanFoto,
+                onBatalFoto = viewModel::batalFoto,
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
                     .padding(vertical = 16.dp),
@@ -201,6 +267,54 @@ fun EditProfilScreen(
         }
     }
 
+    if (sheetFoto) {
+        SheetPilihFoto(
+            punyaFoto = state.punyaFoto,
+            bisaHapus = state.bisaHapusFoto,
+            online = state.online,
+            onTutup = { sheetFoto = false },
+            onGaleri = {
+                sheetFoto = false
+                pilihGaleri.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            },
+            onKamera = {
+                sheetFoto = false
+                val uri = buatUriKamera(context)
+                uriKamera = uri.toString()
+                try {
+                    ambilFoto.launch(uri)
+                } catch (e: ActivityNotFoundException) {
+                    uriKamera = null
+                    hapusBerkasKamera(context)
+                    tampilkan("Aplikasi kamera tidak ditemukan")
+                }
+            },
+            onHapus = {
+                sheetFoto = false
+                dialogHapusFoto = true
+            },
+        )
+    }
+
+    if (dialogHapusFoto) {
+        AlertDialog(
+            onDismissRequest = { dialogHapusFoto = false },
+            title = { Text("Hapus foto profil?") },
+            text = { Text("Foto profil akan dihapus dan diganti dengan inisial nama.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        dialogHapusFoto = false
+                        viewModel.hapusFoto()
+                    },
+                    enabled = state.bisaHapusFoto,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text("Hapus") }
+            },
+            dismissButton = { TextButton(onClick = { dialogHapusFoto = false }) { Text("Batal") } },
+        )
+    }
+
     if (dialogBuang) {
         AlertDialog(
             onDismissRequest = { dialogBuang = false },
@@ -255,37 +369,149 @@ private fun FieldUsername(state: EditProfilUiState, onUsernameChange: (String) -
     )
 }
 
-/** Lingkaran inisial nama; warna latar tetap per akun (dipilih dari hash uid). */
+/**
+ * Avatar besar (atau pratinjau foto yang belum disimpan) dengan ikon kamera kecil di pojok.
+ * Selama foto diolah/diunggah: progress di atas avatar dan semua tombol foto nonaktif.
+ */
 @Composable
-private fun AvatarInisial(nama: String, uid: String, modifier: Modifier = Modifier) {
-    val (latar, teks) = warnaAvatar(uid)
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .size(96.dp)
-            .clip(CircleShape)
-            .background(latar),
-    ) {
-        Text(
-            text = inisial(nama),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = teks,
-        )
+private fun BagianFoto(
+    state: EditProfilUiState,
+    uid: String,
+    nama: String,
+    onKetukAvatar: () -> Unit,
+    onSimpanFoto: () -> Unit,
+    onBatalFoto: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val pratinjau = state.pratinjauFoto
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .clickable(enabled = state.bisaGantiFoto, role = Role.Button, onClick = onKetukAvatar)
+                .semantics { contentDescription = "Ganti foto profil" },
+        ) {
+            if (pratinjau != null) {
+                PratinjauFoto(pratinjau)
+            } else {
+                AvatarProfil(uid = uid, nama = nama, fotoVersi = state.fotoVersi, size = UKURAN_AVATAR, contentDescription = null)
+            }
+            if (state.sibukFoto) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .matchParentSize()
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)),
+                ) { CircularProgressIndicator(Modifier.size(36.dp)) }
+            }
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(32.dp)
+                    .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+
+        if (pratinjau != null) {
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = onBatalFoto, enabled = !state.mengunggahFoto, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Batal")
+                }
+                Button(onClick = onSimpanFoto, enabled = state.bisaSimpanFoto, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Simpan Foto")
+                }
+            }
+            if (!state.online) PesanButuhKoneksi(Modifier.padding(top = 8.dp))
+        }
     }
 }
 
-/** Pasangan (latar, teks) dari colorScheme agar tetap kontras di tema terang & gelap. */
+/** JPEG hasil olahan (≤ 200 KB), di-decode di background. */
 @Composable
-private fun warnaAvatar(uid: String): Pair<Color, Color> {
-    val c = MaterialTheme.colorScheme
-    val pilihan = listOf(
-        c.primary to c.onPrimary,
-        c.secondary to c.onSecondary,
-        c.tertiary to c.onTertiary,
-        c.primaryContainer to c.onPrimaryContainer,
-        c.secondaryContainer to c.onSecondaryContainer,
-        c.tertiaryContainer to c.onTertiaryContainer,
+private fun PratinjauFoto(jpeg: ByteArray) {
+    val gambar by produceState<ImageBitmap?>(null, jpeg) {
+        value = withContext(Dispatchers.Default) {
+            BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)?.asImageBitmap()
+        }
+    }
+    val g = gambar
+    if (g != null) {
+        Image(
+            bitmap = g,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(UKURAN_AVATAR)
+                .clip(CircleShape),
+        )
+    } else {
+        SkeletonBox(Modifier.size(UKURAN_AVATAR), CircleShape)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SheetPilihFoto(
+    punyaFoto: Boolean,
+    bisaHapus: Boolean,
+    online: Boolean,
+    onTutup: () -> Unit,
+    onGaleri: () -> Unit,
+    onKamera: () -> Unit,
+    onHapus: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onTutup) {
+        Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
+            Text(
+                text = "Foto profil",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            BarisSheet(Icons.Outlined.PhotoLibrary, "Pilih dari Galeri", onClick = onGaleri)
+            BarisSheet(Icons.Outlined.PhotoCamera, "Ambil Foto", onClick = onKamera)
+            if (punyaFoto) {
+                BarisSheet(
+                    icon = Icons.Outlined.Delete,
+                    judul = "Hapus Foto",
+                    onClick = onHapus,
+                    enabled = bisaHapus,
+                    keterangan = if (!online) PESAN_BUTUH_KONEKSI else null,
+                    warna = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BarisSheet(
+    icon: ImageVector,
+    judul: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    keterangan: String? = null,
+    warna: Color = MaterialTheme.colorScheme.onSurface,
+) {
+    val warnaAktif = if (enabled) warna else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    ListItem(
+        headlineContent = { Text(judul) },
+        supportingContent = keterangan?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
+        leadingContent = { Icon(icon, contentDescription = null) },
+        colors = ListItemDefaults.colors(
+            containerColor = Color.Transparent,
+            headlineColor = warnaAktif,
+            leadingIconColor = warnaAktif,
+        ),
+        modifier = Modifier
+            .heightIn(min = 56.dp)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
     )
-    return pilihan[Math.floorMod(uid.hashCode(), pilihan.size)]
 }

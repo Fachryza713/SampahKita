@@ -20,4 +20,16 @@ interface UserRepository {
 
     /** Simpan token FCM HP ini ke `users/{uid}.fcmToken` (untuk push lewat Cloud Functions nanti). */
     suspend fun simpanFcmToken(uid: String, token: String)
+
+    /**
+     * Simpan foto profil [jpeg] (sudah dikompres di HP, maks. 200 KB) ke `fotoProfil/{uid}` dan
+     * tandai `users/{uid}.fotoVersi` dengan waktu sekarang, dalam satu batch.
+     */
+    suspend fun uploadFoto(uid: String, jpeg: ByteArray)
+
+    /** Hapus `fotoProfil/{uid}` dan kosongkan `users/{uid}.fotoVersi`, dalam satu batch. */
+    suspend fun hapusFoto(uid: String)
+
+    /** Bytes JPEG foto profil [uid] (real-time); null jika tidak punya foto. */
+    fun fotoProfil(uid: String): Flow<ByteArray?>
 }

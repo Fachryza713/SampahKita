@@ -1,6 +1,7 @@
 package com.sampahkita.app.data.remote.dto
 
 import com.google.firebase.Timestamp
+import com.google.firebase.firestore.Blob
 import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.ServerTimestamp
 
@@ -32,7 +33,21 @@ data class UserDto(
     val bankSampahId: String? = null,
     /** Token FCM HP terakhir yang login; untuk push lewat Cloud Functions (belum dipakai). */
     val fcmToken: String? = null,
+    /** Epoch ms foto profil terakhir diganti; null = tidak ada foto. Lihat [FotoProfilDto]. */
+    val fotoVersi: Long? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+/**
+ * fotoProfil/{uid} — foto profil sebagai bytes JPEG (persegi, maks. 200 KB), tanpa Firebase Storage.
+ * Dipisah dari users/{uid} agar listener profil (saldo, nama) tidak ikut mengunduh foto.
+ * Ditulis dalam satu WriteBatch bersama `users/{uid}.fotoVersi`.
+ */
+data class FotoProfilDto(
+    val foto: Blob? = null,
+    val mime: String = "image/jpeg",
+    val ukuranByte: Long = 0,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )
 

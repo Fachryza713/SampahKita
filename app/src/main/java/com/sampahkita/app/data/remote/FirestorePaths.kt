@@ -7,6 +7,7 @@ package com.sampahkita.app.data.remote
  * users/{uid}                    → UserDto
  *   └─ notifikasi/{notifId}      → NotifikasiDto
  * usernames/{username}           → UsernameDto (id = username huruf kecil)
+ * fotoProfil/{uid}               → FotoProfilDto (bytes JPEG ≤ 200 KB)
  * kategori/{kategoriId}          → KategoriDto
  * bankSampah/{bankId}            → BankSampahDto
  *   └─ harga/{kategoriId}        → HargaDto
@@ -23,6 +24,7 @@ object FirestorePaths {
     const val HARGA = "harga"
     const val TIKET = "tiket"
     const val TRANSAKSI = "transaksi"
+    const val FOTO_PROFIL = "fotoProfil"
 
     fun user(uid: String) = "$USERS/$uid"
     fun notifikasi(uid: String) = "$USERS/$uid/$NOTIFIKASI"
@@ -53,6 +55,10 @@ object Field {
     const val SALDO = "saldo"
     const val TOTAL_KG = "totalKg"
     const val FCM_TOKEN = "fcmToken"
+    const val FOTO_VERSI = "fotoVersi"
+
+    // fotoProfil
+    const val FOTO = "foto"
 
     // users/{uid}/notifikasi
     const val JUDUL = "judul"

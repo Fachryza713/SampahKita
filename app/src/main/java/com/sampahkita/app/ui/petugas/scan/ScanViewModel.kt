@@ -16,14 +16,19 @@ import com.sampahkita.app.data.repository.BankSampahRepository
 import com.sampahkita.app.data.repository.KategoriRepository
 import com.sampahkita.app.data.repository.OperasiGagalException
 import com.sampahkita.app.data.repository.TiketRepository
+import com.sampahkita.app.data.repository.UserRepository
 import com.sampahkita.app.di.appContainer
 import com.sampahkita.app.ui.common.formatAngkaKg
 import com.sampahkita.app.ui.common.formatTanggal
 import com.sampahkita.app.ui.common.toPesanIndonesia
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
@@ -87,6 +92,8 @@ data class ScanUiState(
     val isMenyimpan: Boolean = false,
     /** Offline: konfirmasi setoran (mengubah saldo) dinonaktifkan. */
     val online: Boolean = true,
+    /** fotoVersi nasabah pemilik tiket yang ditemukan; null = avatar inisial. */
+    val fotoVersiNasabah: Long? = null,
 ) {
     private val ditemukan get() = hasil as? HasilScan.Ditemukan
 
@@ -115,8 +122,12 @@ class ScanViewModel(
     private val kategoriRepository: KategoriRepository,
     private val bankSampahRepository: BankSampahRepository,
     private val tiketRepository: TiketRepository,
+    private val userRepository: UserRepository,
     private val statusKoneksi: StatusKoneksi,
 ) : ViewModel() {
+
+    /** Memantau foto profil nasabah tiket yang sedang ditampilkan. */
+    private var jobFotoNasabah: Job? = null
 
     private val _uiState = MutableStateFlow(ScanUiState(online = statusKoneksi.online.value))
     val uiState: StateFlow<ScanUiState> = _uiState.asStateFlow()
@@ -136,7 +147,8 @@ class ScanViewModel(
             return
         }
         if (_uiState.value.isMencari) return
-        _uiState.update { it.copy(isMencari = true) }
+        jobFotoNasabah?.cancel()
+        _uiState.update { it.copy(isMencari = true, fotoVersiNasabah = null) }
         viewModelScope.launch {
             val hasil = try {
                 val petugas = authRepository.currentUser.first()
@@ -174,6 +186,19 @@ class ScanViewModel(
                         .orEmpty(),
                 )
             }
+            (hasil as? HasilScan.Ditemukan)?.let { pantauFotoNasabah(it.tiket.nasabahId) }
+        }
+    }
+
+    /** Tidak menunda hasil pencarian: avatar inisial dulu, foto menyusul begitu fotoVersi terbaca. */
+    private fun pantauFotoNasabah(nasabahId: String) {
+        jobFotoNasabah?.cancel()
+        jobFotoNasabah = viewModelScope.launch {
+            userRepository.user(nasabahId)
+                .map { it?.fotoVersi }
+                .distinctUntilChanged()
+                .catch { emit(null) }
+                .collect { v -> _uiState.update { it.copy(fotoVersiNasabah = v) } }
         }
     }
 
@@ -207,7 +232,10 @@ class ScanViewModel(
     }
 
     /** Kembali ke kondisi awal untuk memindai tiket berikutnya. */
-    fun reset() = _uiState.update { ScanUiState(online = it.online) }
+    fun reset() {
+        jobFotoNasabah?.cancel()
+        _uiState.update { ScanUiState(online = it.online) }
+    }
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
@@ -218,6 +246,7 @@ class ScanViewModel(
                     kategoriRepository = c.kategoriRepository,
                     bankSampahRepository = c.bankSampahRepository,
                     tiketRepository = c.tiketRepository,
+                    userRepository = c.userRepository,
                     statusKoneksi = c.statusKoneksi,
                 )
             }

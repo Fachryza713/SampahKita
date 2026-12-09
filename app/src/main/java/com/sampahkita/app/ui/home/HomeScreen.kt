@@ -74,6 +74,7 @@ import com.sampahkita.app.ui.common.formatKg
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
 import com.sampahkita.app.ui.common.kategoriIcon
+import com.sampahkita.app.ui.components.AvatarProfil
 import com.sampahkita.app.ui.components.KontenUiState
 import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.SkeletonBaris
@@ -98,10 +99,25 @@ fun HomeScreen(
     val salam by remember {
         derivedStateOf { uiState.dataOrNull()?.user?.let { "Halo, ${it.namaDepan()} 👋" } ?: "Halo 👋" }
     }
+    // Avatar hanya rekomposisi saat uid/nama/foto berubah.
+    val avatar by remember {
+        derivedStateOf { uiState.dataOrNull()?.user?.let { Triple(it.id, it.nama, it.fotoVersi) } }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
+                navigationIcon = {
+                    avatar?.let { (uid, nama, fotoVersi) ->
+                        AvatarProfil(
+                            uid = uid,
+                            nama = nama,
+                            fotoVersi = fotoVersi,
+                            size = 36.dp,
+                            modifier = Modifier.padding(start = 12.dp, end = 4.dp),
+                        )
+                    }
+                },
                 title = {
                     Column {
                         Text(

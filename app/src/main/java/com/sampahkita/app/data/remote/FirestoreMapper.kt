@@ -53,6 +53,7 @@ fun UserDto.toDomain(): User = User(
     totalKg = totalKg,
     bankSampahId = bankSampahId,
     noHp = noHp,
+    fotoVersi = fotoVersi,
 )
 
 /** Untuk membuat dokumen users/{uid} baru (fitur 14). Timestamp diisi server. */

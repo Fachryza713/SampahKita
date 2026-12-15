@@ -1,6 +1,27 @@
+import java.io.StringReader
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+// Kunci rilis: keystore.properties (root proyek) dan folder keystore/ tidak di-commit. Hanya pemilik
+// keystore yang bisa membuat APK release bertanda tangan; APK baru hanya bisa menimpa versi lama di HP
+// jika ditandatangani keystore yang SAMA. Tanpa file ini debug tetap bisa dibuat, dan release dibuat
+// tanpa tanda tangan (tidak bisa dipasang).
+val keystoreProperties = Properties().apply {
+    providers.fileContents(rootProject.layout.projectDirectory.file("keystore.properties"))
+        .asText.orNull?.let { load(StringReader(it)) }
+}
+val kolomKeystore = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+val kolomKeystoreKosong = kolomKeystore.filter { keystoreProperties.getProperty(it).isNullOrBlank() }
+val punyaKeystoreRelease = kolomKeystoreKosong.isEmpty()
+if (!punyaKeystoreRelease && gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }) {
+    logger.warn(
+        "PERINGATAN: keystore.properties tidak ada atau kosong (${kolomKeystoreKosong.joinToString()}). " +
+            "APK release TIDAK ditandatangani dan tidak bisa dipasang.",
+    )
 }
 
 // google-services.json tidak di-commit (repo publik). Tanpa file ini plugin dilewati,
@@ -19,12 +40,27 @@ android {
         applicationId = "com.sampahkita.app"
         minSdk = 26
         targetSdk = 37
+        // Setiap rilis: versionCode WAJIB naik (1, 2, 3, ...) agar bisa menimpa versi lama;
+        // versionName bebas ("1.0", "1.1", ...) dan tampil di Profil → Versi aplikasi.
         versionCode = 1
         versionName = "1.0"
     }
 
+    signingConfigs {
+        if (punyaKeystoreRelease) {
+            create("release") {
+                // Path relatif terhadap folder app/, contoh ../keystore/sampahkita-release.jks.
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (punyaKeystoreRelease) signingConfig = signingConfigs.getByName("release")
             // R8: kode & resource yang tidak terpakai dibuang, sisanya diperkecil dan diobfuskasi.
             isMinifyEnabled = true
             isShrinkResources = true

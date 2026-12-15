@@ -22,3 +22,12 @@ tools/seed-petugas/*.json
 !tools/seed-petugas/package.json
 tools/seed-petugas/akun-petugas.csv
 tools/seed-petugas/node_modules/
+
+# Kunci rilis APK: RAHASIA, simpan cadangan di tempat pribadi. Hilang = versi baru tidak bisa
+# menimpa versi lama di HP pengguna.
+keystore/
+keystore.properties
+*.jks
+*.keystore
+# APK yang dibagikan (dibuat ulang dari build)
+dist/

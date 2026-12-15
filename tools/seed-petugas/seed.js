@@ -7,8 +7,10 @@
  * Untuk setiap Bank Sampah di bank-sampah.json:
  *   1. Tulis/update bankSampah/{id}. Subkoleksi harga tidak disentuh; jika masih kosong diisi
  *      harga default 6 kategori.
- *   2. Buat akun Auth petugas.{idTanpaStrip}@sampahkita.id dengan password acak 10 karakter.
- *      Akun yang sudah ada dilewati dan password-nya TIDAK diganti.
+ *   2. Buat akun Auth petugas.{idTanpaStrip}@sampahkita.id. Password diambil dari
+ *      password-petugas.json (id bank → password) jika tercantum, dan akun yang sudah ada disamakan
+ *      ke password itu. Bank yang tidak tercantum: password acak 10 karakter, dan akun yang sudah
+ *      ada dilewati tanpa mengganti password-nya.
  *   3. Buat/update users/{uid} (role PETUGAS, bankSampahId) dan usernames/{username}.
  *   4. Tambahkan uid ke bankSampah/{id}.petugasIds.
  * Hasilnya ditulis ke akun-petugas.csv (berisi password: jangan di-commit / dibagikan).
@@ -25,6 +27,8 @@ const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 
 const FILE_BANK = path.join(__dirname, 'bank-sampah.json');
 const FILE_CSV = path.join(__dirname, 'akun-petugas.csv');
+// Di-.gitignore (repo publik): password tidak boleh ditaruh di bank-sampah.json yang ikut ter-commit.
+const FILE_PASSWORD = path.join(__dirname, 'password-petugas.json');
 const DOMAIN_EMAIL = 'sampahkita.id';
 const TIDAK_DIUBAH = '(tidak diubah)';
 
@@ -98,6 +102,24 @@ function bacaBank() {
     }
   }
   return daftar;
+}
+
+/** Password tetap per Bank Sampah dari password-petugas.json, contoh { "bs-01": "<password>" }. */
+function bacaPasswordTetap() {
+  if (!fs.existsSync(FILE_PASSWORD)) return new Map();
+  let isi;
+  try {
+    isi = JSON.parse(fs.readFileSync(FILE_PASSWORD, 'utf8'));
+  } catch {
+    berhenti(`${path.basename(FILE_PASSWORD)} bukan JSON yang valid.`);
+  }
+  for (const [id, password] of Object.entries(isi)) {
+    // Firebase Auth menolak password di bawah 6 karakter.
+    if (typeof password !== 'string' || password.length < 6) {
+      berhenti(`${path.basename(FILE_PASSWORD)}: password ${id} harus teks minimal 6 karakter.`);
+    }
+  }
+  return new Map(Object.entries(isi));
 }
 
 // ---------- CSV ----------
@@ -211,16 +233,25 @@ async function tulisBank(db, bank) {
   return { baru: !snap.exists, hargaDiisi: true };
 }
 
-/** Langkah 2: akun Auth. Akun yang sudah ada tidak diubah sama sekali (termasuk password). */
-async function pastikanAkun(auth, email, nama) {
+/**
+ * Langkah 2: akun Auth. Dengan password tetap, akun yang sudah ada disamakan ke password itu agar
+ * akun-petugas.csv selalu benar. Tanpa password tetap, akun yang sudah ada tidak diubah sama sekali.
+ */
+async function pastikanAkun(auth, email, nama, passwordTetap) {
+  let user = null;
   try {
-    return { user: await auth.getUserByEmail(email), password: null };
+    user = await auth.getUserByEmail(email);
   } catch (e) {
     if (e.code !== 'auth/user-not-found') throw e;
   }
-  const password = passwordAcak();
-  const user = await auth.createUser({ email, password, displayName: nama });
-  return { user, password };
+  if (user) {
+    if (!passwordTetap) return { user, password: null, baru: false };
+    await auth.updateUser(user.uid, { password: passwordTetap });
+    return { user, password: passwordTetap, baru: false };
+  }
+  const password = passwordTetap ?? passwordAcak();
+  user = await auth.createUser({ email, password, displayName: nama });
+  return { user, password, baru: true };
 }
 
 /** Langkah 3 & 4: profil petugas, username, dan petugasIds bank. */
@@ -258,12 +289,15 @@ async function tulisProfil(db, bank, uid, email, username, nama) {
 async function main() {
   const projectId = bacaKredensial();
   const daftarBank = bacaBank();
+  // Dibaca sebelum menulis apa pun: file rusak harus berhenti sebelum Firestore tersentuh.
+  const passwordTetap = bacaPasswordTetap();
   initializeApp({ credential: applicationDefault(), projectId });
   const db = getFirestore();
   const auth = getAuth();
 
   console.log(`Proyek Firebase : ${projectId}`);
-  console.log(`Bank Sampah     : ${daftarBank.length} (dari ${path.basename(FILE_BANK)})\n`);
+  console.log(`Bank Sampah     : ${daftarBank.length} (dari ${path.basename(FILE_BANK)})`);
+  console.log(`Password tetap  : ${passwordTetap.size} bank (dari ${path.basename(FILE_PASSWORD)})\n`);
 
   if (await pastikanKategori(db)) console.log('Koleksi kategori kosong → 6 kategori default ditulis.\n');
 
@@ -287,9 +321,9 @@ async function main() {
         info.dokumenBank = hasilBank.baru ? 'dibuat' : 'diperbarui';
         info.harga = hasilBank.hargaDiisi ? 'default diisi' : 'sudah ada';
 
-        const { user, password } = await pastikanAkun(auth, email, nama);
+        const { user, password, baru } = await pastikanAkun(auth, email, nama, passwordTetap.get(bank.id));
         akunSelesai = true;
-        info.akun = password ? 'BARU' : 'sudah ada';
+        info.akun = baru ? 'BARU' : password ? 'sudah ada, password disamakan' : 'sudah ada';
         if (password) baris.password = password;
 
         const peringatan = await tulisProfil(db, bank, user.uid, email, username, nama);

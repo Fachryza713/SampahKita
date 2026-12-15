@@ -18,38 +18,15 @@ object SeedData {
         KategoriDto(id = k.id, nama = k.nama, ikon = k.ikon, urutan = i + 1)
     }
 
-    /** Koordinat perkiraan di sekitar Yogyakarta (alamat fiktif). */
-    private val lokasi: Map<String, Pair<Double, Double>> = mapOf(
-        "bs-01" to (-7.7569 to 110.3772), // Pogung, Sinduadi
-        "bs-02" to (-7.7741 to 110.3878), // Karangmalang, Caturtunggal
-        "bs-03" to (-7.8176 to 110.3612), // Pugeran, Suryodiningratan
-        "bs-04" to (-7.7698 to 110.4102), // Seturan, Caturtunggal
-    )
-
-    val bankSampah: List<BankSampahDto> = DummyData.bankSampah.map { b ->
-        val (buka, tutup) = pisahJam(b.jamBuka)
-        val (lat, lng) = lokasi[b.id] ?: (0.0 to 0.0)
-        BankSampahDto(
-            id = b.id,
-            nama = b.nama,
-            alamat = b.alamat,
-            lat = lat,
-            lng = lng,
-            jamBuka = buka,
-            jamTutup = tutup,
-            kontak = b.kontak,
-        )
-    }
+    /**
+     * 4 Bank Sampah nyata, sama dengan tools/seed-petugas/bank-sampah.json. Untuk proyek Firebase
+     * yang sudah berisi, pakai script tools/seed-petugas (sekaligus membuat akun petugas).
+     */
+    val bankSampah: List<BankSampahDto> = DummyData.bankSampah.map { b -> b.toDto().copy(id = b.id) }
 
     /** Harga semua kategori di satu Bank Sampah (harga dasar × faktor bank). */
     fun harga(bankId: String, updatedBy: String?): List<HargaDto> = DummyData.kategori.map { k ->
         HargaDto(id = k.id, hargaPerKg = DummyData.hargaDiBank(k.hargaPerKg, bankId), updatedBy = updatedBy)
-    }
-
-    /** "08.00–15.00" → ("08:00", "15:00"). */
-    fun pisahJam(jam: String): Pair<String, String> {
-        val bagian = jam.split('–', '-').map { it.trim().replace('.', ':') }
-        return (bagian.getOrNull(0) ?: "") to (bagian.getOrNull(1) ?: "")
     }
 }
 

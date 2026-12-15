@@ -2,7 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Jarak ke Bank Sampah dihitung di HP; lokasi perkiraan sudah cukup. -->
+    <!-- Firebase, ubin peta OpenFreeMap, dan rute OSRM (routing.openstreetmap.de). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Jarak, titik biru, dan rute di peta memakai lokasi HP (LocationManager, tanpa Play Services);
+         lokasi perkiraan sudah cukup. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- Android 13+: pop-up notifikasi butuh izin runtime (diminta sekali setelah login). -->

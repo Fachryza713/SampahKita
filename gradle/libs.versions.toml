@@ -19,7 +19,12 @@ exifinterface = "1.4.1"
 zxing = "3.5.4"
 camerax = "1.7.0"
 mlkitBarcode = "17.3.0"
+# Peta OpenStreetMap (MapLibre Native, tanpa API key). 13.8.0 memakai Kotlin stdlib 2.2.10.
+# Artefak -opengl: sejak 13.0 "android-sdk" memakai Vulkan, yang tidak ada di Genymotion/sebagian HP lama.
+maplibre = "13.8.0"
 junit = "4.13.2"
+# org.json asli untuk unit test (org.json di android.jar hanya stub saat unit test).
+orgJson = "20250517"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -50,7 +55,9 @@ androidx-camera-camera2 = { group = "androidx.camera", name = "camera-camera2", 
 androidx-camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
 androidx-camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
 mlkit-barcode-scanning = { group = "com.google.mlkit", name = "barcode-scanning", version.ref = "mlkitBarcode" }
+maplibre-android-sdk = { group = "org.maplibre.gl", name = "android-sdk-opengl", version.ref = "maplibre" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

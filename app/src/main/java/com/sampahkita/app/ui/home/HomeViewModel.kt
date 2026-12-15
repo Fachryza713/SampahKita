@@ -18,6 +18,9 @@ import com.sampahkita.app.data.repository.NotifikasiRepository
 import com.sampahkita.app.data.repository.TiketRepository
 import com.sampahkita.app.data.repository.TransaksiRepository
 import com.sampahkita.app.di.appContainer
+import com.sampahkita.app.domain.StatusOperasional
+import com.sampahkita.app.domain.statusOperasional
+import com.sampahkita.app.domain.tickerMenit
 import com.sampahkita.app.ui.common.UiState
 import com.sampahkita.app.ui.common.asUiState
 import com.sampahkita.app.ui.notifikasi.jumlahBelumDibaca
@@ -45,6 +48,8 @@ data class HomeUiState(
     /** Harga hari ini di [bankTerdekat]. */
     val kategori: List<KategoriSampah> = emptyList(),
     val bankTerdekat: BankSampah? = null,
+    /** Status buka [bankTerdekat] pada menit ini (diperbarui tiap menit). */
+    val statusBankTerdekat: StatusOperasional? = null,
     val semuaBank: List<BankSampah> = emptyList(),
     val transaksiTerakhir: List<Transaksi> = emptyList(),
     /** Tiket setor yang masih MENUNGGU, ditampilkan sebagai kartu kecil. */
@@ -79,7 +84,7 @@ class HomeViewModel(
             val bank = bankSampahRepository.bankSampah()
             val kategori = bank.map { it.firstOrNull()?.id }.distinctUntilChanged()
                 .flatMapLatest { kategoriRepository.kategori(it) }
-            combine(
+            val data = combine(
                 authRepository.currentUser,
                 bank,
                 kategori,
@@ -94,6 +99,10 @@ class HomeViewModel(
                     transaksiTerakhir = transaksi,
                     tiketAktif = tiket,
                 )
+            }
+            // Badge Buka/Tutup bank terdekat berubah sendiri setiap pergantian menit.
+            combine(data, tickerMenit()) { s, sekarang ->
+                s.copy(statusBankTerdekat = s.bankTerdekat?.let { statusOperasional(it, sekarang) })
             }
         }
 

@@ -46,12 +46,21 @@ service cloud.firestore {
       allow write: if isPetugas();
     }
 
+    // Petugas hanya boleh mengubah Bank Sampah miliknya (users/{uid}.bankSampahId sama): harga dan
+    // saklar "Tutup hari ini". Daftar petugas (petugasIds) diisi script tools/seed-petugas lewat Admin SDK.
+    // create tetap untuk petugas mana pun agar tombol debug "Isi Data Awal" bisa mengisi proyek kosong.
+    function petugasBank(bankId) { return isPetugas() && me().bankSampahId == bankId; }
+
     match /bankSampah/{bankId} {
       allow read: if true;
-      allow write: if isPetugas();
+      allow create: if isPetugas();
+      allow update: if petugasBank(bankId) && !changed().hasAny(['petugasIds']);
       match /harga/{kategoriId} {
         allow read: if true;
-        allow write: if isPetugas();
+        // Bank yang belum ada hanya terjadi saat "Isi Data Awal" (satu batch bersama dokumen bank-nya).
+        allow create: if petugasBank(bankId)
+          || (isPetugas() && !exists(/databases/$(database)/documents/bankSampah/$(bankId)));
+        allow update: if petugasBank(bankId);
       }
     }
 

@@ -15,3 +15,10 @@ prompts/
 
 # Firebase: konfigurasi proyek, jangan di-commit ke repo publik
 google-services.json*
+
+# Script seed petugas: kunci service account dan hasil akun (berisi password) JANGAN di-commit
+tools/seed-petugas/*.json
+!tools/seed-petugas/bank-sampah.json
+!tools/seed-petugas/package.json
+tools/seed-petugas/akun-petugas.csv
+tools/seed-petugas/node_modules/

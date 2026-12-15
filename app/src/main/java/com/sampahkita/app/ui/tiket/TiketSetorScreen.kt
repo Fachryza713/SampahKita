@@ -88,8 +88,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.StatusTiket
 import com.sampahkita.app.data.model.TiketSetor
+import com.sampahkita.app.domain.statusOperasional
 import com.sampahkita.app.ui.common.dataOrNull
-import com.sampahkita.app.ui.common.formatJarak
 import com.sampahkita.app.ui.common.formatKg
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
@@ -100,9 +100,11 @@ import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.ModifierTombolStepper
 import com.sampahkita.app.ui.components.SkeletonBox
 import com.sampahkita.app.ui.components.SkeletonKartu
+import com.sampahkita.app.ui.components.ringkasanBank
 import com.sampahkita.app.util.buatIsiQr
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
+import java.time.ZonedDateTime
 import kotlin.math.roundToLong
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -365,13 +367,15 @@ private fun PilihBankDropdown(
             }
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            // Status dihitung saat menu dibuka (jam & zona waktu HP).
+            val sekarang = ZonedDateTime.now()
             bankList.forEach { bank ->
                 DropdownMenuItem(
                     text = {
                         Column {
                             Text(bank.nama)
                             Text(
-                                text = formatJarak(bank.jarakKm),
+                                text = ringkasanBank(bank, statusOperasional(bank, sekarang)),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

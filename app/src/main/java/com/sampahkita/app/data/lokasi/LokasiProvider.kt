@@ -7,12 +7,17 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import android.os.CancellationSignal
+import android.os.Looper
 import android.util.Log
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationListenerCompat
 import androidx.core.location.LocationManagerCompat
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.pow
@@ -70,6 +75,37 @@ class LokasiProvider(context: Context) {
         }
     }
 
+    /** true jika setelan Lokasi/GPS HP menyala. */
+    fun lokasiHpAktif(): Boolean {
+        val lm = appContext.getSystemService(LocationManager::class.java) ?: return false
+        return LocationManagerCompat.isLocationEnabled(lm)
+    }
+
+    /**
+     * Pantau lokasi HP selama Flow ini dikoleksi (layar Peta terbuka): titik biru dan jarak ikut
+     * bergerak. Memakai LocationManager bawaan Android (tanpa Google Play Services) agar jalan juga
+     * di Genymotion. Tanpa izin, Flow langsung selesai.
+     */
+    @SuppressLint("MissingPermission") // dicek lewat izinDiberikan()
+    fun pantau(): Flow<Unit> = callbackFlow {
+        val lm = appContext.getSystemService(LocationManager::class.java)
+        if (!izinDiberikan() || lm == null) {
+            close()
+            return@callbackFlow
+        }
+        // LocationListenerCompat: metode lain punya implementasi bawaan, aman di Android 8–10.
+        val listener = LocationListenerCompat { simpan(it) }
+        try {
+            lm.getProviders(true).filter { it in PROVIDER_PANTAU }.forEach { provider ->
+                lm.requestLocationUpdates(provider, INTERVAL_PANTAU_MS, JARAK_PANTAU_M, listener, Looper.getMainLooper())
+            }
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Izin lokasi dicabut", e)
+        }
+        perbarui()
+        awaitClose { lm.removeUpdates(listener) }
+    }
+
     private fun simpan(lokasi: Location) {
         _lokasi.value = Koordinat(lokasi.latitude, lokasi.longitude)
     }
@@ -88,5 +124,9 @@ class LokasiProvider(context: Context) {
             LocationManager.GPS_PROVIDER,
             LocationManager.PASSIVE_PROVIDER,
         )
+
+        private val PROVIDER_PANTAU = setOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        private const val INTERVAL_PANTAU_MS = 5_000L
+        private const val JARAK_PANTAU_M = 10f
     }
 }

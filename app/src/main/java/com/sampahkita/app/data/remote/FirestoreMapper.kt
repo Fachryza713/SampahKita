@@ -2,7 +2,9 @@ package com.sampahkita.app.data.remote
 
 import com.google.firebase.Timestamp
 import com.sampahkita.app.data.model.BankSampah
+import com.sampahkita.app.data.model.HariOperasional
 import com.sampahkita.app.data.model.ItemSetor
+import com.sampahkita.app.data.model.JamBukaTutup
 import com.sampahkita.app.data.model.JenisTransaksi
 import com.sampahkita.app.data.model.KategoriSampah
 import com.sampahkita.app.data.model.Notifikasi
@@ -22,7 +24,9 @@ import com.sampahkita.app.data.remote.dto.TiketDto
 import com.sampahkita.app.data.remote.dto.TransaksiDto
 import com.sampahkita.app.data.remote.dto.UserDto
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -92,17 +96,55 @@ fun KategoriDto.toDomain(hargaPerKg: Long): KategoriSampah = KategoriSampah(
 
 // ---------- bankSampah ----------
 
-/** ("08:00", "15:00") → "08.00–15.00", format yang dibaca [com.sampahkita.app.data.model.isBukaPada]. */
-fun gabungJam(jamBuka: String, jamTutup: String): String =
-    "${jamBuka.replace(':', '.')}–${jamTutup.replace(':', '.')}"
+private val FORMAT_JAM_FIRESTORE: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+private val BACA_JAM_FIRESTORE: DateTimeFormatter = DateTimeFormatter.ofPattern("H:mm")
+
+/**
+ * {"SENIN": ["08:00", "15:00"]} → jadwal domain. Hari atau jam yang tidak terbaca (salah ketik di
+ * Console, jam tutup ≤ jam buka) dilewati, sehingga hari itu dianggap tutup.
+ */
+fun bacaJamOperasional(data: Map<String, List<String>>): Map<HariOperasional, JamBukaTutup> =
+    data.mapNotNull { (namaHari, jam) ->
+        val hari = HariOperasional.entries.firstOrNull { it.name == namaHari.trim().uppercase() }
+        val buka = jam.getOrNull(0)?.keJam()
+        val tutup = jam.getOrNull(1)?.keJam()
+        if (hari == null || buka == null || tutup == null || !tutup.isAfter(buka)) null
+        else hari to JamBukaTutup(buka, tutup)
+    }.toMap()
+
+private fun String.keJam(): LocalTime? = runCatching { LocalTime.parse(trim(), BACA_JAM_FIRESTORE) }.getOrNull()
+
+/** Kebalikan [bacaJamOperasional]: jadwal domain → {"SENIN": ["08:00", "15:00"]}. */
+fun Map<HariOperasional, JamBukaTutup>.keFirestore(): Map<String, List<String>> =
+    entries.associate { (hari, jam) ->
+        hari.name to listOf(jam.buka.format(FORMAT_JAM_FIRESTORE), jam.tutup.format(FORMAT_JAM_FIRESTORE))
+    }
 
 /** @param jarakKm dihitung di HP dari lat/lng; null jika lokasi HP belum tersedia. */
 fun BankSampahDto.toDomain(jarakKm: Double? = null): BankSampah = BankSampah(
     id = id,
     nama = nama,
     alamat = alamat,
+    lat = lat,
+    lng = lng,
     jarakKm = jarakKm,
-    jamBuka = gabungJam(jamBuka, jamTutup),
+    jamOperasional = bacaJamOperasional(jamOperasional),
+    jamPerkiraan = jamPerkiraan,
+    tutupHariIni = tutupHariIni,
+    tutupTanggal = tutupTanggal?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+    kontak = kontak?.trim()?.takeIf { it.isNotEmpty() },
+)
+
+/** Untuk data awal (SeedData). petugasIds tidak diisi: diisi script tools/seed-petugas. */
+fun BankSampah.toDto(): BankSampahDto = BankSampahDto(
+    nama = nama,
+    alamat = alamat,
+    lat = lat,
+    lng = lng,
+    jamOperasional = jamOperasional.keFirestore(),
+    jamPerkiraan = jamPerkiraan,
+    tutupHariIni = tutupHariIni,
+    tutupTanggal = tutupTanggal?.toString(),
     kontak = kontak,
 )
 

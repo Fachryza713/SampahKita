@@ -82,5 +82,8 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.mlkit.barcode.scanning)
+    // Peta Bank Sampah: MapLibre Native + style OpenFreeMap (data OpenStreetMap), tanpa Google Maps.
+    implementation(libs.maplibre.android.sdk)
     testImplementation(libs.junit)
+    testImplementation(libs.org.json)
 }

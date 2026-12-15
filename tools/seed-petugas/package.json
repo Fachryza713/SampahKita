@@ -1,0 +1,16 @@
+{
+  "name": "sampahkita-seed-petugas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Script sekali jalan: tulis data Bank Sampah nyata ke Firestore dan buat akun petugas untuk setiap Bank Sampah.",
+  "main": "seed.js",
+  "scripts": {
+    "seed": "node seed.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.6.0"
+  }
+}

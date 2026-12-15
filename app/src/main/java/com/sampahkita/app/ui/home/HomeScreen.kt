@@ -67,6 +67,7 @@ import com.sampahkita.app.data.model.KategoriSampah
 import com.sampahkita.app.data.model.TiketSetor
 import com.sampahkita.app.data.model.Transaksi
 import com.sampahkita.app.data.model.User
+import com.sampahkita.app.domain.StatusOperasional
 import com.sampahkita.app.navigation.Screen
 import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatJarak
@@ -75,6 +76,7 @@ import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
 import com.sampahkita.app.ui.common.kategoriIcon
 import com.sampahkita.app.ui.components.AvatarProfil
+import com.sampahkita.app.ui.components.BadgeStatusBank
 import com.sampahkita.app.ui.components.KontenUiState
 import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.SkeletonBaris
@@ -209,6 +211,7 @@ private fun HomeContent(
                 SectionHeader(judul = "Bank Sampah Terdekat")
                 BankTerdekatCard(
                     bank = bank,
+                    status = state.statusBankTerdekat,
                     onLihatPeta = { onNavigate(Screen.Peta) },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
@@ -474,7 +477,12 @@ private fun KategoriCard(kategori: KategoriSampah) {
 // ---------- Bank Sampah Terdekat ----------
 
 @Composable
-private fun BankTerdekatCard(bank: BankSampah, onLihatPeta: () -> Unit, modifier: Modifier = Modifier) {
+private fun BankTerdekatCard(
+    bank: BankSampah,
+    status: StatusOperasional?,
+    onLihatPeta: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -502,9 +510,13 @@ private fun BankTerdekatCard(bank: BankSampah, onLihatPeta: () -> Unit, modifier
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                status?.let {
+                    Spacer(Modifier.height(4.dp))
+                    BadgeStatusBank(it.status)
+                }
                 Spacer(Modifier.height(4.dp))
-                InfoKecil(Icons.Outlined.NearMe, formatJarak(bank.jarakKm))
-                InfoKecil(Icons.Outlined.AccessTime, "Buka ${bank.jamBuka}")
+                bank.jarakKm?.let { InfoKecil(Icons.Outlined.NearMe, formatJarak(it)) }
+                status?.keterangan?.let { InfoKecil(Icons.Outlined.AccessTime, it) }
             }
             Spacer(Modifier.width(8.dp))
             OutlinedButton(

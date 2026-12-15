@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.KategoriSampah
+import com.sampahkita.app.data.model.tutupPada
 import com.sampahkita.app.data.repository.BankSampahRepository
 import com.sampahkita.app.data.repository.KategoriRepository
 import com.sampahkita.app.data.repository.OperasiGagalException
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import kotlin.coroutines.cancellation.CancellationException
 
 const val HARGA_MAKS: Long = 1_000_000
@@ -59,7 +61,14 @@ data class KelolaKatalogUiState(
     val sedangDiedit: KategoriSampah? = null,
     val inputHarga: String = "",
     val isMenyimpan: Boolean = false,
+    /** Hari ini menurut HP saat data terakhir diterima. */
+    val hariIni: LocalDate = LocalDate.now(),
+    /** Saklar "Tutup hari ini" sedang disimpan. */
+    val isMengubahTutup: Boolean = false,
 ) {
+    /** Saklar "Tutup hari ini" aktif untuk hari ini (otomatis mati esok hari). */
+    val tutupHariIni: Boolean get() = unit?.tutupPada(hariIni) == true
+
     fun hargaTampil(k: KategoriSampah): Long = draft[k.id] ?: k.hargaPerKg
 
     /** Hanya hitung perubahan yang benar-benar berbeda dari harga tersimpan. */
@@ -87,7 +96,9 @@ class KelolaKatalogViewModel(
     val uiState: StateFlow<UiState<KelolaKatalogUiState>> = combine(
         muatUlang.flatMapLatest { dataUnit().asUiState { (_, kategori) -> kategori.isEmpty() } },
         lokal,
-    ) { hasil, l -> hasil.map { (unit, kategori) -> l.copy(unit = unit, kategori = kategori) } }
+    ) { hasil, l ->
+        hasil.map { (unit, kategori) -> l.copy(unit = unit, kategori = kategori, hariIni = LocalDate.now()) }
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
     private fun dataUnit(): Flow<Pair<BankSampah?, List<KategoriSampah>>> =
@@ -118,6 +129,28 @@ class KelolaKatalogViewModel(
         val k = s.sedangDiedit ?: return@update s
         if (s.errorInput != null) return@update s
         s.copy(draft = s.draft + (k.id to s.inputHarga.toLong()), sedangDiedit = null, inputHarga = "")
+    }
+
+    /**
+     * Saklar "Tutup hari ini": tersimpan dengan tanggal HP hari ini, jadi nasabah langsung melihat
+     * bank ini "Tutup" dan besok otomatis kembali mengikuti jadwal.
+     */
+    fun aturTutupHariIni(tutup: Boolean) {
+        if (lokal.value.isMengubahTutup) return
+        val unit = uiState.value.dataOrNull()?.unit ?: return
+        lokal.update { it.copy(isMengubahTutup = true) }
+        viewModelScope.launch {
+            try {
+                bankSampahRepository.aturTutupHariIni(unit.id, tutup, LocalDate.now())
+                _pesan.send(if (tutup) "${unit.nama} ditandai tutup hari ini" else "${unit.nama} kembali mengikuti jadwal")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _pesan.send("Gagal mengubah status buka: ${e.toPesanIndonesia()}")
+            } finally {
+                lokal.update { it.copy(isMengubahTutup = false) }
+            }
+        }
     }
 
     fun simpan() {

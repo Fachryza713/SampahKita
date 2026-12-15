@@ -7,6 +7,12 @@ val HijauDaun = Color(0xFF2E7D32)
 val Teal = Color(0xFF00897B)
 val KuningSaldo = Color(0xFFF9A825)
 
+/**
+ * Titik lokasi pengguna di peta. Satu-satunya warna di luar colorScheme: titik biru adalah konvensi
+ * peta yang dikenali pengguna, sama di tema terang dan gelap.
+ */
+val BiruLokasiPeta = Color(0xFF1E88E5)
+
 // ---------- Mode terang ----------
 val LightPrimary = HijauDaun
 val LightOnPrimary = Color(0xFFFFFFFF)

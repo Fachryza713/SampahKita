@@ -26,6 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sampahkita.app.data.model.BankSampah
+import com.sampahkita.app.domain.statusOperasional
+import com.sampahkita.app.ui.components.ringkasanBank
+import java.time.ZonedDateTime
 
 /** Kartu pilih Bank Sampah dengan menu dropdown. */
 @Composable
@@ -60,13 +63,15 @@ fun PilihBankDropdown(
             }
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            // Status dihitung saat menu dibuka (jam & zona waktu HP).
+            val sekarang = ZonedDateTime.now()
             bankList.forEach { bank ->
                 DropdownMenuItem(
                     text = {
                         Column {
                             Text(bank.nama)
                             Text(
-                                text = formatJarak(bank.jarakKm),
+                                text = ringkasanBank(bank, statusOperasional(bank, sekarang)),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

@@ -42,6 +42,8 @@ import com.sampahkita.app.data.repository.PencairanRepository
 import com.sampahkita.app.data.repository.TiketRepository
 import com.sampahkita.app.data.repository.TransaksiRepository
 import com.sampahkita.app.data.repository.UserRepository
+import com.sampahkita.app.data.rute.OsrmRuteRepository
+import com.sampahkita.app.data.rute.RuteRepository
 import com.sampahkita.app.notifikasi.PemantauNotifikasi
 import com.sampahkita.app.ui.components.PemuatFotoProfil
 import kotlinx.coroutines.CoroutineScope
@@ -89,8 +91,11 @@ class AppContainer(context: Context) {
     /** Lokasi HP untuk menghitung jarak ke Bank Sampah (jika izin diberikan). */
     val lokasiProvider = LokasiProvider(appContext)
 
+    /** Rute di peta (OSRM FOSSGIS, gratis). Dipakai juga di mode data palsu karena bukan data SampahKita. */
+    val ruteRepository: RuteRepository = OsrmRuteRepository()
+
     /** Satu set repository palsu yang saling terhubung; null jika memakai Firebase. */
-    private val palsu: DataPalsu? = if (pakaiDataPalsu) DataPalsu() else null
+    private val palsu: DataPalsu? = if (pakaiDataPalsu) DataPalsu(lokasiProvider) else null
 
     val userRepository: UserRepository = palsu?.users ?: FirestoreUserRepository(firestore)
     val authRepository: AuthRepository = palsu?.auth ?: FirebaseAuthRepository(appContext, firebaseAuth, firestore, appScope)
@@ -134,12 +139,12 @@ fun CreationExtras.appContainer(): AppContainer =
     (this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as SampahKitaApp).container
 
 /** Repository palsu yang berbagi data: setoran/pencairan mengubah saldo user yang sama. */
-private class DataPalsu {
+private class DataPalsu(lokasiProvider: LokasiProvider) {
     val users = FakeUserRepository()
     val notifikasi = FakeNotifikasiRepository()
     val auth = FakeAuthRepository(users, notifikasi = notifikasi)
     val kategori = FakeKategoriRepository()
-    val bankSampah = FakeBankSampahRepository()
+    val bankSampah = FakeBankSampahRepository(lokasiProvider.lokasi)
     val transaksi = FakeTransaksiRepository(users, notifikasi = notifikasi)
     val tiket = FakeTiketRepository(users, transaksi, kategori)
 }

@@ -18,10 +18,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -36,6 +38,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -47,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
@@ -145,6 +149,14 @@ fun KelolaKatalogScreen(viewModel: KelolaKatalogViewModel = viewModel(factory = 
                     }
                     Spacer(Modifier.height(4.dp))
                 }
+                item(contentType = "tutupHariIni") {
+                    KartuTutupHariIni(
+                        tutup = state.tutupHariIni,
+                        enabled = state.unit != null && !state.isMengubahTutup,
+                        onUbah = viewModel::aturTutupHariIni,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                }
                 items(state.kategori, key = { it.id }, contentType = { "harga" }) { k ->
                     HargaItem(
                         kategori = k,
@@ -182,6 +194,47 @@ fun KelolaKatalogScreen(viewModel: KelolaKatalogViewModel = viewModel(factory = 
             },
             dismissButton = { TextButton(onClick = viewModel::batalEdit) { Text("Batal") } },
         )
+    }
+}
+
+/** Saklar "Tutup hari ini" untuk unit petugas; langsung tersimpan tanpa tombol Simpan. */
+@Composable
+private fun KartuTutupHariIni(tutup: Boolean, enabled: Boolean, onUbah: (Boolean) -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = if (tutup) MaterialTheme.colorScheme.errorContainer
+            else MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .toggleable(value = tutup, enabled = enabled, role = Role.Switch, onValueChange = onUbah)
+                .padding(12.dp),
+        ) {
+            Icon(
+                Icons.Outlined.EventBusy,
+                contentDescription = null,
+                tint = if (tutup) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "Tutup hari ini",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (tutup) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = if (tutup) "Nasabah melihat Bank Sampah ini \"Tutup\". Besok otomatis kembali sesuai jadwal."
+                    else "Nyalakan jika Bank Sampah tidak buka hari ini.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (tutup) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            // Klik ditangani Row (toggleable) agar seluruh kartu bisa diketuk.
+            Switch(checked = tutup, onCheckedChange = null, enabled = enabled)
+        }
     }
 }
 

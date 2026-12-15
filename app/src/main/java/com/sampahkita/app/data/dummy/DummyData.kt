@@ -1,13 +1,16 @@
 package com.sampahkita.app.data.dummy
 
 import com.sampahkita.app.data.model.BankSampah
+import com.sampahkita.app.data.model.HariOperasional
 import com.sampahkita.app.data.model.ItemSetor
+import com.sampahkita.app.data.model.JamBukaTutup
 import com.sampahkita.app.data.model.JenisTransaksi
 import com.sampahkita.app.data.model.KategoriSampah
 import com.sampahkita.app.data.model.Role
 import com.sampahkita.app.data.model.StatusTransaksi
 import com.sampahkita.app.data.model.Transaksi
 import com.sampahkita.app.data.model.User
+import java.time.LocalTime
 import kotlin.math.roundToLong
 
 /** Akun demo beserta password-nya (hanya untuk simulasi, tanpa backend). */
@@ -41,38 +44,51 @@ object DummyData {
         AkunDemo(petugas, "123456"),
     )
 
+    /**
+     * Bank Sampah nyata di Sleman, Kota Yogyakarta, dan Bantul. Harus sama dengan
+     * tools/seed-petugas/bank-sampah.json (dicek di FirestoreMapperTest). ID tetap bs-01 s.d. bs-04
+     * agar tiket, transaksi, harga, dan akun petugas yang sudah ada tetap terhubung.
+     */
     val bankSampah: List<BankSampah> = listOf(
         BankSampah(
             id = "bs-01",
-            nama = "Bank Sampah Lestari Pogung",
-            alamat = "Jl. Pogung Baru No. 12, Sinduadi, Mlati, Sleman",
-            jarakKm = 0.8,
-            jamBuka = "08.00–15.00",
-            kontak = "0812-2345-6701",
+            nama = "Bank Sampah Candisari",
+            alamat = "Candisari RT.07/RW.10, Candi Karang, Sardonoharjo, Ngaglik, Sleman 55581",
+            lat = -7.7003903,
+            lng = 110.4173934,
+            jamOperasional = mapOf(HariOperasional.MINGGU to jam("09:00", "11:00")),
+            jamPerkiraan = false,
+            kontak = "0889-8044-3255",
         ),
         BankSampah(
             id = "bs-02",
-            nama = "Bank Sampah Hijau Karangmalang",
-            alamat = "Jl. Karangmalang Blok C No. 5, Caturtunggal, Depok, Sleman",
-            jarakKm = 1.6,
-            jamBuka = "09.00–16.00",
-            kontak = "0812-2345-6702",
+            nama = "Bank Sampah Wimalandaru",
+            alamat = "Jl. Sanca, Karang Gayam, Caturtunggal, Depok, Sleman 55281",
+            lat = -7.7632787,
+            lng = 110.3872250,
+            jamOperasional = seninSampaiSabtu("08:00", "15:00"),
+            jamPerkiraan = true,
+            kontak = "0811-1202-178",
         ),
         BankSampah(
             id = "bs-03",
-            nama = "Bank Sampah Berseri Pugeran",
-            alamat = "Jl. Pugeran Asri No. 21, Suryodiningratan, Mantrijeron, Yogyakarta",
-            jarakKm = 3.4,
-            jamBuka = "07.30–14.00",
-            kontak = "0812-2345-6703",
+            nama = "Bank Sampah Gemah Ripah Bantul",
+            alamat = "Jl. Urip Sumoharjo / Jl. Badegan RT 12, Bejen, Bantul 55711",
+            lat = -7.8945921,
+            lng = 110.3292829,
+            jamOperasional = seninSampaiSabtu("09:00", "16:00"),
+            jamPerkiraan = false,
+            kontak = "0812-2756-871",
         ),
         BankSampah(
             id = "bs-04",
-            nama = "Bank Sampah Mandiri Seturan",
-            alamat = "Jl. Seturan Indah No. 8, Caturtunggal, Depok, Sleman",
-            jarakKm = 4.1,
-            jamBuka = "10.00–17.00",
-            kontak = "0812-2345-6704",
+            nama = "Bank Sampah Surolaras",
+            alamat = "Jl. Suronatan Blok NG-2/51, Notoprajan, Ngampilan, Kota Yogyakarta 55262",
+            lat = -7.8027437,
+            lng = 110.3597272,
+            jamOperasional = seninSampaiSabtu("08:00", "15:00"),
+            jamPerkiraan = true,
+            kontak = null,
         ),
     )
 
@@ -111,7 +127,7 @@ object DummyData {
             petugas = petugas.nama, bankSampahId = "bs-01",
         ),
         Transaksi(
-            "t-007", JenisTransaksi.PENCAIRAN, 20_000, "Pencairan tunai di Bank Sampah Lestari Pogung", "2026-11-12 13:40",
+            "t-007", JenisTransaksi.PENCAIRAN, 20_000, "Pencairan tunai di Bank Sampah Candisari", "2026-11-12 13:40",
             StatusTransaksi.BERHASIL, petugas = petugas.nama, bankSampahId = "bs-01",
         ),
         Transaksi(
@@ -125,7 +141,7 @@ object DummyData {
             petugas = "Sri Wahyuni", bankSampahId = "bs-02",
         ),
         Transaksi(
-            "t-004", JenisTransaksi.PENCAIRAN, 15_000, "Pencairan tunai di Bank Sampah Hijau Karangmalang", "2026-10-20 11:00",
+            "t-004", JenisTransaksi.PENCAIRAN, 15_000, "Pencairan tunai di Bank Sampah Wimalandaru", "2026-10-20 11:00",
             StatusTransaksi.BERHASIL, petugas = "Sri Wahyuni", bankSampahId = "bs-02",
         ),
         Transaksi(
@@ -147,4 +163,9 @@ object DummyData {
 
     /** Item hasil timbangan (perkiraan = aktual). */
     private fun berat(kategoriId: String, kg: Double) = ItemSetor(kategoriId, kg, kg)
+
+    private fun jam(buka: String, tutup: String) = JamBukaTutup(LocalTime.parse(buka), LocalTime.parse(tutup))
+
+    private fun seninSampaiSabtu(buka: String, tutup: String): Map<HariOperasional, JamBukaTutup> =
+        (HariOperasional.entries - HariOperasional.MINGGU).associateWith { jam(buka, tutup) }
 }

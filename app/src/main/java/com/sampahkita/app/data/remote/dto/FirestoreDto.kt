@@ -85,11 +85,19 @@ data class BankSampahDto(
     val alamat: String = "",
     val lat: Double = 0.0,
     val lng: Double = 0.0,
-    /** Format "08:00". */
-    val jamBuka: String = "",
-    /** Format "16:00". */
-    val jamTutup: String = "",
-    val kontak: String = "",
+    /**
+     * Nama hari ("SENIN".."MINGGU") → ["08:00", "15:00"] (buka, tutup). Hari yang tidak ada = tutup.
+     * Sumber datanya tools/seed-petugas/bank-sampah.json.
+     */
+    val jamOperasional: Map<String, List<String>> = emptyMap(),
+    /** true = jam belum dipastikan ke pengelola. */
+    val jamPerkiraan: Boolean = false,
+    /** Saklar "Tutup hari ini" dari petugas (L-17), hanya berlaku pada [tutupTanggal]. */
+    val tutupHariIni: Boolean = false,
+    /** "yyyy-MM-dd" menurut HP petugas saat saklar dinyalakan; null saat saklar mati. */
+    val tutupTanggal: String? = null,
+    /** null = tidak ada nomor kontak. */
+    val kontak: String? = null,
     /** Uid petugas unit ini, untuk mengirim notifikasi. */
     val petugasIds: List<String> = emptyList(),
 )

@@ -1,0 +1,63 @@
+[
+  {
+    "id": "bs-01",
+    "nama": "Bank Sampah Candisari",
+    "alamat": "Candisari RT.07/RW.10, Candi Karang, Sardonoharjo, Ngaglik, Sleman 55581",
+    "lat": -7.7003903,
+    "lng": 110.4173934,
+    "kontak": "0889-8044-3255",
+    "jamOperasional": { "MINGGU": ["09:00", "11:00"] },
+    "jamPerkiraan": false
+  },
+  {
+    "id": "bs-02",
+    "nama": "Bank Sampah Wimalandaru",
+    "alamat": "Jl. Sanca, Karang Gayam, Caturtunggal, Depok, Sleman 55281",
+    "lat": -7.7632787,
+    "lng": 110.3872250,
+    "kontak": "0811-1202-178",
+    "jamOperasional": {
+      "SENIN": ["08:00", "15:00"],
+      "SELASA": ["08:00", "15:00"],
+      "RABU": ["08:00", "15:00"],
+      "KAMIS": ["08:00", "15:00"],
+      "JUMAT": ["08:00", "15:00"],
+      "SABTU": ["08:00", "15:00"]
+    },
+    "jamPerkiraan": true
+  },
+  {
+    "id": "bs-03",
+    "nama": "Bank Sampah Gemah Ripah Bantul",
+    "alamat": "Jl. Urip Sumoharjo / Jl. Badegan RT 12, Bejen, Bantul 55711",
+    "lat": -7.8945921,
+    "lng": 110.3292829,
+    "kontak": "0812-2756-871",
+    "jamOperasional": {
+      "SENIN": ["09:00", "16:00"],
+      "SELASA": ["09:00", "16:00"],
+      "RABU": ["09:00", "16:00"],
+      "KAMIS": ["09:00", "16:00"],
+      "JUMAT": ["09:00", "16:00"],
+      "SABTU": ["09:00", "16:00"]
+    },
+    "jamPerkiraan": false
+  },
+  {
+    "id": "bs-04",
+    "nama": "Bank Sampah Surolaras",
+    "alamat": "Jl. Suronatan Blok NG-2/51, Notoprajan, Ngampilan, Kota Yogyakarta 55262",
+    "lat": -7.8027437,
+    "lng": 110.3597272,
+    "kontak": null,
+    "jamOperasional": {
+      "SENIN": ["08:00", "15:00"],
+      "SELASA": ["08:00", "15:00"],
+      "RABU": ["08:00", "15:00"],
+      "KAMIS": ["08:00", "15:00"],
+      "JUMAT": ["08:00", "15:00"],
+      "SABTU": ["08:00", "15:00"]
+    },
+    "jamPerkiraan": true
+  }
+]

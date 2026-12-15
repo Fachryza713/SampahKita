@@ -1,28 +1,46 @@
 package com.sampahkita.app.data.model
 
+import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
+
+/** Hari operasional. Nama enum = kunci `jamOperasional` di Firestore dan di tools/seed-petugas/bank-sampah.json. */
+enum class HariOperasional(val hari: DayOfWeek, val label: String) {
+    SENIN(DayOfWeek.MONDAY, "Senin"),
+    SELASA(DayOfWeek.TUESDAY, "Selasa"),
+    RABU(DayOfWeek.WEDNESDAY, "Rabu"),
+    KAMIS(DayOfWeek.THURSDAY, "Kamis"),
+    JUMAT(DayOfWeek.FRIDAY, "Jumat"),
+    SABTU(DayOfWeek.SATURDAY, "Sabtu"),
+    MINGGU(DayOfWeek.SUNDAY, "Minggu"),
+    ;
+
+    companion object {
+        fun dari(hari: DayOfWeek): HariOperasional = entries.first { it.hari == hari }
+    }
+}
+
+/** Jam operasional satu hari: [buka] termasuk, [tutup] tidak (tutup 15.00 = 15.00 sudah tutup). */
+data class JamBukaTutup(val buka: LocalTime, val tutup: LocalTime)
 
 data class BankSampah(
     val id: String,
     val nama: String,
     val alamat: String,
-    /** Jarak dari lokasi HP; null jika lokasi belum tersedia. */
-    val jarakKm: Double?,
-    /** Format "08.00–15.00". */
-    val jamBuka: String,
-    val kontak: String,
+    val lat: Double,
+    val lng: Double,
+    /** Jarak dari lokasi HP; null jika izin lokasi ditolak atau lokasi belum tersedia. */
+    val jarakKm: Double? = null,
+    /** Jadwal per hari. Hari yang tidak ada di map = tutup sepanjang hari. */
+    val jamOperasional: Map<HariOperasional, JamBukaTutup> = emptyMap(),
+    /** true = jam belum dipastikan ke pengelola, ditampilkan "Jam operasional perkiraan". */
+    val jamPerkiraan: Boolean = false,
+    /** Saklar "Tutup hari ini" dari petugas. Hanya berlaku pada [tutupTanggal], lihat [tutupPada]. */
+    val tutupHariIni: Boolean = false,
+    val tutupTanggal: LocalDate? = null,
+    /** null = tidak ada nomor kontak (baris Kontak disembunyikan). */
+    val kontak: String? = null,
 )
 
-private val formatJam = DateTimeFormatter.ofPattern("H.mm")
-
-/** true jika [waktu] berada dalam jam operasional [BankSampah.jamBuka]. */
-fun BankSampah.isBukaPada(waktu: LocalTime = LocalTime.now()): Boolean {
-    val bagian = jamBuka.split('–', '-').map { it.trim() }
-    if (bagian.size != 2) return false
-    return runCatching {
-        val buka = LocalTime.parse(bagian[0], formatJam)
-        val tutup = LocalTime.parse(bagian[1], formatJam)
-        !waktu.isBefore(buka) && waktu.isBefore(tutup)
-    }.getOrDefault(false)
-}
+/** true jika saklar "Tutup hari ini" berlaku pada [tanggal]; esok harinya otomatis tidak berlaku lagi. */
+fun BankSampah.tutupPada(tanggal: LocalDate): Boolean = tutupHariIni && tutupTanggal == tanggal

@@ -1,32 +1,64 @@
 package com.sampahkita.app.ui.peta
 
+import android.util.Log
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.sampahkita.app.data.lokasi.Koordinat
 import com.sampahkita.app.data.lokasi.LokasiProvider
+import com.sampahkita.app.data.lokasi.jarakKm
 import com.sampahkita.app.data.model.BankSampah
-import com.sampahkita.app.data.model.isBukaPada
+import com.sampahkita.app.data.model.HariOperasional
 import com.sampahkita.app.data.repository.BankSampahRepository
+import com.sampahkita.app.data.rute.ModeRute
+import com.sampahkita.app.data.rute.Rute
+import com.sampahkita.app.data.rute.RuteRepository
 import com.sampahkita.app.di.appContainer
+import com.sampahkita.app.domain.StatusOperasional
+import com.sampahkita.app.domain.statusOperasional
+import com.sampahkita.app.domain.tickerMenit
 import com.sampahkita.app.ui.common.UiState
 import com.sampahkita.app.ui.common.asUiState
+import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.map
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import java.time.LocalTime
+import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.ceil
 
-/** Bank Sampah beserta status buka saat ini. */
+/** Bank Sampah beserta status buka/tutup pada menit ini. */
 @Immutable
-data class BankSampahItem(val bank: BankSampah, val isBuka: Boolean)
+data class BankSampahItem(val bank: BankSampah, val status: StatusOperasional)
+
+/** Panel rute di atas peta. Selama [memuat], [garis] masih null. */
+@Immutable
+data class PanelRute(
+    val bankId: String,
+    val namaBank: String,
+    val mode: ModeRute,
+    val memuat: Boolean,
+    val garis: GarisRute? = null,
+    val jarakKm: Double? = null,
+    /** Perkiraan waktu tempuh; null untuk garis lurus cadangan. */
+    val menit: Int? = null,
+)
+
+/** Alasan lokasi HP belum bisa dipakai (rute, tombol "Lokasi saya"). */
+enum class KendalaLokasi { TANPA_IZIN, LOKASI_MATI, BELUM_ADA }
 
 @Immutable
 data class PetaUiState(
@@ -35,41 +67,79 @@ data class PetaUiState(
     val filterTerdekat: Boolean = true,
     val filterBukaSekarang: Boolean = false,
     val semua: List<BankSampahItem> = emptyList(),
-    val terpilih: BankSampahItem? = null,
+    /** Marker yang disorot: kartu/marker yang terakhir diketuk, atau tujuan rute. */
+    val terpilihId: String? = null,
+    /** Bottom sheet detail [terpilihId] sedang terbuka. */
+    val detailTerbuka: Boolean = false,
+    /** Hari ini menurut HP, untuk menebalkan baris jadwal. */
+    val hariIni: HariOperasional = HariOperasional.SENIN,
+    /** Lokasi HP (titik biru); null jika izin ditolak atau lokasi belum ada. */
+    val lokasiSaya: Koordinat? = null,
+    val rute: PanelRute? = null,
 ) {
     /** Daftar setelah pencarian dan filter diterapkan (dihitung sekali per state). */
     val hasil: List<BankSampahItem> by lazy {
         val q = query.trim()
         semua
             .filter { q.isEmpty() || it.bank.nama.contains(q, true) || it.bank.alamat.contains(q, true) }
-            .filter { !filterBukaSekarang || it.isBuka }
+            .filter { !filterBukaSekarang || it.status.isBuka }
             .let { list ->
-                if (filterTerdekat) list.sortedBy { it.bank.jarakKm } else list.sortedBy { it.bank.nama }
+                // Tanpa lokasi HP semua jarak null → tetap urut nama.
+                if (filterTerdekat) {
+                    list.sortedWith(compareBy(nullsLast()) { item: BankSampahItem -> item.bank.jarakKm }.thenBy { it.bank.nama })
+                } else {
+                    list.sortedBy { it.bank.nama }
+                }
             }
     }
+
+    /** Semua Bank Sampah selalu tampil di peta; pencarian hanya menyaring daftar. */
+    val penanda: List<PenandaBank> by lazy { semua.map { PenandaBank(it.bank.id, it.bank.lat, it.bank.lng) } }
+
+    val terpilih: BankSampahItem? get() = semua.firstOrNull { it.bank.id == terpilihId }
 }
+
+/** Lokasi HP boleh bergeser sejauh ini sebelum rute di cache dianggap usang (hanya saat diketuk ulang). */
+private const val BATAS_GESER_CACHE_KM = 0.5
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PetaViewModel(
     private val bankSampahRepository: BankSampahRepository,
     private val lokasiProvider: LokasiProvider,
+    private val ruteRepository: RuteRepository,
 ) : ViewModel() {
 
-    /** Pencarian, filter, dan bank yang dipilih (bukan dari database). */
+    /** Pencarian, filter, pilihan, dan rute (bukan dari database). */
     private val lokal = MutableStateFlow(PetaUiState())
     private val muatUlang = MutableStateFlow(0)
 
-    /** Izin lokasi cukup diminta sekali selama layar ini hidup. */
+    private val _pesan = Channel<String>(Channel.BUFFERED)
+    /** Pesan Snackbar sekali tampil. */
+    val pesan: Flow<String> = _pesan.receiveAsFlow()
+
+    /** Izin lokasi cukup diminta otomatis sekali selama layar ini hidup. */
     var sudahMintaIzinLokasi = false
         private set
 
+    /** Status buka dihitung ulang setiap pergantian menit (ticker) tanpa perlu refresh. */
     val uiState: StateFlow<UiState<PetaUiState>> = combine(
         muatUlang.flatMapLatest { bankSampahRepository.bankSampah().asUiState { it.isEmpty() } },
+        tickerMenit(),
+        lokasiProvider.lokasi,
         lokal,
-    ) { hasil, l ->
-        val sekarang = LocalTime.now()
-        hasil.map { banks -> l.copy(semua = banks.map { BankSampahItem(it, it.isBukaPada(sekarang)) }) }
+    ) { hasil, sekarang, posisi, l ->
+        hasil.map { banks ->
+            l.copy(
+                semua = banks.map { BankSampahItem(it, statusOperasional(it, sekarang)) },
+                hariIni = HariOperasional.dari(sekarang.dayOfWeek),
+                lokasiSaya = posisi,
+            )
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
+
+    // ---------- Lokasi ----------
+
+    private var jobPantau: Job? = null
 
     fun izinLokasiDiberikan(): Boolean = lokasiProvider.izinDiberikan()
 
@@ -79,6 +149,33 @@ class PetaViewModel(
 
     /** Ambil lokasi terbaru; daftar ikut diurutkan ulang dari yang terdekat. */
     fun perbaruiLokasi() = lokasiProvider.perbarui()
+
+    /** Titik biru dan jarak mengikuti lokasi HP selama layar terlihat (dipanggil saat onStart). */
+    fun mulaiPantauLokasi() {
+        if (jobPantau?.isActive == true || !lokasiProvider.izinDiberikan()) return
+        jobPantau = viewModelScope.launch { lokasiProvider.pantau().collect {} }
+    }
+
+    /** Dipanggil saat onStop agar GPS tidak menyala di latar. */
+    fun berhentiPantauLokasi() {
+        jobPantau?.cancel()
+        jobPantau = null
+    }
+
+    /** null jika lokasi HP sudah ada; selain itu apa yang perlu dilakukan pengguna dulu. */
+    fun kendalaLokasi(): KendalaLokasi? = when {
+        !lokasiProvider.izinDiberikan() -> KendalaLokasi.TANPA_IZIN
+        lokasiProvider.lokasi.value != null -> null
+        !lokasiProvider.lokasiHpAktif() -> KendalaLokasi.LOKASI_MATI
+        else -> {
+            lokasiProvider.perbarui()
+            KendalaLokasi.BELUM_ADA
+        }
+    }
+
+    fun lokasiSaya(): Koordinat? = lokasiProvider.lokasi.value
+
+    // ---------- Daftar & pilihan ----------
 
     fun cobaLagi() = muatUlang.update { it + 1 }
 
@@ -91,15 +188,106 @@ class PetaViewModel(
     /** Tombol di hasil kosong: kosongkan pencarian dan filter "Buka Sekarang". */
     fun hapusPencarian() = lokal.update { it.copy(query = "", filterBukaSekarang = false) }
 
-    fun pilih(item: BankSampahItem?) = lokal.update { it.copy(terpilih = item) }
+    /** Kartu atau marker diketuk: sorot marker dan buka detail. */
+    fun pilih(bankId: String) = lokal.update { it.copy(terpilihId = bankId, detailTerbuka = true) }
+
+    /** Bottom sheet ditutup; marker tetap disorot. */
+    fun tutupDetail() = lokal.update { it.copy(detailTerbuka = false) }
+
+    // ---------- Rute ----------
+
+    private data class KunciRute(val bankId: String, val mode: ModeRute)
+    private class RuteTersimpan(val asal: Koordinat, val rute: Rute)
+
+    /** Rute terakhir per bank + mode, agar ketukan ulang tidak meminta ke server lagi. */
+    private val cacheRute = HashMap<KunciRute, RuteTersimpan>()
+    private var jobRute: Job? = null
+
+    /**
+     * "Petunjuk Arah" / ganti mode. Paling banyak satu permintaan per ketukan, tidak pernah otomatis;
+     * selama satu permintaan berjalan, ketukan lain diabaikan.
+     * @return kendala lokasi jika rute belum bisa diminta (pemanggil meminta izin / menyalakan GPS).
+     */
+    fun mintaRute(bankId: String, mode: ModeRute): KendalaLokasi? {
+        kendalaLokasi()?.let { return it }
+        val asal = lokasiProvider.lokasi.value ?: return KendalaLokasi.BELUM_ADA
+        if (lokal.value.rute?.memuat == true) return null
+        val bank = uiState.value.dataOrNull()?.semua?.firstOrNull { it.bank.id == bankId }?.bank ?: return null
+        val kunci = KunciRute(bankId, mode)
+        val tersimpan = cacheRute[kunci]?.takeIf { jarakKm(it.asal, asal.lat, asal.lng) <= BATAS_GESER_CACHE_KM }
+
+        lokal.update {
+            it.copy(
+                terpilihId = bankId,
+                detailTerbuka = false,
+                rute = PanelRute(bankId = bankId, namaBank = bank.nama, mode = mode, memuat = tersimpan == null),
+            )
+        }
+        if (tersimpan != null) {
+            tampilkanRute(kunci, tersimpan.rute)
+            return null
+        }
+        jobRute = viewModelScope.launch {
+            try {
+                val rute = ruteRepository.rute(asal, Koordinat(bank.lat, bank.lng), mode)
+                cacheRute[kunci] = RuteTersimpan(asal, rute)
+                tampilkanRute(kunci, rute)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Rute gagal dimuat", e)
+                // Cadangan: garis lurus putus-putus dari lokasi HP ke Bank Sampah.
+                ubahPanel(kunci) {
+                    it.copy(
+                        memuat = false,
+                        garis = GarisRute(listOf(asal, Koordinat(bank.lat, bank.lng)), cadangan = true),
+                        jarakKm = jarakKm(asal, bank.lat, bank.lng),
+                        menit = null,
+                    )
+                }
+                _pesan.send("Rute tidak bisa dimuat")
+            }
+        }
+        return null
+    }
+
+    /** Ganti Motor / Jalan kaki untuk rute yang sedang tampil. */
+    fun gantiModeRute(mode: ModeRute): KendalaLokasi? {
+        val rute = lokal.value.rute ?: return null
+        if (rute.mode == mode || rute.memuat) return null
+        return mintaRute(rute.bankId, mode)
+    }
+
+    fun tutupRute() {
+        jobRute?.cancel()
+        lokal.update { it.copy(rute = null) }
+    }
+
+    private fun tampilkanRute(kunci: KunciRute, rute: Rute) = ubahPanel(kunci) {
+        it.copy(
+            memuat = false,
+            garis = GarisRute(rute.titik, cadangan = false),
+            jarakKm = rute.jarakMeter / 1_000.0,
+            menit = ceil(rute.durasiDetik / 60.0).toInt().coerceAtLeast(1),
+        )
+    }
+
+    /** Ubah panel hanya jika masih untuk permintaan yang sama (belum ditutup / diganti). */
+    private fun ubahPanel(kunci: KunciRute, ubah: (PanelRute) -> PanelRute) = lokal.update { s ->
+        val panel = s.rute
+        if (panel != null && panel.bankId == kunci.bankId && panel.mode == kunci.mode) s.copy(rute = ubah(panel)) else s
+    }
 
     companion object {
+        private const val TAG = "PetaViewModel"
+
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val c = appContainer()
                 PetaViewModel(
                     bankSampahRepository = c.bankSampahRepository,
                     lokasiProvider = c.lokasiProvider,
+                    ruteRepository = c.ruteRepository,
                 )
             }
         }

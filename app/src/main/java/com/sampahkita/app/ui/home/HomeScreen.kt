@@ -101,7 +101,7 @@ fun HomeScreen(
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     // Dibaca di judul TopAppBar saja: berubah hanya saat nama berganti, bukan setiap uiState berubah.
     val salam by remember {
-        derivedStateOf { uiState.dataOrNull()?.user?.let { "Halo, ${it.namaDepan()} 👋" } ?: "Halo 👋" }
+        derivedStateOf { uiState.dataOrNull()?.user?.let { "Halo, ${it.namaDepan()}" } ?: "Halo" }
     }
     // Avatar hanya rekomposisi saat uid/nama/foto berubah.
     val avatar by remember {

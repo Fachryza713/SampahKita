@@ -92,7 +92,7 @@ fun HomePetugasScreen(
                 title = {
                     Column {
                         Text(
-                            text = "Halo, $namaPetugas 👋",
+                            text = "Halo, $namaPetugas",
                             style = MaterialTheme.typography.titleLarge,
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {

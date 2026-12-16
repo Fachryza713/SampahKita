@@ -76,6 +76,8 @@ data class PetaUiState(
     /** Lokasi HP (titik biru); null jika izin ditolak atau lokasi belum ada. */
     val lokasiSaya: Koordinat? = null,
     val rute: PanelRute? = null,
+    /** Kartu rute di atas peta diringkas (hanya chip mode). Kembali penuh setiap rute baru diminta. */
+    val kartuRuteRingkas: Boolean = false,
 ) {
     /** Daftar setelah pencarian dan filter diterapkan (dihitung sekali per state). */
     val hasil: List<BankSampahItem> by lazy {
@@ -194,6 +196,15 @@ class PetaViewModel(
     /** Bottom sheet ditutup; marker tetap disorot. */
     fun tutupDetail() = lokal.update { it.copy(detailTerbuka = false) }
 
+    /** Marker yang sedang disorot, dibaca langsung (tanpa menunggu [uiState] diperbarui). */
+    val terpilihId: String? get() = lokal.value.terpilihId
+
+    /** Sorot marker tanpa membuka detail (halaman kartu ringkas berganti / marker diketuk). */
+    fun sorot(bankId: String) = lokal.update { it.copy(terpilihId = bankId) }
+
+    /** Kartu rute di atas peta: ringkas (hanya chip mode) atau penuh. */
+    fun aturKartuRuteRingkas(ringkas: Boolean) = lokal.update { it.copy(kartuRuteRingkas = ringkas) }
+
     // ---------- Rute ----------
 
     private data class KunciRute(val bankId: String, val mode: ModeRute)
@@ -202,6 +213,10 @@ class PetaViewModel(
     /** Rute terakhir per bank + mode, agar ketukan ulang tidak meminta ke server lagi. */
     private val cacheRute = HashMap<KunciRute, RuteTersimpan>()
     private var jobRute: Job? = null
+
+    /** Mode rute yang terakhir diminta; dipakai tombol "Petunjuk arah" (awal: Motor). */
+    var modeRuteTerakhir: ModeRute = ModeRute.MOTOR
+        private set
 
     /**
      * "Petunjuk Arah" / ganti mode. Paling banyak satu permintaan per ketukan, tidak pernah otomatis;
@@ -216,11 +231,13 @@ class PetaViewModel(
         val kunci = KunciRute(bankId, mode)
         val tersimpan = cacheRute[kunci]?.takeIf { jarakKm(it.asal, asal.lat, asal.lng) <= BATAS_GESER_CACHE_KM }
 
+        modeRuteTerakhir = mode
         lokal.update {
             it.copy(
                 terpilihId = bankId,
                 detailTerbuka = false,
                 rute = PanelRute(bankId = bankId, namaBank = bank.nama, mode = mode, memuat = tersimpan == null),
+                kartuRuteRingkas = false,
             )
         }
         if (tersimpan != null) {

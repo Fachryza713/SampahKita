@@ -7,8 +7,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -23,13 +21,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -39,6 +36,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sampahkita.app.data.lokasi.Koordinat
 import com.sampahkita.app.ui.theme.BiruLokasiPeta
 import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdate
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
@@ -90,14 +89,25 @@ data class GarisRute(val titik: List<Koordinat>, val cadangan: Boolean)
 /**
  * Perintah kamera dari layar (ketuk kartu, tombol "Lokasi saya", rute dimuat). Perintah yang datang
  * sebelum peta siap disimpan lalu dijalankan begitu style selesai dimuat.
+ *
+ * Peta mengisi seluruh layar di belakang panel; titik tujuan kamera diletakkan di tengah bagian
+ * peta yang masih terlihat, di antara [tertutupAtasPx] dan [tertutupBawahPx].
  */
 @Stable
 class KontrolPeta {
     private var peta: MapLibreMap? = null
     private var tertunda: ((MapLibreMap) -> Unit)? = null
 
-    /** Jarak tepi (px) saat menampilkan beberapa titik; atas sudah termasuk status bar. */
-    internal var paddingPx = IntArray(4)
+    /** Tinggi bagian atas peta (px) yang tertutup status bar dan kartu rute. */
+    var tertutupAtasPx = 0
+
+    /** Tinggi bagian bawah peta (px) yang tertutup sheet daftar Bank Sampah. */
+    var tertutupBawahPx = 0
+
+    /** Jarak tepi (px) saat menampilkan beberapa titik sekaligus. */
+    internal var marginPx = 0
+    internal var lebarPx = 0
+    internal var tinggiPx = 0
 
     internal fun siap(map: MapLibreMap) {
         peta = map
@@ -115,25 +125,52 @@ class KontrolPeta {
 
     /** Animasi ke satu Bank Sampah (zoom 16). */
     fun fokus(lat: Double, lng: Double) = jalankan {
-        it.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lng), ZOOM_FOKUS), DURASI_ANIMASI_MS)
+        it.animateCamera(keTitik(lat, lng, ZOOM_FOKUS), DURASI_ANIMASI_MS)
     }
 
     fun keLokasiSaya(posisi: Koordinat) = jalankan {
-        it.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(posisi.lat, posisi.lng), ZOOM_LOKASI_SAYA), DURASI_ANIMASI_MS)
+        it.animateCamera(keTitik(posisi.lat, posisi.lng, ZOOM_LOKASI_SAYA), DURASI_ANIMASI_MS)
     }
 
     /** Tampilkan semua [titik] sekaligus (fit bounds). Satu titik saja → zoom ke titik itu. */
     fun tampilkanSemua(titik: List<Koordinat>, animasi: Boolean = true) = jalankan { map ->
         val update = when (titik.size) {
             0 -> return@jalankan
-            1 -> CameraUpdateFactory.newLatLngZoom(LatLng(titik[0].lat, titik[0].lng), ZOOM_FOKUS)
+            1 -> keTitik(titik[0].lat, titik[0].lng, ZOOM_FOKUS)
             else -> {
                 val bounds = LatLngBounds.Builder().includes(titik.map { LatLng(it.lat, it.lng) }).build()
-                val (kiri, atas, kanan, bawah) = paddingPx
+                val (kiri, atas, kanan, bawah) = padding(marginPx)
                 CameraUpdateFactory.newLatLngBounds(bounds, kiri, atas, kanan, bawah)
             }
         }
         if (animasi) map.animateCamera(update, DURASI_ANIMASI_MS) else map.moveCamera(update)
+    }
+
+    /** Kamera ke satu titik, di tengah bagian peta yang tidak tertutup panel. */
+    private fun keTitik(lat: Double, lng: Double, zoom: Double): CameraUpdate {
+        val (kiri, atas, kanan, bawah) = padding(0)
+        val posisi = CameraPosition.Builder()
+            .target(LatLng(lat, lng))
+            .zoom(zoom)
+            .padding(kiri.toDouble(), atas.toDouble(), kanan.toDouble(), bawah.toDouble())
+            .build()
+        return CameraUpdateFactory.newCameraPosition(posisi)
+    }
+
+    /** Padding kamera (kiri, atas, kanan, bawah) dalam px: bagian yang tertutup panel ditambah [margin]. */
+    private fun padding(margin: Int): IntArray {
+        var atas = tertutupAtasPx + margin
+        var bawah = tertutupBawahPx + margin
+        // Layar pendek (landscape): panel bisa lebih tinggi dari peta. Sisakan minimal 1/6 tinggi peta
+        // agar perhitungan kamera MapLibre tetap valid.
+        val batas = tinggiPx - maxOf(tinggiPx / 6, marginPx)
+        if (tinggiPx > 0 && atas + bawah > batas) {
+            val skala = batas.toFloat() / (atas + bawah)
+            atas = (atas * skala).toInt()
+            bawah = (bawah * skala).toInt()
+        }
+        val sisi = if (lebarPx > 0) minOf(margin, lebarPx / 4) else margin
+        return intArrayOf(sisi, atas, sisi, bawah)
     }
 }
 
@@ -154,7 +191,6 @@ fun PetaBankSampah(
     onPenandaDiketuk: (String) -> Unit,
     onGagalMuat: () -> Unit,
     modifier: Modifier = Modifier,
-    paddingAtas: Dp = 0.dp,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -178,10 +214,7 @@ fun PetaBankSampah(
     }
     var style by remember { mutableStateOf<Style?>(null) }
 
-    kontrol.paddingPx = with(density) {
-        val tepi = 48.dp.roundToPx()
-        intArrayOf(tepi, tepi + paddingAtas.roundToPx(), tepi, tepi)
-    }
+    kontrol.marginPx = with(density) { 48.dp.roundToPx() }
 
     // Lifecycle MapView mengikuti layar; dihancurkan saat keluar komposisi.
     DisposableEffect(lifecycleOwner, mapView) {
@@ -265,20 +298,30 @@ fun PetaBankSampah(
         }
     }
 
-    Box(modifier) {
-        AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
-        Text(
-            text = "© OpenStreetMap contributors · OpenFreeMap",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(6.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f))
-                .padding(horizontal = 6.dp, vertical = 2.dp),
-        )
-    }
+    AndroidView(
+        factory = { mapView },
+        modifier = modifier.onSizeChanged {
+            kontrol.lebarPx = it.width
+            kontrol.tinggiPx = it.height
+        },
+    )
+}
+
+/**
+ * Atribusi wajib OpenStreetMap/OpenFreeMap. Ditaruh oleh layar (bukan di dalam peta) agar selalu
+ * terlihat di atas panel yang menutupi bagian bawah peta.
+ */
+@Composable
+fun AtribusiPeta(modifier: Modifier = Modifier) {
+    Text(
+        text = "© OpenStreetMap contributors · OpenFreeMap",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    )
 }
 
 /** Sumber GeoJSON + lapisan: rute paling bawah, lalu titik lokasi HP, lalu marker Bank Sampah. */

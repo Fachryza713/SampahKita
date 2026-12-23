@@ -75,4 +75,5 @@ sealed class Screen(val route: String, val judul: String) {
     data object Scan : Screen("scan", "Scan QR")
     data object KelolaKatalog : Screen("kelola_katalog", "Kelola Katalog")
     data object ValidasiPencairan : Screen("validasi_pencairan", "Validasi Pencairan")
+    data object LaporanBulanan : Screen("laporan_bulanan", "Laporan Bulanan")
 }

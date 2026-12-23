@@ -40,6 +40,7 @@ import com.sampahkita.app.ui.notifikasi.NotifikasiScreen
 import com.sampahkita.app.ui.notifikasi.TujuanNotifikasi
 import com.sampahkita.app.ui.petugas.home.HomePetugasScreen
 import com.sampahkita.app.ui.petugas.katalog.KelolaKatalogScreen
+import com.sampahkita.app.ui.petugas.laporan.LaporanBulananScreen
 import com.sampahkita.app.ui.petugas.scan.ScanScreen
 import com.sampahkita.app.ui.petugas.validasi.ValidasiPencairanScreen
 import com.sampahkita.app.ui.theme.isDarkTheme
@@ -309,11 +310,17 @@ fun AppNavHost(
                     onLihatSemuaPencairan = {
                         navController.navigateTab(Screen.ValidasiPencairan.route, Screen.HomePetugas.route)
                     },
+                    onBukaLaporan = {
+                        navController.navigate(Screen.LaporanBulanan.route) { launchSingleTop = true }
+                    },
                 )
             }
             composable(Screen.Scan.route) { ScanScreen() }
             composable(Screen.KelolaKatalog.route) { KelolaKatalogScreen() }
             composable(Screen.ValidasiPencairan.route) { ValidasiPencairanScreen() }
+            composable(Screen.LaporanBulanan.route) {
+                LaporanBulananScreen(onBack = { navController.popBackStack() })
+            }
             composable(Screen.Profil.route) { entry ->
                 val pesanHasil by entry.savedStateHandle.getStateFlow<String?>(KUNCI_PESAN_PROFIL, null)
                     .collectAsStateWithLifecycle()

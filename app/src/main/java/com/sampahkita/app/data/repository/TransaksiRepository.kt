@@ -3,6 +3,7 @@ package com.sampahkita.app.data.repository
 import com.sampahkita.app.data.model.Transaksi
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
+import java.time.YearMonth
 
 /** Jumlah transaksi per halaman riwayat. */
 const val BATAS_HALAMAN = 50
@@ -13,6 +14,9 @@ interface TransaksiRepository {
 
     /** Petugas: setoran di satu unit pada [tanggal], untuk statistik harian. */
     fun setoranUnit(bankSampahId: String, tanggal: LocalDate): Flow<List<Transaksi>>
+
+    /** Petugas: seluruh transaksi berhasil (setor & pencairan) di satu unit pada [bulan]. */
+    fun transaksiUnitBulan(bankSampahId: String, bulan: YearMonth): Flow<List<Transaksi>>
 
     /**
      * Satu transaksi milik [userId] untuk dibuka dari notifikasi: menurut id dokumennya

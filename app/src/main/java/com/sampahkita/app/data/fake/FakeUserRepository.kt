@@ -2,6 +2,7 @@ package com.sampahkita.app.data.fake
 
 import com.sampahkita.app.data.auth.PESAN_USERNAME_DIPAKAI
 import com.sampahkita.app.data.dummy.DummyData
+import com.sampahkita.app.data.model.Role
 import com.sampahkita.app.data.model.User
 import com.sampahkita.app.data.repository.OperasiGagalException
 import com.sampahkita.app.data.repository.UserRepository
@@ -23,6 +24,9 @@ class FakeUserRepository : UserRepository {
     val semuaUser: Flow<List<User>> = users.map { it.values.toList() }
 
     override fun user(id: String): Flow<User?> = users.map { it[id] }
+
+    override fun daftarNasabah(): Flow<List<User>> =
+        semuaUser.map { list -> list.filter { it.role == Role.NASABAH }.sortedBy { it.nama } }
 
     suspend fun getUser(id: String): User? = users.value[id]
 

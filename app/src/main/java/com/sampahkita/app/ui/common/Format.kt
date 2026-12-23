@@ -3,6 +3,7 @@ package com.sampahkita.app.ui.common
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -35,6 +36,11 @@ fun formatAngkaKg(kg: Double): String =
 
 /** 2.4 → "2,4 km". Jarak yang belum diketahui (lokasi HP tidak ada) tidak ditampilkan sama sekali. */
 fun formatJarak(km: Double): String = formatKg(km).removeSuffix("kg") + "km"
+
+private val bulanTahun = DateTimeFormatter.ofPattern("MMMM yyyy", LocaleIndonesia)
+
+/** "2026-12" → "Desember 2026". */
+fun formatBulan(bulan: YearMonth): String = bulan.format(bulanTahun)
 
 /** "2026-11-18 10:15" → "18 Nov 2026 · 10:15". */
 fun formatTanggal(tanggal: String): String =

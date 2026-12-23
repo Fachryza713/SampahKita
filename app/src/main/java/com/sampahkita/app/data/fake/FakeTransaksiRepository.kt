@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
 /**
@@ -33,9 +34,10 @@ class FakeTransaksiRepository(
 ) : TransaksiRepository, PencairanRepository {
 
     private val semua = MutableStateFlow(
-        DummyData.transaksi.map { it.copy(nasabahId = DummyData.nasabah.id, nasabahNama = DummyData.nasabah.nama) },
+        DummyData.transaksi.map { it.copy(nasabahId = DummyData.nasabah.id, nasabahNama = DummyData.nasabah.nama) } +
+            DummyData.transaksiWargaLain,
     )
-    private var nomorUrut = DummyData.transaksi.size
+    private var nomorUrut = 200
 
     // ---------- TransaksiRepository ----------
 
@@ -47,6 +49,14 @@ class FakeTransaksiRepository(
         list.filter {
             it.jenis == JenisTransaksi.SETOR && it.bankSampahId == bankSampahId &&
                 it.tanggal.startsWith(tanggal.toString())
+        }
+    }
+
+    override fun transaksiUnitBulan(bankSampahId: String, bulan: YearMonth): Flow<List<Transaksi>> = semua.map { list ->
+        list.filter {
+            it.bankSampahId == bankSampahId &&
+                it.status == StatusTransaksi.BERHASIL &&
+                it.tanggal.startsWith(bulan.toString())
         }
     }
 

@@ -15,12 +15,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -62,6 +64,7 @@ fun HomePetugasScreen(
     onBukaNotifikasi: () -> Unit,
     onScan: () -> Unit,
     onLihatSemuaPencairan: () -> Unit,
+    onBukaLaporan: () -> Unit,
     viewModel: HomePetugasViewModel = viewModel(factory = HomePetugasViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -166,6 +169,16 @@ fun HomePetugasScreen(
                         Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(32.dp))
                         Spacer(Modifier.width(12.dp))
                         Text("Scan QR Nasabah", style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+                item(contentType = "laporan") {
+                    FilledTonalButton(
+                        onClick = onBukaLaporan,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Laporan Bulanan")
                     }
                 }
                 item(contentType = "judul") {

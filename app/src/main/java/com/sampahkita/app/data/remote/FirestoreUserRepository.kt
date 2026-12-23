@@ -4,7 +4,9 @@ import com.google.firebase.firestore.Blob
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.toObject
+import com.google.firebase.firestore.toObjects
 import com.sampahkita.app.data.auth.PESAN_USERNAME_DIPAKAI
+import com.sampahkita.app.data.model.Role
 import com.sampahkita.app.data.model.User
 import com.sampahkita.app.data.remote.dto.FotoProfilDto
 import com.sampahkita.app.data.remote.dto.UserDto
@@ -23,6 +25,12 @@ class FirestoreUserRepository(private val db: FirebaseFirestore) : UserRepositor
     override fun user(id: String): Flow<User?> =
         db.collection(FirestorePaths.USERS).document(id).snapshotFlow()
             .map { it.toObject<UserDto>()?.toDomain() }
+
+    override fun daftarNasabah(): Flow<List<User>> =
+        db.collection(FirestorePaths.USERS)
+            .whereEqualTo(Field.ROLE, Role.NASABAH.name)
+            .snapshotFlow()
+            .map { snap -> snap.toObjects<UserDto>().map { it.toDomain() }.sortedBy { it.nama } }
 
     override suspend fun ubahProfil(uid: String, nama: String, noHp: String, usernameBaru: String?) {
         val userRef = db.collection(FirestorePaths.USERS).document(uid)

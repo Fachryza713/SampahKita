@@ -6,6 +6,7 @@ import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.toObject
 import com.google.firebase.firestore.toObjects
 import com.sampahkita.app.data.model.JenisTransaksi
+import com.sampahkita.app.data.model.StatusTransaksi
 import com.sampahkita.app.data.model.Transaksi
 import com.sampahkita.app.data.remote.dto.TransaksiDto
 import com.sampahkita.app.data.repository.TransaksiRepository
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.util.Date
 
@@ -38,6 +40,21 @@ class FirestoreTransaksiRepository(private val db: FirebaseFirestore) : Transaks
             .whereLessThan(Field.CREATED_AT, sampai)
             .snapshotFlow()
             .map { snapshot -> snapshot.toObjects<TransaksiDto>().map { it.toDomain() } }
+    }
+
+    override fun transaksiUnitBulan(bankSampahId: String, bulan: YearMonth): Flow<List<Transaksi>> {
+        val zona = ZoneId.systemDefault()
+        val mulai = Timestamp(Date.from(bulan.atDay(1).atStartOfDay(zona).toInstant()))
+        val sampai = Timestamp(Date.from(bulan.plusMonths(1).atDay(1).atStartOfDay(zona).toInstant()))
+        return koleksi.whereEqualTo(Field.BANK_SAMPAH_ID, bankSampahId)
+            .whereGreaterThanOrEqualTo(Field.CREATED_AT, mulai)
+            .whereLessThan(Field.CREATED_AT, sampai)
+            .snapshotFlow()
+            .map { snapshot ->
+                snapshot.toObjects<TransaksiDto>()
+                    .map { it.toDomain() }
+                    .filter { it.status == StatusTransaksi.BERHASIL }
+            }
     }
 
     override suspend fun cariTransaksi(userId: String, transaksiId: String?, tiketId: String?): Transaksi? {

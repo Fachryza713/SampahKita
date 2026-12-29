@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -59,6 +60,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.model.KategoriSampah
 import com.sampahkita.app.ui.common.PilihBankDropdown
 import com.sampahkita.app.ui.common.dataOrNull
+import com.sampahkita.app.ui.common.formatAngkaJumlah
+import com.sampahkita.app.ui.common.formatHargaSatuan
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggalPanjang
 import com.sampahkita.app.ui.common.kategoriIcon
@@ -199,7 +202,7 @@ private fun KategoriHargaItem(kategori: KategoriSampah) {
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = "${formatRupiah(kategori.hargaPerKg)}/kg",
+                text = formatHargaSatuan(kategori.hargaPerKg, kategori.satuan),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
@@ -242,7 +245,7 @@ private fun SimulasiCard(
                 TombolReset(aktif = adaIsian, onClick = onReset)
             }
             Text(
-                text = "Masukkan perkiraan berat per kategori (langkah 0,5 kg, maks 100 kg).",
+                text = "Masukkan perkiraan jumlah per kategori dalam kg atau liter (langkah 0,5, maks 100).",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
@@ -367,14 +370,16 @@ private fun BeratRow(
                 Icon(Icons.Outlined.Add, contentDescription = "Tambah ${kategori.nama}")
             }
             Text(
-                text = "kg",
+                text = kategori.satuan.label,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
+                // "L" lebih sempit dari "kg": lebar minimum menjaga tombol antarbaris tetap sejajar.
+                modifier = Modifier.widthIn(min = 16.dp),
             )
         }
         if (melebihiMaks) {
             Text(
-                text = "Maksimal 100 kg per kategori",
+                text = "Maksimal ${formatAngkaJumlah(MAKS_KG)} ${kategori.satuan.label} per kategori",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(start = 40.dp),

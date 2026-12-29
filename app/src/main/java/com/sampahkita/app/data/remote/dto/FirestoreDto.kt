@@ -10,7 +10,9 @@ import com.google.firebase.firestore.ServerTimestamp
  * Semua properti punya nilai bawaan agar bisa dibaca dengan `snapshot.toObject<XDto>()`.
  *
  * Aturan:
- * - Uang selalu Long (rupiah), berat Double (kg).
+ * - Uang selalu Long (rupiah), jumlah sampah Double dalam satuan item (kg atau liter).
+ * - Nama field perkiraanKg, beratAktualKg, dan hargaPerKg dipertahankan supaya data lama tetap
+ *   terbaca; isinya "jumlah dalam satuan item" dan "harga per satuan", bukan selalu kg.
  * - Properti ber-@DocumentId diisi dari id dokumen saat dibaca dan TIDAK ikut ditulis.
  * - Properti ber-@ServerTimestamp yang bernilai null diisi waktu server saat ditulis.
  *   Untuk update sebagian, pakai `update(Field.X, ...)` agar createdAt tidak tertimpa.
@@ -28,7 +30,10 @@ data class UserDto(
     /** "NASABAH" | "PETUGAS" */
     val role: String = "NASABAH",
     val saldo: Long = 0,
+    /** Hanya item KG. */
     val totalKg: Double = 0.0,
+    /** Hanya item LITER. Dokumen lama belum punya field ini. */
+    val totalLiter: Double = 0.0,
     /** Khusus petugas: unit Bank Sampah tempat bertugas. */
     val bankSampahId: String? = null,
     /** Token FCM HP terakhir yang login; untuk push lewat Cloud Functions (belum dipakai). */
@@ -76,6 +81,8 @@ data class KategoriDto(
     /** Kunci ikon, dipetakan ke ImageVector di UI (lihat ui/common/KategoriIcon.kt). */
     val ikon: String = "",
     val urutan: Int = 0,
+    /** "KG" | "LITER"; null = dokumen lama, lihat satuanBawaan. */
+    val satuan: String? = null,
 )
 
 /** bankSampah/{bankId} */
@@ -106,21 +113,26 @@ data class BankSampahDto(
 data class HargaDto(
     /** = kategoriId */
     @DocumentId val id: String = "",
+    /** Harga per satuan kategori (per kg, atau per liter untuk minyak jelantah). */
     val hargaPerKg: Long = 0,
     @ServerTimestamp val updatedAt: Timestamp? = null,
     /** Uid petugas yang terakhir mengubah. */
     val updatedBy: String? = null,
 )
 
-/** Elemen array `items` di dokumen tiket. */
+/** Elemen array `items` di dokumen tiket dan transaksi. */
 data class ItemTiketDto(
     val kategoriId: String = "",
     val nama: String = "",
+    /** Jumlah dalam satuan item ([satuan]). */
     val perkiraanKg: Double = 0.0,
-    /** Diisi petugas saat konfirmasi setoran. */
+    /** Jumlah dalam satuan item; diisi petugas saat konfirmasi setoran. */
     val beratAktualKg: Double? = null,
+    /** Harga per satuan item saat dikonfirmasi. */
     val hargaPerKg: Long? = null,
     val subtotal: Long? = null,
+    /** "KG" | "LITER". Selalu ditulis; null hanya di data lama (semua jumlahnya dalam kg). */
+    val satuan: String? = null,
 )
 
 /** tiket/{tiketId} */
@@ -161,7 +173,7 @@ data class TransaksiDto(
     /** Nama petugas yang memproses (nasabah tidak boleh membaca users/{petugasId}). */
     val petugasNama: String? = null,
     val alasanTolak: String? = null,
-    /** Khusus SETOR: salinan item tiket dengan berat aktual, harga, dan subtotal. */
+    /** Khusus SETOR: salinan item tiket dengan jumlah aktual, harga, dan subtotal. */
     val items: List<ItemTiketDto> = emptyList(),
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,

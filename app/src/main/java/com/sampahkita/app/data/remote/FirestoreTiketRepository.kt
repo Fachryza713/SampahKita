@@ -10,12 +10,12 @@ import com.sampahkita.app.data.model.HasilSetoran
 import com.sampahkita.app.data.model.ItemSetor
 import com.sampahkita.app.data.model.JenisTransaksi
 import com.sampahkita.app.data.model.KategoriSampah
+import com.sampahkita.app.data.model.SatuanSampah
 import com.sampahkita.app.data.model.StatusTiket
 import com.sampahkita.app.data.model.TiketSetor
 import com.sampahkita.app.data.model.TipeNotifikasi
 import com.sampahkita.app.data.model.User
 import com.sampahkita.app.data.remote.dto.HargaDto
-import com.sampahkita.app.data.remote.dto.ItemTiketDto
 import com.sampahkita.app.data.remote.dto.NotifikasiDto
 import com.sampahkita.app.data.remote.dto.StatusTransaksiFirestore
 import com.sampahkita.app.data.remote.dto.TiketDto
@@ -26,9 +26,8 @@ import com.sampahkita.app.data.repository.OperasiGagalException
 import com.sampahkita.app.data.repository.POLA_KODE_TIKET
 import com.sampahkita.app.data.repository.TiketRepository
 import com.sampahkita.app.data.repository.buatKodeTiket
-import com.sampahkita.app.data.repository.bulatkanKg
-import com.sampahkita.app.data.repository.keteranganSetor
-import com.sampahkita.app.data.repository.subtotal
+import com.sampahkita.app.data.repository.bulatkanJumlah
+import com.sampahkita.app.data.repository.totalSatuan
 import com.sampahkita.app.ui.common.formatRupiah
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -65,11 +64,7 @@ class FirestoreTiketRepository(
         val dibuat = sekarang()
         val kode = buatKodeTiket(dibuat.atZone(ZoneId.systemDefault()).toLocalDate())
         val itemDto = items.map { item ->
-            ItemTiketDto(
-                kategoriId = item.kategoriId,
-                nama = kategori.firstOrNull { it.id == item.kategoriId }?.nama ?: item.kategoriId,
-                perkiraanKg = item.perkiraanKg,
-            )
+            item.toDto(nama = kategori.firstOrNull { it.id == item.kategoriId }?.nama ?: item.kategoriId)
         }
         val estimasi = items.sumOf { item ->
             item.perkiraanKg * (kategori.firstOrNull { it.id == item.kategoriId }?.hargaPerKg ?: 0)
@@ -134,15 +129,16 @@ class FirestoreTiketRepository(
             val nasabah = tx.get(userRef).toObject<UserDto>()
                 ?: throw OperasiGagalException("Data nasabah tidak ditemukan")
 
-            // 3. Harga hari ini di unit tiket × berat aktual. Semua baca harus sebelum tulis.
+            // 3. Harga hari ini di unit tiket × jumlah aktual. Semua baca harus sebelum tulis.
             val koleksiHarga = db.collection(FirestorePaths.harga(tiket.bankSampahId))
             val items = tiket.items.map { item ->
                 val harga = tx.get(koleksiHarga.document(item.kategoriId)).toObject<HargaDto>()?.hargaPerKg ?: 0
-                val kg = beratAktual[item.kategoriId] ?: item.perkiraanKg
-                item.copy(beratAktualKg = kg, hargaPerKg = harga, subtotal = subtotal(kg, harga))
+                item.ditimbang(beratAktual[item.kategoriId], harga)
             }
             val total = items.sumOf { it.subtotal ?: 0 }
-            val totalKg = bulatkanKg(items.sumOf { it.beratAktualKg ?: 0.0 })
+            val rincian = items.map { it.toDomain() }
+            val totalKg = totalSatuan(rincian, SatuanSampah.KG)
+            val totalLiter = totalSatuan(rincian, SatuanSampah.LITER)
 
             // 4. Tiket selesai.
             tx.update(
@@ -155,12 +151,13 @@ class FirestoreTiketRepository(
                     Field.SELESAI_AT to FieldValue.serverTimestamp(),
                 ),
             )
-            // 5. Saldo & total kg nasabah (Security Rules: petugas hanya boleh mengubah 3 field ini).
+            // 5. Saldo, total kg & total liter nasabah (Security Rules: petugas hanya boleh mengubah 4 field ini).
             tx.update(
                 userRef,
                 mapOf(
                     Field.SALDO to nasabah.saldo + total,
-                    Field.TOTAL_KG to bulatkanKg(nasabah.totalKg + totalKg),
+                    Field.TOTAL_KG to bulatkanJumlah(nasabah.totalKg + totalKg),
+                    Field.TOTAL_LITER to bulatkanJumlah(nasabah.totalLiter + totalLiter),
                     Field.UPDATED_AT to FieldValue.serverTimestamp(),
                 ),
             )
@@ -173,7 +170,7 @@ class FirestoreTiketRepository(
                     jenis = JenisTransaksi.SETOR.name,
                     nominal = total,
                     status = StatusTransaksiFirestore.SELESAI.name,
-                    keterangan = keteranganSetor(items.map { it.nama to (it.beratAktualKg ?: 0.0) }),
+                    keterangan = keteranganSetorDari(items),
                     tiketId = tiketId,
                     bankSampahId = tiket.bankSampahId,
                     petugasId = petugas.id,
@@ -191,7 +188,13 @@ class FirestoreTiketRepository(
                     refId = tiketId,
                 ),
             )
-            HasilSetoran(kode = tiket.kode, namaNasabah = nasabah.nama, totalKg = totalKg, total = total)
+            HasilSetoran(
+                kode = tiket.kode,
+                namaNasabah = nasabah.nama,
+                totalKg = totalKg,
+                total = total,
+                totalLiter = totalLiter,
+            )
         }.await()
     }
 }

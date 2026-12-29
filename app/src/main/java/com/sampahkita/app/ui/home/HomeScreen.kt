@@ -70,10 +70,11 @@ import com.sampahkita.app.data.model.User
 import com.sampahkita.app.domain.StatusOperasional
 import com.sampahkita.app.navigation.Screen
 import com.sampahkita.app.ui.common.dataOrNull
+import com.sampahkita.app.ui.common.formatHargaSatuan
 import com.sampahkita.app.ui.common.formatJarak
-import com.sampahkita.app.ui.common.formatKg
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
+import com.sampahkita.app.ui.common.formatTotal
 import com.sampahkita.app.ui.common.kategoriIcon
 import com.sampahkita.app.ui.components.AvatarProfil
 import com.sampahkita.app.ui.components.BadgeStatusBank
@@ -179,6 +180,7 @@ private fun HomeContent(
             SaldoCard(
                 saldo = state.user?.saldo ?: 0,
                 totalKg = state.user?.totalKg ?: 0.0,
+                totalLiter = state.user?.totalLiter ?: 0.0,
                 onCairkan = { onNavigate(Screen.Pencairan) },
                 onRiwayat = { onNavigate(Screen.Tabungan) },
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -243,6 +245,7 @@ private fun HomeContent(
 private fun SaldoCard(
     saldo: Long,
     totalKg: Double,
+    totalLiter: Double,
     onCairkan: () -> Unit,
     onRiwayat: () -> Unit,
     modifier: Modifier = Modifier,
@@ -282,7 +285,7 @@ private fun SaldoCard(
                 Icon(Icons.Outlined.Recycling, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    text = "Total daur ulang ${formatKg(totalKg)}",
+                    text = "Total daur ulang ${formatTotal(totalKg, totalLiter)}",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -465,7 +468,7 @@ private fun KategoriCard(kategori: KategoriSampah) {
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "${formatRupiah(kategori.hargaPerKg)}/kg",
+                text = formatHargaSatuan(kategori.hargaPerKg, kategori.satuan),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,

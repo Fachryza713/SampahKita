@@ -47,8 +47,9 @@ interface TiketRepository {
     suspend fun cariById(tiketId: String): TiketSetor?
 
     /**
-     * Petugas: konfirmasi setoran dengan berat aktual (kategoriId → kg) dalam satu transaksi:
-     * tiket SELESAI, saldo & total kg nasabah bertambah, transaksi SETOR dan notifikasi dibuat.
+     * Petugas: konfirmasi setoran dengan jumlah aktual (kategoriId → jumlah dalam satuan item) dalam
+     * satu transaksi: tiket SELESAI, saldo, total kg & total liter nasabah bertambah, transaksi SETOR
+     * dan notifikasi dibuat.
      * @throws OperasiGagalException jika tiket sudah dipakai/dibatalkan/kedaluwarsa.
      */
     suspend fun konfirmasiSetoran(tiketId: String, beratAktual: Map<String, Double>, petugas: User): HasilSetoran

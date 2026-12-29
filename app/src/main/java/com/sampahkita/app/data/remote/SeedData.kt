@@ -15,7 +15,7 @@ import kotlinx.coroutines.tasks.await
 object SeedData {
 
     val kategori: List<KategoriDto> = DummyData.kategori.mapIndexed { i, k ->
-        KategoriDto(id = k.id, nama = k.nama, ikon = k.ikon, urutan = i + 1)
+        KategoriDto(id = k.id, nama = k.nama, ikon = k.ikon, urutan = i + 1, satuan = k.satuan.name)
     }
 
     /**

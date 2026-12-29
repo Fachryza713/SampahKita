@@ -3,6 +3,7 @@ package com.sampahkita.app.data.fake
 import com.sampahkita.app.data.model.HasilSetoran
 import com.sampahkita.app.data.model.ItemSetor
 import com.sampahkita.app.data.model.KategoriSampah
+import com.sampahkita.app.data.model.SatuanSampah
 import com.sampahkita.app.data.model.StatusTiket
 import com.sampahkita.app.data.model.TiketSetor
 import com.sampahkita.app.data.model.User
@@ -10,9 +11,9 @@ import com.sampahkita.app.data.repository.KategoriRepository
 import com.sampahkita.app.data.repository.OperasiGagalException
 import com.sampahkita.app.data.repository.TiketRepository
 import com.sampahkita.app.data.repository.buatKodeTiket
-import com.sampahkita.app.data.repository.bulatkanKg
 import com.sampahkita.app.data.repository.keteranganSetor
 import com.sampahkita.app.data.repository.subtotal
+import com.sampahkita.app.data.repository.totalSatuan
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -84,14 +85,17 @@ class FakeTiketRepository(
         }
         val nasabah = users.getUser(tiket.nasabahId) ?: throw OperasiGagalException("Data nasabah tidak ditemukan")
         val harga = kategoriRepository.kategori(tiket.bankSampahId).first()
-        val rincian = tiket.items.map { it.copy(beratAktualKg = beratAktual[it.kategoriId] ?: it.perkiraanKg) }
-        val total = rincian.sumOf { item ->
-            subtotal(item.beratAktualKg ?: 0.0, harga.firstOrNull { it.id == item.kategoriId }?.hargaPerKg ?: 0)
+        val rincian = tiket.items.map { item ->
+            val jumlah = beratAktual[item.kategoriId] ?: item.perkiraanKg
+            val hargaItem = harga.firstOrNull { it.id == item.kategoriId }?.hargaPerKg ?: 0
+            item.copy(beratAktualKg = jumlah, subtotal = subtotal(jumlah, hargaItem))
         }
-        val totalKg = bulatkanKg(rincian.sumOf { it.beratAktualKg ?: 0.0 })
+        val total = rincian.sumOf { it.subtotal ?: 0 }
+        val totalKg = totalSatuan(rincian, SatuanSampah.KG)
+        val totalLiter = totalSatuan(rincian, SatuanSampah.LITER)
 
         ubah(tiketId) { it.copy(status = StatusTiket.SELESAI, items = rincian, total = total) }
-        users.ubahSaldo(nasabah.id, total, totalKg)
+        users.ubahSaldo(nasabah.id, total, totalKg, totalLiter)
         transaksi.catatSetoran(
             nasabah = nasabah,
             nominal = total,
@@ -99,13 +103,17 @@ class FakeTiketRepository(
             bankSampahId = tiket.bankSampahId,
             petugas = petugas.nama,
             keterangan = keteranganSetor(
-                rincian.map { item ->
-                    (harga.firstOrNull { it.id == item.kategoriId }?.nama ?: item.kategoriId) to (item.beratAktualKg ?: 0.0)
-                },
+                rincian.map { item -> (harga.firstOrNull { it.id == item.kategoriId }?.nama ?: item.kategoriId) to item },
             ),
             tiketId = tiketId,
         )
-        HasilSetoran(kode = tiket.kodeQr, namaNasabah = nasabah.nama, totalKg = totalKg, total = total)
+        HasilSetoran(
+            kode = tiket.kodeQr,
+            namaNasabah = nasabah.nama,
+            totalKg = totalKg,
+            total = total,
+            totalLiter = totalLiter,
+        )
     }
 
     /** Tiket MENUNGGU yang sudah lewat 24 jam ditampilkan sebagai KEDALUWARSA. */

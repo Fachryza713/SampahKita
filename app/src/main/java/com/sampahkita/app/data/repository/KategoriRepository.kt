@@ -10,6 +10,6 @@ interface KategoriRepository {
      */
     fun kategori(bankSampahId: String?): Flow<List<KategoriSampah>>
 
-    /** Petugas: ubah beberapa harga sekaligus (kategoriId → harga per kg). */
+    /** Petugas: ubah beberapa harga sekaligus (kategoriId → harga per satuan). */
     suspend fun simpanHarga(bankSampahId: String, harga: Map<String, Long>)
 }

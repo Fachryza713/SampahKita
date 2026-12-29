@@ -1,7 +1,9 @@
 package com.sampahkita.app.ui.tabungan
 
 import com.sampahkita.app.data.dummy.DummyData
+import com.sampahkita.app.data.model.ItemSetor
 import com.sampahkita.app.data.model.JenisTransaksi
+import com.sampahkita.app.data.repository.nilaiItem
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.YearMonth
@@ -37,5 +39,17 @@ class TabunganTest {
         val setor = DummyData.transaksi.filter { it.jenis == JenisTransaksi.SETOR }.sumOf { it.nominal }
         val cair = DummyData.transaksi.filter { it.jenis == JenisTransaksi.PENCAIRAN }.sumOf { it.nominal }
         assertEquals(DummyData.nasabah.saldo, setor - cair)
+        // Subtotal per item dijumlahkan = nominal setoran.
+        DummyData.transaksi.filter { it.jenis == JenisTransaksi.SETOR }.forEach { t ->
+            assertEquals(t.id, t.nominal, t.rincian.sumOf { it.subtotal ?: 0 })
+        }
+    }
+
+    @Test
+    fun rupiahPerItemMemakaiSubtotalTersimpan() {
+        val item = ItemSetor("k-06", 1.65, beratAktualKg = 1.65, subtotal = 7_500)
+        assertEquals(7_500L, nilaiItem(item, hargaSekarang = 6_000))
+        // Data tanpa subtotal: harga sekarang × jumlah.
+        assertEquals(9_900L, nilaiItem(item.copy(subtotal = null), hargaSekarang = 6_000))
     }
 }

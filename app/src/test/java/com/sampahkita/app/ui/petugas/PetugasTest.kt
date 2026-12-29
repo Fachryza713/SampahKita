@@ -5,6 +5,7 @@ import com.sampahkita.app.data.fake.FakeKategoriRepository
 import com.sampahkita.app.data.fake.FakeTransaksiRepository
 import com.sampahkita.app.data.fake.FakeUserRepository
 import com.sampahkita.app.data.model.ItemSetor
+import com.sampahkita.app.data.model.SatuanSampah
 import com.sampahkita.app.data.model.StatusTiket
 import com.sampahkita.app.data.model.StatusTransaksi
 import com.sampahkita.app.data.model.TiketSetor
@@ -12,6 +13,7 @@ import com.sampahkita.app.data.repository.OperasiGagalException
 import com.sampahkita.app.ui.petugas.katalog.validasiHarga
 import com.sampahkita.app.ui.petugas.scan.parseBerat
 import com.sampahkita.app.ui.petugas.scan.periksaTiket
+import com.sampahkita.app.ui.petugas.scan.pesanJumlahTidakValid
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -57,6 +59,17 @@ class PetugasTest {
         assertNotNull(validasiHarga("0"))
         assertNotNull(validasiHarga(""))
         assertNotNull(validasiHarga("1000001"))
+        assertEquals("Harga maksimal Rp1.000.000/kg", validasiHarga("1000001", SatuanSampah.KG))
+        assertEquals("Harga maksimal Rp1.000.000/L", validasiHarga("1000001", SatuanSampah.LITER))
+    }
+
+    @Test
+    fun pesanJumlahTidakValidMenyebutSatuanItem() {
+        val kg = SatuanSampah.KG
+        val liter = SatuanSampah.LITER
+        assertEquals("Jumlah harus lebih dari 0 dan maksimal 100 kg.", pesanJumlahTidakValid(listOf(kg, kg)))
+        assertEquals("Jumlah harus lebih dari 0 dan maksimal 100 L.", pesanJumlahTidakValid(listOf(liter)))
+        assertEquals("Jumlah harus lebih dari 0 dan maksimal 100 kg atau 100 L.", pesanJumlahTidakValid(listOf(kg, liter)))
     }
 
     @Test
@@ -73,6 +86,19 @@ class PetugasTest {
         assertEquals(7_750L, stat.totalRupiah)
         // Unit lain tidak ikut terhitung
         assertEquals(0, statHarian(repo.setoranUnit("bs-02", hariIni).first(), "bs-02", hariIni).jumlahSetoran)
+    }
+
+    @Test
+    fun statistikHarianMemisahkanKgDanLiter() = runBlocking {
+        val repo = FakeTransaksiRepository(sekarang = { sekarang })
+        repo.catatSetoran(
+            DummyData.nasabah, 11_250, listOf(ItemSetor("k-01", 1.5, 1.5), ItemSetor("k-06", 1.0, 1.5)),
+            "bs-01", "Budi", "Setor",
+        )
+        val hariIni = LocalDate.of(2026, 11, 20)
+        val stat = statHarian(repo.setoranUnit("bs-01", hariIni).first(), "bs-01", hariIni)
+        assertEquals(1.5, stat.totalKg, 0.001)
+        assertEquals(1.5, stat.totalLiter, 0.001)
     }
 
     @Test

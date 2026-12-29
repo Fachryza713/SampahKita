@@ -36,3 +36,38 @@ Firestore dan membuat satu akun petugas per Bank Sampah.
 
 Domain `@sampahkita.id` fiktif: email reset password tidak akan sampai. Cukup untuk demo.
 Akun uji lama (`uji.rebutan@example.com`, bs-01) tidak disentuh.
+
+# Hitung ulang total kg dan liter
+
+`hitung-ulang.js` dipakai sekali saat Minyak Jelantah (k-06) pindah dari kg ke liter, dan aman
+dijalankan lagi kapan saja. Total dihitung dari awal, bukan ditambahkan ke angka lama.
+
+## Langkah
+
+1. Deploy rules dulu (perintah di atas, langkah 5).
+2. Siapkan `service-account.json` dan `GOOGLE_APPLICATION_CREDENTIALS` seperti langkah 1 dan 3 di atas.
+3. Lihat tabelnya. Perintah ini tidak menulis apa pun:
+
+   ```
+   node hitung-ulang.js
+   ```
+4. Cek kolom `totalKg` dan `totalLiter` (lama -> baru) tiap nasabah. Nasabah yang disebut di
+   PERINGATAN punya setoran tanpa rincian items; setoran itu dihitung 0, jadi periksa dulu.
+5. Simpan ke Firestore:
+
+   ```
+   node hitung-ulang.js --tulis
+   ```
+6. Baru pasang aplikasi versi baru, di semua HP petugas sekaligus. Aplikasi versi lama tidak mengenal
+   `satuan` dan menghapusnya dari item saat mengonfirmasi setoran, sehingga minyak yang sudah dalam
+   liter terbaca sebagai kg lama dan dikonversi lagi.
+
+## Yang dilakukan
+
+- `users/{uid}` ber-role NASABAH: `totalKg` dan `totalLiter` dihitung dari semua transaksi SETOR
+  miliknya. Minyak tanpa field `satuan` adalah data lama dalam kg dan dikonversi 1 kg = 1,1 L; item
+  yang sudah punya `satuan` dipakai apa adanya.
+- `kategori/k-01` sampai `k-06`: field `satuan` diisi (`LITER` untuk k-06, lainnya `KG`).
+- Saldo, nominal, harga, tiket, dan transaksi tidak pernah ditulis.
+
+Tes perhitungannya, tanpa Firestore: `npm test`.

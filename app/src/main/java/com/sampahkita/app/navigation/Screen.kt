@@ -23,7 +23,7 @@ sealed class Screen(val route: String, val judul: String) {
         val routePattern =
             "$route?$ARG_BANK_SAMPAH_ID={$ARG_BANK_SAMPAH_ID}&$ARG_ITEMS={$ARG_ITEMS}&$ARG_TIKET_ID={$ARG_TIKET_ID}"
 
-        /** @param items kategoriId → perkiraan berat (kg). */
+        /** @param items kategoriId → perkiraan jumlah dalam satuan kategori. */
         fun createRoute(
             bankSampahId: String? = null,
             items: Map<String, Double> = emptyMap(),
@@ -43,8 +43,8 @@ sealed class Screen(val route: String, val judul: String) {
 
         fun decodeItems(teks: String?): Map<String, Double> =
             teks.orEmpty().split(',').mapNotNull { bagian ->
-                val (id, kg) = bagian.split(':').takeIf { it.size == 2 } ?: return@mapNotNull null
-                kg.toDoubleOrNull()?.let { id to it }
+                val (id, jumlah) = bagian.split(':').takeIf { it.size == 2 } ?: return@mapNotNull null
+                jumlah.toDoubleOrNull()?.let { id to it }
             }.toMap()
     }
     data object Tabungan : Screen("tabungan", "Buku Tabungan") {

@@ -1,6 +1,8 @@
 package com.sampahkita.app.data.repository
 
-import com.sampahkita.app.ui.common.formatKg
+import com.sampahkita.app.data.model.ItemSetor
+import com.sampahkita.app.data.model.SatuanSampah
+import com.sampahkita.app.ui.common.formatJumlah
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToLong
@@ -21,12 +23,19 @@ private const val KARAKTER_KODE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 fun buatKodeTiket(tanggal: LocalDate, acak: Random = Random.Default): String =
     "SK-${tanggal.format(FORMAT_TANGGAL_KODE)}-" + (1..4).map { KARAKTER_KODE[acak.nextInt(KARAKTER_KODE.length)] }.joinToString("")
 
-/** Subtotal satu item: berat × harga, dibulatkan ke rupiah. */
-fun subtotal(kg: Double, hargaPerKg: Long): Long = (kg * hargaPerKg).roundToLong()
+/** Subtotal satu item: jumlah × harga per satuan, dibulatkan ke rupiah. */
+fun subtotal(jumlah: Double, hargaPerSatuan: Long): Long = (jumlah * hargaPerSatuan).roundToLong()
 
-/** Bulatkan ke 2 desimal agar total kg tidak menumpuk galat pecahan (1.5 + 2.3 = 3.8, bukan 3.7999…). */
-fun bulatkanKg(kg: Double): Double = (kg * 100).roundToLong() / 100.0
+/** Rupiah satu item: subtotal yang tercatat saat setoran, atau harga sekarang × jumlah jika tidak ada. */
+fun nilaiItem(item: ItemSetor, hargaSekarang: Long): Long = item.subtotal ?: subtotal(item.jumlah, hargaSekarang)
 
-/** ("Kardus", 1.5), ("Botol PET", 1.0) → "Setor Kardus 1,5 kg & Botol PET 1,0 kg". */
-fun keteranganSetor(item: List<Pair<String, Double>>): String =
-    "Setor " + item.joinToString(" & ") { (nama, kg) -> "$nama ${formatKg(kg)}" }
+/** Bulatkan ke 2 desimal agar total tidak menumpuk galat pecahan (1.5 + 2.3 = 3.8, bukan 3.7999…). */
+fun bulatkanJumlah(jumlah: Double): Double = (jumlah * 100).roundToLong() / 100.0
+
+/** Total jumlah item bersatuan [satuan] saja: kg dan liter tidak pernah dijumlahkan. */
+fun totalSatuan(items: List<ItemSetor>, satuan: SatuanSampah): Double =
+    bulatkanJumlah(items.filter { it.satuan == satuan }.sumOf { it.jumlah })
+
+/** Nama → item, contoh "Setor Kardus 1,5 kg & Minyak Jelantah 1,0 L". */
+fun keteranganSetor(item: List<Pair<String, ItemSetor>>): String =
+    "Setor " + item.joinToString(" & ") { (nama, i) -> "$nama ${formatJumlah(i.jumlah, i.satuan)}" }

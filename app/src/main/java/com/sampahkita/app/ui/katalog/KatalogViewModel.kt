@@ -13,7 +13,7 @@ import com.sampahkita.app.data.repository.KategoriRepository
 import com.sampahkita.app.di.appContainer
 import com.sampahkita.app.ui.common.UiState
 import com.sampahkita.app.ui.common.asUiState
-import com.sampahkita.app.ui.common.formatAngkaKg
+import com.sampahkita.app.ui.common.formatAngkaJumlah
 import com.sampahkita.app.ui.common.map
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlin.math.roundToLong
 
+/** Langkah dan batas per kategori; angkanya sama untuk kg maupun liter. */
 const val LANGKAH_KG = 0.5
 const val MAKS_KG = 100.0
 
@@ -38,7 +39,7 @@ data class KatalogUiState(
     val bankTerpilih: BankSampah? = null,
     /** Kategori dengan harga sesuai [bankTerpilih]. */
     val kategori: List<KategoriSampah> = emptyList(),
-    /** kategoriId → perkiraan berat (kg), selalu 0..[MAKS_KG]. */
+    /** kategoriId → perkiraan jumlah dalam satuan kategori, selalu 0..[MAKS_KG]. */
     val berat: Map<String, Double> = emptyMap(),
     /** kategoriId → teks di kolom input (boleh sedang diketik, mis. "1,"). */
     val inputTeks: Map<String, String> = emptyMap(),
@@ -106,7 +107,7 @@ class KatalogViewModel(
         lokal.update { s ->
             s.copy(
                 berat = s.berat + (kategoriId to berat),
-                inputTeks = s.inputTeks + (kategoriId to if (melebihi) formatAngkaKg(MAKS_KG) else bersih),
+                inputTeks = s.inputTeks + (kategoriId to if (melebihi) formatAngkaJumlah(MAKS_KG) else bersih),
                 melebihiMaks = if (melebihi) s.melebihiMaks + kategoriId else s.melebihiMaks - kategoriId,
             )
         }
@@ -119,7 +120,7 @@ class KatalogViewModel(
             val baru = ubah(s.berat[kategoriId] ?: 0.0).coerceIn(0.0, MAKS_KG)
             s.copy(
                 berat = s.berat + (kategoriId to baru),
-                inputTeks = s.inputTeks + (kategoriId to if (baru == 0.0) "" else formatAngkaKg(baru)),
+                inputTeks = s.inputTeks + (kategoriId to if (baru == 0.0) "" else formatAngkaJumlah(baru)),
                 melebihiMaks = s.melebihiMaks - kategoriId,
             )
         }

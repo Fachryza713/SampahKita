@@ -64,8 +64,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.sampahkita.app.ui.common.formatKg
+import com.sampahkita.app.ui.common.formatHargaSatuan
+import com.sampahkita.app.ui.common.formatJumlah
 import com.sampahkita.app.ui.common.formatRupiah
+import com.sampahkita.app.ui.common.formatTotal
 import com.sampahkita.app.ui.components.AvatarProfil
 import com.sampahkita.app.ui.components.ErrorState
 import com.sampahkita.app.ui.components.LoadingState
@@ -256,7 +258,7 @@ private fun FormTimbangan(
             }
             HorizontalDivider(Modifier.padding(vertical = 12.dp))
             Text(
-                text = "Masukkan berat aktual hasil timbangan",
+                text = "Masukkan jumlah aktual hasil timbangan atau takaran",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -268,7 +270,7 @@ private fun FormTimbangan(
                     Column(Modifier.weight(1f)) {
                         Text(k?.nama ?: item.kategoriId, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                         Text(
-                            text = "Perkiraan ${formatKg(item.perkiraanKg)} · ${formatRupiah(k?.hargaPerKg ?: 0)}/kg",
+                            text = "Perkiraan ${formatJumlah(item.perkiraanKg, item.satuan)} · ${formatHargaSatuan(k?.hargaPerKg ?: 0, item.satuan)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -281,7 +283,7 @@ private fun FormTimbangan(
                     OutlinedTextField(
                         value = teks,
                         onValueChange = { onBeratChange(item.kategoriId, it) },
-                        suffix = { Text("kg") },
+                        suffix = { Text(item.satuan.label) },
                         singleLine = true,
                         isError = valid == null,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.End),
@@ -292,7 +294,7 @@ private fun FormTimbangan(
             }
             if (state.beratValid == null) {
                 Text(
-                    text = "Berat harus lebih dari 0 dan maksimal ${MAKS_BERAT_KG.toInt()} kg.",
+                    text = pesanJumlahTidakValid(state.satuanTidakValid),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(top = 8.dp),
@@ -372,7 +374,7 @@ private fun LayarSukses(hasil: HasilScan.Sukses, onBerikutnya: () -> Unit) {
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 BarisRingkas("Nasabah", hasil.namaNasabah)
-                BarisRingkas("Total berat", formatKg(hasil.totalKg))
+                BarisRingkas("Total sampah", formatTotal(hasil.totalKg, hasil.totalLiter))
                 BarisRingkas("Saldo nasabah bertambah", formatRupiah(hasil.nominal), tebal = true)
             }
         }

@@ -63,11 +63,13 @@ import com.sampahkita.app.data.model.JenisTransaksi
 import com.sampahkita.app.data.model.StatusTransaksi
 import com.sampahkita.app.data.model.TiketSetor
 import com.sampahkita.app.data.model.Transaksi
+import com.sampahkita.app.data.repository.nilaiItem
 import com.sampahkita.app.ui.common.LocaleIndonesia
 import com.sampahkita.app.ui.common.dataOrNull
-import com.sampahkita.app.ui.common.formatKg
+import com.sampahkita.app.ui.common.formatJumlah
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
+import com.sampahkita.app.ui.common.formatTotal
 import com.sampahkita.app.ui.components.EmptyState
 import com.sampahkita.app.ui.components.KontenUiState
 import com.sampahkita.app.ui.components.LoadingState
@@ -79,7 +81,6 @@ import com.sampahkita.app.ui.components.TIPE_MUAT_LAGI
 import com.sampahkita.app.ui.components.TombolAksi
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
-import kotlin.math.roundToLong
 
 private val formatBulan = DateTimeFormatter.ofPattern("MMMM yyyy", LocaleIndonesia)
 
@@ -212,7 +213,11 @@ private fun Ringkasan(state: TabunganUiState, modifier: Modifier = Modifier) {
             )
             Spacer(Modifier.height(12.dp))
             Row {
-                StatKecil("Total daur ulang", formatKg(state.user?.totalKg ?: 0.0), Modifier.weight(1f))
+                StatKecil(
+                    label = "Total daur ulang",
+                    nilai = formatTotal(state.user?.totalKg ?: 0.0, state.user?.totalLiter ?: 0.0),
+                    modifier = Modifier.weight(1f),
+                )
                 StatKecil("Setoran bulan ini", "${state.setoranBulanIni} kali", Modifier.weight(1f))
             }
         }
@@ -417,7 +422,6 @@ private fun DetailTransaksi(t: Transaksi, state: TabunganUiState) {
                     )
                     t.rincian.forEach { item ->
                         val k = state.kategoriById(item.kategoriId)
-                        val kg = item.beratAktualKg ?: item.perkiraanKg
                         Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                             Text(
                                 text = k?.nama ?: item.kategoriId,
@@ -426,12 +430,12 @@ private fun DetailTransaksi(t: Transaksi, state: TabunganUiState) {
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
-                                text = formatKg(kg),
+                                text = formatJumlah(item.jumlah, item.satuan),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = formatRupiah(((k?.hargaPerKg ?: 0L) * kg).roundToLong()),
+                                text = formatRupiah(nilaiItem(item, hargaSekarang = k?.hargaPerKg ?: 0)),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.End,

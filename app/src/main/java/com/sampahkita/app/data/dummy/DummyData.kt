@@ -7,9 +7,11 @@ import com.sampahkita.app.data.model.JamBukaTutup
 import com.sampahkita.app.data.model.JenisTransaksi
 import com.sampahkita.app.data.model.KategoriSampah
 import com.sampahkita.app.data.model.Role
+import com.sampahkita.app.data.model.SatuanSampah
 import com.sampahkita.app.data.model.StatusTransaksi
 import com.sampahkita.app.data.model.Transaksi
 import com.sampahkita.app.data.model.User
+import com.sampahkita.app.data.repository.subtotal
 import java.time.LocalTime
 import kotlin.math.roundToLong
 
@@ -26,6 +28,7 @@ object DummyData {
         role = Role.NASABAH,
         saldo = 45_500,
         totalKg = 12.4,
+        totalLiter = 1.5,
     )
 
     val petugas = User(
@@ -98,7 +101,7 @@ object DummyData {
         KategoriSampah("k-03", "Gelas Plastik", 3_500, "gelas"),
         KategoriSampah("k-04", "Kertas HVS", 2_000, "kertas"),
         KategoriSampah("k-05", "Kaleng Aluminium", 12_000, "kaleng"),
-        KategoriSampah("k-06", "Minyak Jelantah", 5_000, "minyak"),
+        KategoriSampah("k-06", "Minyak Jelantah", 5_000, "minyak", SatuanSampah.LITER),
     )
 
     /** Faktor pengali harga per Bank Sampah (harga dasar = [kategori]). */
@@ -109,7 +112,7 @@ object DummyData {
         "bs-04" to 1.10,
     )
 
-    /** Harga per kg di satu Bank Sampah: harga dasar × faktor bank, dibulatkan ke kelipatan Rp50. */
+    /** Harga per satuan (kg/liter) di satu Bank Sampah: harga dasar × faktor bank, dibulatkan ke kelipatan Rp50. */
     fun hargaDiBank(hargaDasar: Long, bankSampahId: String?): Long {
         val faktor = bankSampahId?.let { faktorHargaBank[it] } ?: 1.0
         return (hargaDasar * faktor / 50).roundToLong() * 50
@@ -118,7 +121,7 @@ object DummyData {
     /** Riwayat transaksi nasabah demo, urut dari yang terbaru. */
     /**
      * Riwayat transaksi nasabah demo, urut dari yang terbaru.
-     * Nominal setor = berat × harga dasar [kategori]; total setor − pencairan = saldo 45.500.
+     * Nominal setor = jumlah × harga dasar [kategori]; total setor − pencairan = saldo 45.500.
      */
     val transaksi: List<Transaksi> = listOf(
         Transaksi(
@@ -136,7 +139,7 @@ object DummyData {
             petugas = petugas.nama, bankSampahId = "bs-01",
         ),
         Transaksi(
-            "t-005", JenisTransaksi.SETOR, 7_500, "Setor Minyak Jelantah 1,5 kg", "2026-10-27 15:20",
+            "t-005", JenisTransaksi.SETOR, 7_500, "Setor Minyak Jelantah 1,5 L", "2026-10-27 15:20",
             StatusTransaksi.BERHASIL, rincian = listOf(berat("k-06", 1.5)),
             petugas = "Sri Wahyuni", bankSampahId = "bs-02",
         ),
@@ -161,8 +164,11 @@ object DummyData {
         ),
     )
 
-    /** Item hasil timbangan (perkiraan = aktual). */
-    private fun berat(kategoriId: String, kg: Double) = ItemSetor(kategoriId, kg, kg)
+    /** Item hasil timbangan (perkiraan = aktual) dalam satuan kategorinya, dengan harga dasar. */
+    private fun berat(kategoriId: String, jumlah: Double): ItemSetor {
+        val k = kategori.first { it.id == kategoriId }
+        return ItemSetor(kategoriId, jumlah, jumlah, k.satuan, subtotal(jumlah, k.hargaPerKg))
+    }
 
     private fun jam(buka: String, tutup: String) = JamBukaTutup(LocalTime.parse(buka), LocalTime.parse(tutup))
 

@@ -6,6 +6,8 @@ package com.sampahkita.app.data.model
 data class KategoriSampah(
     val id: String,
     val nama: String,
+    /** Harga per satuan: per kg atau per liter, sesuai [satuan]. */
     val hargaPerKg: Long,
     val ikon: String,
+    val satuan: SatuanSampah = satuanBawaan(id),
 )

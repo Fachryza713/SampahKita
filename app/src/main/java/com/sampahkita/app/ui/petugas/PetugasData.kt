@@ -3,8 +3,10 @@ package com.sampahkita.app.ui.petugas
 import androidx.compose.runtime.Immutable
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.JenisTransaksi
+import com.sampahkita.app.data.model.SatuanSampah
 import com.sampahkita.app.data.model.StatusTransaksi
 import com.sampahkita.app.data.model.Transaksi
+import com.sampahkita.app.data.repository.totalSatuan
 import java.time.LocalDate
 
 /** Pengajuan pencairan yang menunggu validasi, siap ditampilkan. */
@@ -19,8 +21,11 @@ data class PengajuanItem(
 @Immutable
 data class StatHarian(
     val jumlahSetoran: Int = 0,
+    /** Hanya item KG. */
     val totalKg: Double = 0.0,
     val totalRupiah: Long = 0,
+    /** Hanya item LITER. */
+    val totalLiter: Double = 0.0,
 )
 
 fun pengajuanMenunggu(
@@ -45,9 +50,11 @@ fun statHarian(transaksi: List<Transaksi>, bankSampahId: String?, tanggal: Local
             it.bankSampahId == bankSampahId &&
             it.tanggal.startsWith(tanggal.toString())
     }
+    val items = setoran.flatMap { it.rincian }
     return StatHarian(
         jumlahSetoran = setoran.size,
-        totalKg = setoran.sumOf { t -> t.rincian.sumOf { it.beratAktualKg ?: it.perkiraanKg } },
+        totalKg = totalSatuan(items, SatuanSampah.KG),
         totalRupiah = setoran.sumOf { it.nominal },
+        totalLiter = totalSatuan(items, SatuanSampah.LITER),
     )
 }

@@ -9,6 +9,7 @@ data class User(
     val email: String,
     val role: Role,
     val saldo: Long,
+    /** Total setoran item KG; minyak jelantah ada di [totalLiter]. */
     val totalKg: Double,
     /** Unit Bank Sampah tempat petugas bertugas (null untuk nasabah). */
     val bankSampahId: String? = null,
@@ -19,4 +20,6 @@ data class User(
      * null = belum punya foto, tampilkan avatar inisial. Fotonya sendiri ada di `fotoProfil/{uid}`.
      */
     val fotoVersi: Long? = null,
+    /** Total setoran item LITER; tidak pernah dijumlahkan dengan [totalKg]. */
+    val totalLiter: Double = 0.0,
 )

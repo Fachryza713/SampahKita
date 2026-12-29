@@ -4,7 +4,7 @@ import com.sampahkita.app.data.model.User
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Baca dan ubah profil user. Saldo dan total kg TIDAK diubah lewat sini: hanya di dalam
+ * Baca dan ubah profil user. Saldo dan total kg/liter TIDAK diubah lewat sini: hanya di dalam
  * transaksi konfirmasi setoran / persetujuan pencairan.
  */
 interface UserRepository {

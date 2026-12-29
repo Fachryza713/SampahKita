@@ -54,6 +54,7 @@ object Field {
     const val ROLE = "role"
     const val SALDO = "saldo"
     const val TOTAL_KG = "totalKg"
+    const val TOTAL_LITER = "totalLiter"
     const val FCM_TOKEN = "fcmToken"
     const val FOTO_VERSI = "fotoVersi"
 

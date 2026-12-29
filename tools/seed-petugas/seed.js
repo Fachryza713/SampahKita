@@ -33,13 +33,14 @@ const DOMAIN_EMAIL = 'sampahkita.id';
 const TIDAK_DIUBAH = '(tidak diubah)';
 
 // Sama dengan DummyData.kategori dan DummyData.faktorHargaBank di aplikasi Android.
+// hargaDasar = harga per satuan (per kg, atau per liter untuk Minyak Jelantah).
 const KATEGORI = [
-  { id: 'k-01', nama: 'Kardus', ikon: 'kardus', hargaDasar: 2500 },
-  { id: 'k-02', nama: 'Botol PET', ikon: 'botol', hargaDasar: 4000 },
-  { id: 'k-03', nama: 'Gelas Plastik', ikon: 'gelas', hargaDasar: 3500 },
-  { id: 'k-04', nama: 'Kertas HVS', ikon: 'kertas', hargaDasar: 2000 },
-  { id: 'k-05', nama: 'Kaleng Aluminium', ikon: 'kaleng', hargaDasar: 12000 },
-  { id: 'k-06', nama: 'Minyak Jelantah', ikon: 'minyak', hargaDasar: 5000 },
+  { id: 'k-01', nama: 'Kardus', ikon: 'kardus', hargaDasar: 2500, satuan: 'KG' },
+  { id: 'k-02', nama: 'Botol PET', ikon: 'botol', hargaDasar: 4000, satuan: 'KG' },
+  { id: 'k-03', nama: 'Gelas Plastik', ikon: 'gelas', hargaDasar: 3500, satuan: 'KG' },
+  { id: 'k-04', nama: 'Kertas HVS', ikon: 'kertas', hargaDasar: 2000, satuan: 'KG' },
+  { id: 'k-05', nama: 'Kaleng Aluminium', ikon: 'kaleng', hargaDasar: 12000, satuan: 'KG' },
+  { id: 'k-06', nama: 'Minyak Jelantah', ikon: 'minyak', hargaDasar: 5000, satuan: 'LITER' },
 ];
 const FAKTOR_HARGA = { 'bs-01': 1.0, 'bs-02': 1.05, 'bs-03': 0.95, 'bs-04': 1.1 };
 
@@ -191,7 +192,7 @@ async function pastikanKategori(db) {
   if (!ada.empty) return false;
   const batch = db.batch();
   KATEGORI.forEach((k, i) => {
-    batch.set(db.collection('kategori').doc(k.id), { nama: k.nama, ikon: k.ikon, urutan: i + 1 });
+    batch.set(db.collection('kategori').doc(k.id), { nama: k.nama, ikon: k.ikon, urutan: i + 1, satuan: k.satuan });
   });
   await batch.commit();
   return true;
@@ -349,7 +350,12 @@ async function main() {
   }
 }
 
-main().catch((e) => {
-  console.error('\n✖ Gagal:', e.message);
-  process.exitCode = 1;
-});
+// Dipakai juga oleh hitung-ulang.js; seed hanya berjalan jika file ini yang dijalankan.
+module.exports = { KATEGORI, bacaKredensial, berhenti };
+
+if (require.main === module) {
+  main().catch((e) => {
+    console.error('\n✖ Gagal:', e.message);
+    process.exitCode = 1;
+  });
+}

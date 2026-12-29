@@ -4,17 +4,21 @@ import com.google.firebase.Timestamp
 import com.sampahkita.app.data.dummy.DummyData
 import com.sampahkita.app.data.fake.FakeKategoriRepository
 import com.sampahkita.app.data.model.HariOperasional
+import com.sampahkita.app.data.model.ItemSetor
 import com.sampahkita.app.data.model.JamBukaTutup
 import com.sampahkita.app.data.model.JenisTransaksi
 import com.sampahkita.app.data.model.Role
+import com.sampahkita.app.data.model.SatuanSampah
 import com.sampahkita.app.data.model.StatusTiket
 import com.sampahkita.app.data.model.StatusTransaksi
 import com.sampahkita.app.data.remote.dto.BankSampahDto
 import com.sampahkita.app.data.remote.dto.ItemTiketDto
+import com.sampahkita.app.data.remote.dto.KategoriDto
 import com.sampahkita.app.data.remote.dto.StatusTransaksiFirestore
 import com.sampahkita.app.data.remote.dto.TiketDto
 import com.sampahkita.app.data.remote.dto.TransaksiDto
 import com.sampahkita.app.data.remote.dto.UserDto
+import com.sampahkita.app.data.repository.totalSatuan
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -73,6 +77,119 @@ class FirestoreMapperTest {
         ).toDomain()
         assertEquals(StatusTransaksi.BERHASIL, t.status)
         assertEquals(1.4, t.rincian.single().beratAktualKg!!, 0.0)
+    }
+
+    // ---------- Satuan (kg / liter) ----------
+
+    /** Data sebelum ada field satuan: minyak dalam kg, 1 kg kira-kira 1,1 L. */
+    @Test
+    fun itemMinyakLamaTanpaSatuanDikonversiKeLiter() {
+        val item = ItemTiketDto(kategoriId = "k-06", perkiraanKg = 1.5, beratAktualKg = 2.0).toDomain()
+        assertEquals(SatuanSampah.LITER, item.satuan)
+        assertEquals(1.65, item.perkiraanKg, 1e-9)
+        assertEquals(2.2, item.beratAktualKg!!, 1e-9)
+        assertNull(ItemTiketDto(kategoriId = "k-06", perkiraanKg = 1.5).toDomain().beratAktualKg)
+    }
+
+    @Test
+    fun itemMinyakBaruTidakDikonversiLagi() {
+        val item = ItemTiketDto(kategoriId = "k-06", perkiraanKg = 1.5, beratAktualKg = 1.5, satuan = "LITER").toDomain()
+        assertEquals(SatuanSampah.LITER, item.satuan)
+        assertEquals(1.5, item.perkiraanKg, 0.0)
+        assertEquals(1.5, item.beratAktualKg!!, 0.0)
+    }
+
+    @Test
+    fun kategoriLainTanpaSatuanTetapKg() {
+        for (id in listOf("k-01", "k-02", "k-03", "k-04", "k-05")) {
+            val item = ItemTiketDto(kategoriId = id, perkiraanKg = 1.5, beratAktualKg = 1.4).toDomain()
+            assertEquals(SatuanSampah.KG, item.satuan)
+            assertEquals(1.5, item.perkiraanKg, 0.0)
+            assertEquals(1.4, item.beratAktualKg!!, 0.0)
+        }
+    }
+
+    @Test
+    fun subtotalLamaTidakBerubahWalauJumlahDikonversi() {
+        val t = TransaksiDto(
+            jenis = "SETOR", status = "SELESAI", nominal = 7_500,
+            items = listOf(
+                ItemTiketDto("k-06", "Minyak Jelantah", 1.5, beratAktualKg = 1.5, hargaPerKg = 5_000, subtotal = 7_500),
+            ),
+        ).toDomain()
+        assertEquals(7_500L, t.rincian.single().subtotal)
+        assertEquals(7_500L, t.nominal)
+    }
+
+    @Test
+    fun kategoriTanpaSatuanMemakaiBawaan() {
+        assertEquals(SatuanSampah.LITER, KategoriDto(id = "k-06").toDomain(5_000).satuan)
+        assertEquals(SatuanSampah.KG, KategoriDto(id = "k-01").toDomain(2_500).satuan)
+        // Field di Firestore menang atas bawaan; salah ketik jatuh ke bawaan.
+        assertEquals(SatuanSampah.LITER, KategoriDto(id = "k-07", satuan = "LITER").toDomain(0).satuan)
+        assertEquals(SatuanSampah.LITER, KategoriDto(id = "k-06", satuan = "ltr").toDomain(0).satuan)
+    }
+
+    @Test
+    fun itemTiketBaruSelaluMenulisSatuan() {
+        assertEquals("LITER", ItemSetor("k-06", 1.5).toDto("Minyak Jelantah").satuan)
+        assertEquals("KG", ItemSetor("k-01", 1.5).toDto("Kardus").satuan)
+        assertEquals(1.5, ItemSetor("k-06", 1.5).toDto("Minyak Jelantah").toDomain().perkiraanKg, 0.0)
+    }
+
+    @Test
+    fun keteranganSetorLamaDisusunUlangDalamLiter() {
+        val t = TransaksiDto(
+            jenis = "SETOR", status = "SELESAI", keterangan = "Setor Minyak Jelantah 2,0 kg & Kardus 1,4 kg",
+            items = listOf(
+                ItemTiketDto("k-06", "Minyak Jelantah", 1.0, beratAktualKg = 2.0),
+                ItemTiketDto("k-01", "Kardus", 1.0, beratAktualKg = 1.4),
+            ),
+        )
+        assertEquals("Setor Minyak Jelantah 2,2 L & Kardus 1,4 kg", t.toDomain().keterangan)
+        // Tanpa items (atau pencairan) keterangan tersimpan dipakai apa adanya.
+        assertEquals(t.keterangan, t.copy(items = emptyList()).toDomain().keterangan)
+        assertEquals("Pencairan tunai", TransaksiDto(jenis = "PENCAIRAN", keterangan = "Pencairan tunai").toDomain().keterangan)
+    }
+
+    /** Inti konfirmasiSetoran di FirestoreTiketRepository (yang ditulis ke tiket & transaksi). */
+    @Test
+    fun setoranCampuranDipisahPerSatuanDanMenulisSatuan() {
+        val items = listOf(
+            ItemTiketDto("k-01", "Kardus", 1.0, satuan = "KG").ditimbang(2.0, harga = 2_500),
+            ItemTiketDto("k-02", "Botol PET", 1.0, satuan = "KG").ditimbang(1.5, harga = 4_000),
+            ItemTiketDto("k-06", "Minyak Jelantah", 1.0, satuan = "LITER").ditimbang(2.5, harga = 5_000),
+        )
+        assertEquals(listOf("KG", "KG", "LITER"), items.map { it.satuan })
+        assertEquals(listOf(5_000L, 6_000L, 12_500L), items.map { it.subtotal })
+        val domain = items.map { it.toDomain() }
+        assertEquals(3.5, totalSatuan(domain, SatuanSampah.KG), 0.0)
+        assertEquals(2.5, totalSatuan(domain, SatuanSampah.LITER), 0.0)
+    }
+
+    /** Tiket yang dibuat aplikasi versi lama lalu dikonfirmasi petugas versi baru. */
+    @Test
+    fun tiketLamaDikonfirmasiMemakaiPerkiraanDalamLiter() {
+        val lama = ItemTiketDto("k-06", "Minyak Jelantah", perkiraanKg = 1.5)
+        val tanpaTimbangan = lama.ditimbang(null, harga = 5_000)
+        assertEquals(1.65, tanpaTimbangan.beratAktualKg!!, 1e-9)
+        assertEquals(8_250L, tanpaTimbangan.subtotal)
+        // Angka dari petugas sudah liter: tidak dikonversi saat ditulis maupun saat dibaca lagi.
+        val ditimbang = lama.ditimbang(2.0, harga = 5_000)
+        assertEquals("LITER", ditimbang.satuan)
+        assertEquals(10_000L, ditimbang.subtotal)
+        assertEquals(2.0, ditimbang.toDomain().beratAktualKg!!, 0.0)
+        assertEquals(1.65, ditimbang.toDomain().perkiraanKg, 1e-9)
+    }
+
+    @Test
+    fun totalLiterUserBolakBalik() {
+        val user = UserDto(id = "u-1", totalKg = 11.5, totalLiter = 2.0).toDomain()
+        assertEquals(11.5, user.totalKg, 0.0)
+        assertEquals(2.0, user.totalLiter, 0.0)
+        assertEquals(2.0, user.toDto().totalLiter, 0.0)
+        // Dokumen user lama belum punya totalLiter.
+        assertEquals(0.0, UserDto(totalKg = 3.0).toDomain().totalLiter, 0.0)
     }
 
     @Test
@@ -153,6 +270,7 @@ class FirestoreMapperTest {
         assertEquals(6, SeedData.kategori.size)
         assertEquals(4, SeedData.bankSampah.size)
         assertEquals((1..6).toList(), SeedData.kategori.map { it.urutan })
+        assertEquals(listOf("KG", "KG", "KG", "KG", "KG", "LITER"), SeedData.kategori.map { it.satuan })
         val fake = FakeKategoriRepository()
         SeedData.bankSampah.forEach { bank ->
             assertTrue("lat/lng terisi: ${bank.id}", bank.lat != 0.0 && bank.lng != 0.0)

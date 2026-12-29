@@ -5,7 +5,7 @@ import com.sampahkita.app.data.dummy.DummyData
 import com.sampahkita.app.data.model.User
 import com.sampahkita.app.data.repository.OperasiGagalException
 import com.sampahkita.app.data.repository.UserRepository
-import com.sampahkita.app.data.repository.bulatkanKg
+import com.sampahkita.app.data.repository.bulatkanJumlah
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -66,10 +66,15 @@ class FakeUserRepository : UserRepository {
      * Hanya untuk repository palsu lain (setoran/pencairan), meniru update saldo di transaksi Firestore.
      * @param nominal positif untuk setoran, negatif untuk pencairan.
      */
-    fun ubahSaldo(userId: String, nominal: Long, tambahKg: Double = 0.0) {
+    fun ubahSaldo(userId: String, nominal: Long, tambahKg: Double = 0.0, tambahLiter: Double = 0.0) {
         users.update { map ->
             val u = map[userId] ?: return@update map
-            map + (userId to u.copy(saldo = u.saldo + nominal, totalKg = bulatkanKg(u.totalKg + tambahKg)))
+            val baru = u.copy(
+                saldo = u.saldo + nominal,
+                totalKg = bulatkanJumlah(u.totalKg + tambahKg),
+                totalLiter = bulatkanJumlah(u.totalLiter + tambahLiter),
+            )
+            map + (userId to baru)
         }
     }
 }

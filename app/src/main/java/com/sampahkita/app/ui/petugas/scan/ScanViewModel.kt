@@ -10,6 +10,7 @@ import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.koneksi.PESAN_BUTUH_KONEKSI
 import com.sampahkita.app.data.koneksi.StatusKoneksi
 import com.sampahkita.app.data.model.KategoriSampah
+import com.sampahkita.app.data.model.SatuanSampah
 import com.sampahkita.app.data.model.StatusTiket
 import com.sampahkita.app.data.model.TiketSetor
 import com.sampahkita.app.data.repository.BankSampahRepository
@@ -18,7 +19,7 @@ import com.sampahkita.app.data.repository.OperasiGagalException
 import com.sampahkita.app.data.repository.TiketRepository
 import com.sampahkita.app.data.repository.UserRepository
 import com.sampahkita.app.di.appContainer
-import com.sampahkita.app.ui.common.formatAngkaKg
+import com.sampahkita.app.ui.common.formatAngkaJumlah
 import com.sampahkita.app.ui.common.formatTanggal
 import com.sampahkita.app.ui.common.toPesanIndonesia
 import com.sampahkita.app.util.TiketQr
@@ -42,6 +43,7 @@ import java.time.format.DateTimeFormatter
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToLong
 
+/** Batas per kategori; angkanya sama untuk kg maupun liter. */
 const val MAKS_BERAT_KG = 100.0
 
 const val PESAN_QR_BUKAN_TIKET = "QR ini bukan tiket SampahKita"
@@ -80,6 +82,11 @@ private fun sudahLewat(berlakuSampai: String, sekarang: LocalDateTime): Boolean 
 fun parseBerat(teks: String): Double? =
     teks.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 && it <= MAKS_BERAT_KG }
 
+/** Contoh "Jumlah harus lebih dari 0 dan maksimal 100 kg atau 100 L.", sesuai satuan input yang salah. */
+fun pesanJumlahTidakValid(satuan: List<SatuanSampah>): String =
+    "Jumlah harus lebih dari 0 dan maksimal " +
+        satuan.distinct().sorted().joinToString(" atau ") { "${formatAngkaJumlah(MAKS_BERAT_KG)} ${it.label}" } + "."
+
 @Immutable
 sealed interface HasilScan {
     data object Kosong : HasilScan
@@ -91,7 +98,13 @@ sealed interface HasilScan {
         /** Harga hari ini di unit (sesuai bank tiket). */
         val kategori: List<KategoriSampah>,
     ) : HasilScan
-    data class Sukses(val kode: String, val namaNasabah: String, val totalKg: Double, val nominal: Long) : HasilScan
+    data class Sukses(
+        val kode: String,
+        val namaNasabah: String,
+        val totalKg: Double,
+        val totalLiter: Double,
+        val nominal: Long,
+    ) : HasilScan
 }
 
 @Immutable
@@ -99,7 +112,7 @@ data class ScanUiState(
     val kodeInput: String = "",
     val isMencari: Boolean = false,
     val hasil: HasilScan = HasilScan.Kosong,
-    /** kategoriId → teks berat aktual yang diketik petugas. */
+    /** kategoriId → teks jumlah aktual (dalam satuan item) yang diketik petugas. */
     val beratInput: Map<String, String> = emptyMap(),
     val isMenyimpan: Boolean = false,
     /** Offline: konfirmasi setoran (mengubah saldo) dinonaktifkan. */
@@ -127,13 +140,20 @@ data class ScanUiState(
         if (hasil.values.all { it != null }) hasil.mapValues { it.value!! } else null
     }
 
+    /** Satuan item yang inputnya belum valid, untuk pesan error. */
+    val satuanTidakValid: List<SatuanSampah> by lazy {
+        ditemukan?.tiket?.items.orEmpty()
+            .filter { parseBerat(beratInput[it.kategoriId].orEmpty()) == null }
+            .map { it.satuan }
+    }
+
     /** Dihitung sekali per state. */
     val total: Long by lazy {
         val d = ditemukan ?: return@lazy 0L
         d.tiket.items.sumOf { item ->
-            val kg = parseBerat(beratInput[item.kategoriId].orEmpty()) ?: 0.0
+            val jumlah = parseBerat(beratInput[item.kategoriId].orEmpty()) ?: 0.0
             val harga = d.kategori.firstOrNull { it.id == item.kategoriId }?.hargaPerKg ?: 0
-            kg * harga
+            jumlah * harga
         }.roundToLong()
     }
 
@@ -263,7 +283,7 @@ class ScanViewModel(
                     hasil = hasil,
                     // Isi awal dengan perkiraan berat; petugas mengganti dengan hasil timbangan.
                     beratInput = (hasil as? HasilScan.Ditemukan)?.tiket?.items
-                        ?.associate { i -> i.kategoriId to formatAngkaKg(i.perkiraanKg) }
+                        ?.associate { i -> i.kategoriId to formatAngkaJumlah(i.perkiraanKg) }
                         .orEmpty(),
                 )
             }
@@ -302,7 +322,13 @@ class ScanViewModel(
                 // Satu transaksi Firestore: cek status tiket, tambah saldo, catat transaksi & notifikasi.
                 // Jika petugas lain lebih dulu, gagal dengan "Tiket sudah dipakai".
                 val setoran = tiketRepository.konfirmasiSetoran(d.tiket.id, berat, petugas)
-                HasilScan.Sukses(setoran.kode, setoran.namaNasabah, setoran.totalKg, setoran.total)
+                HasilScan.Sukses(
+                    kode = setoran.kode,
+                    namaNasabah = setoran.namaNasabah,
+                    totalKg = setoran.totalKg,
+                    totalLiter = setoran.totalLiter,
+                    nominal = setoran.total,
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -78,6 +78,26 @@ class FakeTiketRepositoryTest {
     }
 
     @Test
+    fun setoranCampuranMengisiTotalKgDanTotalLiter() = runBlocking {
+        val tiket = repo.buatTiket(nasabah, "bs-01", listOf(ItemSetor("k-01", 1.0), ItemSetor("k-06", 1.0)), DummyData.kategori)
+        val awal = users.getUser(nasabah.id)!!
+
+        // Kardus 2,0 kg × Rp2.500 + Minyak Jelantah 1,5 L × Rp5.000.
+        val hasil = repo.konfirmasiSetoran(tiket.id, mapOf("k-01" to 2.0, "k-06" to 1.5), DummyData.petugas)
+
+        assertEquals(12_500L, hasil.total)
+        assertEquals(2.0, hasil.totalKg, 0.0)
+        assertEquals(1.5, hasil.totalLiter, 0.0)
+        val akhir = users.getUser(nasabah.id)!!
+        assertEquals(awal.saldo + 12_500, akhir.saldo)
+        assertEquals(awal.totalKg + 2.0, akhir.totalKg, 0.001)
+        assertEquals(awal.totalLiter + 1.5, akhir.totalLiter, 0.001)
+        val setor = transaksi.riwayat(nasabah.id).first().first()
+        assertEquals("Setor Kardus 2,0 kg & Minyak Jelantah 1,5 L", setor.keterangan)
+        assertEquals(listOf(5_000L, 7_500L), setor.rincian.map { it.subtotal })
+    }
+
+    @Test
     fun tiketYangSamaTidakBisaDikonfirmasiDuaKali() = runBlocking {
         val tiket = repo.buatTiket(nasabah, "bs-01", items, DummyData.kategori)
         repo.konfirmasiSetoran(tiket.id, mapOf("k-01" to 1.5), DummyData.petugas)

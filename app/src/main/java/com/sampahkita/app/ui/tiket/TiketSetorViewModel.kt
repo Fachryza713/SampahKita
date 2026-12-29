@@ -12,12 +12,14 @@ import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.ItemSetor
 import com.sampahkita.app.data.model.KategoriSampah
+import com.sampahkita.app.data.model.SatuanSampah
 import com.sampahkita.app.data.model.StatusTiket
 import com.sampahkita.app.data.model.TiketSetor
 import com.sampahkita.app.data.repository.BankSampahRepository
 import com.sampahkita.app.data.repository.KategoriRepository
 import com.sampahkita.app.data.repository.OperasiGagalException
 import com.sampahkita.app.data.repository.TiketRepository
+import com.sampahkita.app.data.repository.totalSatuan
 import com.sampahkita.app.di.appContainer
 import com.sampahkita.app.navigation.Screen
 import com.sampahkita.app.ui.common.UiState
@@ -49,6 +51,7 @@ import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToLong
 
+/** Langkah, batas, dan jumlah awal per kategori; angkanya sama untuk kg maupun liter. */
 private const val LANGKAH_KG = 0.5
 private const val MAKS_KG = 100.0
 private const val BERAT_AWAL_KG = 1.0
@@ -70,7 +73,7 @@ data class TiketSetorUiState(
     val bankTerpilih: BankSampah? = null,
     /** Kategori dengan harga sesuai [bankTerpilih]. */
     val kategori: List<KategoriSampah> = emptyList(),
-    /** Kategori yang dipilih → perkiraan berat (kg). */
+    /** Kategori yang dipilih → perkiraan jumlah dalam satuan kategori. */
     val dipilih: Map<String, Double> = emptyMap(),
     val isMembuat: Boolean = false,
     val isMembatalkan: Boolean = false,
@@ -84,6 +87,16 @@ data class TiketSetorUiState(
     val estimasi: Long by lazy {
         kategori.sumOf { k -> (dipilih[k.id] ?: 0.0) * k.hargaPerKg }.roundToLong()
     }
+
+    /** Item tiket sesuai urutan katalog. */
+    val itemDipilih: List<ItemSetor> by lazy {
+        kategori.mapNotNull { k ->
+            dipilih[k.id]?.let { ItemSetor(kategoriId = k.id, perkiraanKg = it, satuan = k.satuan) }
+        }
+    }
+
+    val totalKg: Double get() = totalSatuan(itemDipilih, SatuanSampah.KG)
+    val totalLiter: Double get() = totalSatuan(itemDipilih, SatuanSampah.LITER)
 
     val bisaBuatTiket: Boolean
         get() = bankTerpilih != null && dipilih.isNotEmpty() && !isMembuat
@@ -191,7 +204,7 @@ class TiketSetorViewModel(
 
     fun cobaLagi() = muatUlang.update { it + 1 }
 
-    /** Chip multi-pilih: pilih dengan berat awal 1 kg, atau batalkan pilihan. */
+    /** Chip multi-pilih: pilih dengan jumlah awal 1 (kg atau liter), atau batalkan pilihan. */
     fun toggleKategori(kategoriId: String) = lokal.update { s ->
         val baru = if (kategoriId in s.dipilih) s.dipilih - kategoriId else s.dipilih + (kategoriId to BERAT_AWAL_KG)
         s.copy(dipilih = baru)
@@ -212,11 +225,7 @@ class TiketSetorViewModel(
             try {
                 val nasabah = authRepository.currentUser.first()
                     ?: throw OperasiGagalException("Sesi berakhir, silakan masuk lagi")
-                // Urutan item mengikuti urutan katalog.
-                val items = s.kategori.mapNotNull { k ->
-                    s.dipilih[k.id]?.let { ItemSetor(kategoriId = k.id, perkiraanKg = it) }
-                }
-                val tiket = tiketRepository.buatTiket(nasabah, bank.id, items, s.kategori)
+                val tiket = tiketRepository.buatTiket(nasabah, bank.id, s.itemDipilih, s.kategori)
                 pantau(tiket.id)
                 lokal.update { it.copy(dipilih = emptyMap()) }
             } catch (e: CancellationException) {

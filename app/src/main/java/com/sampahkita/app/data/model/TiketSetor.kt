@@ -7,9 +7,17 @@ enum class StatusTiket { MENUNGGU, SELESAI, BATAL, KEDALUWARSA }
 
 data class ItemSetor(
     val kategoriId: String,
+    /** Perkiraan jumlah dalam satuan item ([satuan]: kg atau liter). */
     val perkiraanKg: Double,
+    /** Jumlah hasil timbangan/takaran petugas dalam satuan item; null selama belum diisi. */
     val beratAktualKg: Double? = null,
-)
+    val satuan: SatuanSampah = satuanBawaan(kategoriId),
+    /** Rupiah item ini saat setoran dikonfirmasi; null jika belum atau tidak tercatat. */
+    val subtotal: Long? = null,
+) {
+    /** Jumlah aktual, atau perkiraan selama belum ditimbang. */
+    val jumlah: Double get() = beratAktualKg ?: perkiraanKg
+}
 
 data class TiketSetor(
     val id: String,
@@ -25,9 +33,14 @@ data class TiketSetor(
     /** Nilai setoran (Rp) setelah dikonfirmasi petugas; null selama belum SELESAI. */
     val total: Long? = null,
 ) {
-    /** Total berat hasil timbangan petugas (kg); 0 selama belum ditimbang. */
-    val totalKgAktual: Double
-        get() = items.sumOf { it.beratAktualKg ?: 0.0 }
+    /** Total hasil timbangan petugas untuk item KG; 0 selama belum ditimbang. */
+    val totalKgAktual: Double get() = totalAktual(SatuanSampah.KG)
+
+    /** Total hasil takaran petugas untuk item LITER; 0 selama belum diukur. */
+    val totalLiterAktual: Double get() = totalAktual(SatuanSampah.LITER)
+
+    private fun totalAktual(satuan: SatuanSampah): Double =
+        items.filter { it.satuan == satuan }.sumOf { it.beratAktualKg ?: 0.0 }
 
     /** Tiket berlaku 24 jam sejak dibuat; format sama dengan [dibuat]. */
     val berlakuSampai: String
@@ -51,6 +64,10 @@ data class TiketSetor(
 data class HasilSetoran(
     val kode: String,
     val namaNasabah: String,
+    /** Hanya item KG. */
     val totalKg: Double,
+    /** Nilai setoran (Rp). */
     val total: Long,
+    /** Hanya item LITER. */
+    val totalLiter: Double = 0.0,
 )

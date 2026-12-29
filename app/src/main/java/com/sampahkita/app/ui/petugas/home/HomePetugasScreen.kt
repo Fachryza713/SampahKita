@@ -39,9 +39,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.ui.common.dataOrNull
-import com.sampahkita.app.ui.common.formatKg
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
+import com.sampahkita.app.ui.common.formatTotal
 import com.sampahkita.app.ui.components.AvatarProfil
 import com.sampahkita.app.ui.components.KontenUiState
 import com.sampahkita.app.ui.components.LoadingState
@@ -127,7 +127,7 @@ fun HomePetugasScreen(
             loading = {
                 // Statistik hari ini, tombol scan, lalu pencairan yang menunggu.
                 LoadingState {
-                    SkeletonKartu(112.dp)
+                    SkeletonKartu(168.dp)
                     SkeletonKartu(96.dp)
                     SkeletonTeks(Modifier.fillMaxWidth(0.6f), tinggi = 20.dp)
                     repeat(3) { SkeletonBaris() }
@@ -151,9 +151,11 @@ fun HomePetugasScreen(
                             Spacer(Modifier.height(12.dp))
                             Row {
                                 Stat("Setoran", "${state.stat.jumlahSetoran}", Modifier.weight(1f))
-                                Stat("Total berat", formatKg(state.stat.totalKg), Modifier.weight(1f))
-                                Stat("Dibayarkan", formatRupiah(state.stat.totalRupiah), Modifier.weight(1.3f))
+                                Stat("Dibayarkan", formatRupiah(state.stat.totalRupiah), Modifier.weight(1f))
                             }
+                            Spacer(Modifier.height(12.dp))
+                            // Baris sendiri: "123,5 kg + 12,0 L" tidak muat di sepertiga lebar kartu.
+                            Stat("Total sampah", formatTotal(state.stat.totalKg, state.stat.totalLiter), Modifier.fillMaxWidth())
                         }
                     }
                 }

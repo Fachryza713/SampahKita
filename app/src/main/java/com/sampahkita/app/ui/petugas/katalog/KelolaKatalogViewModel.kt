@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.KategoriSampah
+import com.sampahkita.app.data.model.SatuanSampah
 import com.sampahkita.app.data.model.tutupPada
 import com.sampahkita.app.data.repository.BankSampahRepository
 import com.sampahkita.app.data.repository.KategoriRepository
@@ -17,7 +18,7 @@ import com.sampahkita.app.di.appContainer
 import com.sampahkita.app.ui.common.UiState
 import com.sampahkita.app.ui.common.asUiState
 import com.sampahkita.app.ui.common.dataOrNull
-import com.sampahkita.app.ui.common.formatRupiah
+import com.sampahkita.app.ui.common.formatHargaSatuan
 import com.sampahkita.app.ui.common.map
 import com.sampahkita.app.ui.common.toPesanIndonesia
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -41,11 +42,11 @@ import kotlin.coroutines.cancellation.CancellationException
 const val HARGA_MAKS: Long = 1_000_000
 
 /** null jika valid; selain itu pesan error. */
-fun validasiHarga(teks: String): String? {
+fun validasiHarga(teks: String, satuan: SatuanSampah = SatuanSampah.KG): String? {
     val harga = teks.toLongOrNull()
     return when {
         harga == null || harga <= 0 -> "Harga harus lebih dari Rp0"
-        harga > HARGA_MAKS -> "Harga maksimal ${formatRupiah(HARGA_MAKS)}/kg"
+        harga > HARGA_MAKS -> "Harga maksimal ${formatHargaSatuan(HARGA_MAKS, satuan)}"
         else -> null
     }
 }
@@ -75,7 +76,7 @@ data class KelolaKatalogUiState(
     val adaPerubahan: Boolean
         get() = kategori.any { k -> draft[k.id]?.let { it != k.hargaPerKg } == true }
 
-    val errorInput: String? get() = validasiHarga(inputHarga)
+    val errorInput: String? get() = validasiHarga(inputHarga, sedangDiedit?.satuan ?: SatuanSampah.KG)
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

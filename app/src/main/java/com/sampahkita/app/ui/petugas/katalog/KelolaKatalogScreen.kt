@@ -59,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.model.KategoriSampah
 import com.sampahkita.app.ui.common.dataOrNull
+import com.sampahkita.app.ui.common.formatHargaSatuan
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggalPanjang
 import com.sampahkita.app.ui.common.kategoriIcon
@@ -134,7 +135,7 @@ fun KelolaKatalogScreen(viewModel: KelolaKatalogViewModel = viewModel(factory = 
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
-                        text = "Harga per kg · ${formatTanggalPanjang()}",
+                        text = "Harga per kg atau liter · ${formatTanggalPanjang()}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -178,13 +179,13 @@ fun KelolaKatalogScreen(viewModel: KelolaKatalogViewModel = viewModel(factory = 
                 OutlinedTextField(
                     value = state.inputHarga,
                     onValueChange = viewModel::onInputHarga,
-                    label = { Text("Harga per kg") },
+                    label = { Text("Harga per ${k.satuan.label}") },
                     prefix = { Text("Rp") },
-                    suffix = { Text("/kg") },
+                    suffix = { Text("/${k.satuan.label}") },
                     singleLine = true,
                     isError = error != null,
                     supportingText = {
-                        Text(error ?: "Harga saat ini ${formatRupiah(k.hargaPerKg)}/kg")
+                        Text(error ?: "Harga saat ini ${formatHargaSatuan(k.hargaPerKg, k.satuan)}")
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
@@ -279,7 +280,7 @@ private fun HargaItem(kategori: KategoriSampah, hargaBaru: Long?, onEdit: () -> 
                     )
                 }
                 Text(
-                    text = "${formatRupiah(hargaBaru ?: kategori.hargaPerKg)}/kg",
+                    text = formatHargaSatuan(hargaBaru ?: kategori.hargaPerKg, kategori.satuan),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = if (hargaBaru != null) MaterialTheme.colorScheme.onTertiaryContainer

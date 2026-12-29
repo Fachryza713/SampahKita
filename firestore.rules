@@ -11,10 +11,11 @@ service cloud.firestore {
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.role == 'NASABAH'
         && request.resource.data.saldo == 0
-        && request.resource.data.totalKg == 0;
+        && request.resource.data.totalKg == 0
+        && request.resource.data.get('totalLiter', 0) == 0;
       allow update: if signedIn() && (
-        (request.auth.uid == uid && !changed().hasAny(['role', 'saldo', 'totalKg', 'email', 'bankSampahId']))
-        || (isPetugas() && changed().hasOnly(['saldo', 'totalKg', 'updatedAt'])));
+        (request.auth.uid == uid && !changed().hasAny(['role', 'saldo', 'totalKg', 'totalLiter', 'email', 'bankSampahId']))
+        || (isPetugas() && changed().hasOnly(['saldo', 'totalKg', 'totalLiter', 'updatedAt'])));
 
       match /notifikasi/{notifId} {
         allow read, update, delete: if signedIn() && request.auth.uid == uid;

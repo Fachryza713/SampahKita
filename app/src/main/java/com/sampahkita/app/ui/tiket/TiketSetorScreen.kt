@@ -90,9 +90,11 @@ import com.sampahkita.app.data.model.StatusTiket
 import com.sampahkita.app.data.model.TiketSetor
 import com.sampahkita.app.domain.statusOperasional
 import com.sampahkita.app.ui.common.dataOrNull
-import com.sampahkita.app.ui.common.formatKg
+import com.sampahkita.app.ui.common.formatHargaSatuan
+import com.sampahkita.app.ui.common.formatJumlah
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
+import com.sampahkita.app.ui.common.formatTotal
 import com.sampahkita.app.ui.common.kategoriIcon
 import com.sampahkita.app.ui.components.EmptyState
 import com.sampahkita.app.ui.components.KontenUiState
@@ -249,7 +251,7 @@ private fun FormTiket(
         }
 
         if (state.dipilih.isNotEmpty()) {
-            JudulBagian("Perkiraan berat")
+            JudulBagian("Perkiraan jumlah")
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                 Column(Modifier.padding(vertical = 4.dp)) {
                     state.kategori.filter { it.id in state.dipilih }.forEach { k ->
@@ -261,7 +263,7 @@ private fun FormTiket(
                             Column(Modifier.weight(1f)) {
                                 Text(k.nama, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                                 Text(
-                                    text = "${formatRupiah(k.hargaPerKg)}/kg",
+                                    text = formatHargaSatuan(k.hargaPerKg, k.satuan),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -272,7 +274,7 @@ private fun FormTiket(
                                 modifier = ModifierTombolStepper,
                             ) { Icon(Icons.Outlined.Remove, contentDescription = "Kurangi ${k.nama}") }
                             Text(
-                                text = formatKg(berat),
+                                text = formatJumlah(berat, k.satuan),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center,
@@ -302,7 +304,7 @@ private fun FormTiket(
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 Text("Ringkasan", style = MaterialTheme.typography.labelLarge)
                 Text(
-                    text = "${state.dipilih.size} kategori · ${formatKg(state.dipilih.values.sum())}",
+                    text = "${state.dipilih.size} kategori · ${formatTotal(state.totalKg, state.totalLiter)}",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.height(4.dp))
@@ -530,7 +532,7 @@ private fun KartuDropOffPass(
                             modifier = Modifier.weight(1f),
                         )
                         Text(
-                            text = formatKg(item.perkiraanKg),
+                            text = formatJumlah(item.perkiraanKg, item.satuan),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -731,7 +733,7 @@ private fun SetoranDikonfirmasi(tiket: TiketSetor, onKembaliKeBeranda: () -> Uni
                     color = MaterialTheme.colorScheme.primary,
                 )
                 Text(
-                    text = "Total ${formatKg(tiket.totalKgAktual)} · saldo sudah bertambah",
+                    text = "Total ${formatTotal(tiket.totalKgAktual, tiket.totalLiterAktual)} · saldo sudah bertambah",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

@@ -6,6 +6,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
 
 val LocaleIndonesia: Locale = Locale.forLanguageTag("id-ID")
 
@@ -35,6 +36,13 @@ fun formatTotal(kg: Double, liter: Double): String =
         .filter { (jumlah, _) -> jumlah > 0.0 }
         .ifEmpty { listOf(0.0 to SatuanSampah.KG) }
         .joinToString(" + ") { (jumlah, satuan) -> formatJumlah(jumlah, satuan) }
+
+/** 3.8 dari 10.0 → "38%". Bagian kecil yang bukan 0 tampil "<1%", bukan "0%". */
+fun formatPersen(bagian: Double, total: Double): String {
+    if (total <= 0.0) return "0%"
+    val persen = bagian / total * 100
+    return if (persen > 0.0 && persen < 1.0) "<1%" else "${persen.roundToInt()}%"
+}
 
 private val tanggalPanjang = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", LocaleIndonesia)
 

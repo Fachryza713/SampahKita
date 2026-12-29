@@ -11,8 +11,17 @@ interface TransaksiRepository {
     /** Riwayat milik [userId], terbaru dulu, maksimal [batas] transaksi (real-time). */
     fun riwayat(userId: String, batas: Int = BATAS_HALAMAN): Flow<List<Transaksi>>
 
-    /** Petugas: setoran di satu unit pada [tanggal], untuk statistik harian. */
-    fun setoranUnit(bankSampahId: String, tanggal: LocalDate): Flow<List<Transaksi>>
+    /**
+     * Setoran milik [userId] di semua Bank Sampah, terbaru dulu (real-time). Tanggal [mulai] dan
+     * [selesai] sama-sama dihitung penuh menurut zona waktu HP.
+     */
+    fun setoranNasabah(userId: String, mulai: LocalDate, selesai: LocalDate): Flow<List<Transaksi>>
+
+    /**
+     * Petugas: setoran di satu unit, terlama dulu (real-time), untuk statistik harian dan rekap.
+     * Tanggal [mulai] dan [selesai] sama-sama dihitung penuh menurut zona waktu HP.
+     */
+    fun setoranUnit(bankSampahId: String, mulai: LocalDate, selesai: LocalDate = mulai): Flow<List<Transaksi>>
 
     /**
      * Satu transaksi milik [userId] untuk dibuka dari notifikasi: menurut id dokumennya

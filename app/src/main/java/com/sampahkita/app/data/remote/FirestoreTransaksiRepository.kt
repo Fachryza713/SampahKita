@@ -9,6 +9,7 @@ import com.sampahkita.app.data.model.JenisTransaksi
 import com.sampahkita.app.data.model.Transaksi
 import com.sampahkita.app.data.remote.dto.TransaksiDto
 import com.sampahkita.app.data.repository.TransaksiRepository
+import com.sampahkita.app.domain.batasWaktu
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
@@ -28,14 +29,21 @@ class FirestoreTransaksiRepository(private val db: FirebaseFirestore) : Transaks
             .snapshotFlow()
             .map { snapshot -> snapshot.toObjects<TransaksiDto>().map { it.toDomain() } }
 
-    override fun setoranUnit(bankSampahId: String, tanggal: LocalDate): Flow<List<Transaksi>> {
-        val zona = ZoneId.systemDefault()
-        val mulai = Timestamp(Date.from(tanggal.atStartOfDay(zona).toInstant()))
-        val sampai = Timestamp(Date.from(tanggal.plusDays(1).atStartOfDay(zona).toInstant()))
-        return koleksi.whereEqualTo(Field.BANK_SAMPAH_ID, bankSampahId)
-            .whereEqualTo(Field.JENIS, JenisTransaksi.SETOR.name)
-            .whereGreaterThanOrEqualTo(Field.CREATED_AT, mulai)
-            .whereLessThan(Field.CREATED_AT, sampai)
+    override fun setoranNasabah(userId: String, mulai: LocalDate, selesai: LocalDate): Flow<List<Transaksi>> =
+        // DESCENDING wajib: indeks (userId, jenis, createdAt) hanya ada dalam urutan itu.
+        koleksi.whereEqualTo(Field.USER_ID, userId)
+            .setoranPada(mulai, selesai, Query.Direction.DESCENDING)
+
+    override fun setoranUnit(bankSampahId: String, mulai: LocalDate, selesai: LocalDate): Flow<List<Transaksi>> =
+        koleksi.whereEqualTo(Field.BANK_SAMPAH_ID, bankSampahId)
+            .setoranPada(mulai, selesai, Query.Direction.ASCENDING)
+
+    private fun Query.setoranPada(mulai: LocalDate, selesai: LocalDate, arah: Query.Direction): Flow<List<Transaksi>> {
+        val batas = batasWaktu(mulai, selesai, ZoneId.systemDefault())
+        return whereEqualTo(Field.JENIS, JenisTransaksi.SETOR.name)
+            .whereGreaterThanOrEqualTo(Field.CREATED_AT, Timestamp(Date.from(batas.mulai)))
+            .whereLessThan(Field.CREATED_AT, Timestamp(Date.from(batas.sebelum)))
+            .orderBy(Field.CREATED_AT, arah)
             .snapshotFlow()
             .map { snapshot -> snapshot.toObjects<TransaksiDto>().map { it.toDomain() } }
     }

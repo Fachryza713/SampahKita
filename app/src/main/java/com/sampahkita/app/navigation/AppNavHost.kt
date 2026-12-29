@@ -40,8 +40,10 @@ import com.sampahkita.app.ui.notifikasi.NotifikasiScreen
 import com.sampahkita.app.ui.notifikasi.TujuanNotifikasi
 import com.sampahkita.app.ui.petugas.home.HomePetugasScreen
 import com.sampahkita.app.ui.petugas.katalog.KelolaKatalogScreen
+import com.sampahkita.app.ui.petugas.rekap.RekapPetugasScreen
 import com.sampahkita.app.ui.petugas.scan.ScanScreen
 import com.sampahkita.app.ui.petugas.validasi.ValidasiPencairanScreen
+import com.sampahkita.app.ui.rekap.RekapScreen
 import com.sampahkita.app.ui.theme.isDarkTheme
 import com.sampahkita.app.ui.theme.toggledThemeMode
 
@@ -60,6 +62,13 @@ fun ruteAwal(status: StatusSesi?): String = when (status) {
     is StatusSesi.Masuk -> homeRouteFor(status.user.role)
     is StatusSesi.PerluLengkapiProfil -> Screen.LengkapiProfil.route
     StatusSesi.BelumMasuk, null -> Screen.Login.route
+}
+
+/** false untuk layar rekap milik peran lain: rekap khusus nasabah, rekap_petugas khusus petugas. */
+fun bolehBuka(route: String, role: Role): Boolean = when (route) {
+    Screen.Rekap.route -> role == Role.NASABAH
+    Screen.RekapPetugas.route -> role == Role.PETUGAS
+    else -> true
 }
 
 /** Layar sebelum masuk akun: halaman Notifikasi belum boleh dibuka di sini. */
@@ -111,6 +120,12 @@ fun AppNavHost(
             }
             null -> Unit
         }
+    }
+
+    // Layar rekap milik peran lain tidak boleh dibuka: kembali ke beranda perannya.
+    val ditolak = role != null && currentRoute != null && !bolehBuka(currentRoute, role)
+    LaunchedEffect(ditolak) {
+        if (ditolak) navController.gantiSemuaDengan(homeRouteFor(role))
     }
 
     // Dari pop-up notifikasi: tunggu sampai splash selesai dan user sudah masuk.
@@ -287,6 +302,7 @@ fun AppNavHost(
                 // Argumen dibaca TabunganViewModel lewat SavedStateHandle.
                 TabunganScreen(
                     onBukaTiket = navController::bukaDropOffPass,
+                    onLihatRekap = { navController.navigate(Screen.Rekap.route) { launchSingleTop = true } },
                     onSetorSampah = {
                         navController.navigate(Screen.TiketSetor.route) {
                             popUpTo(Screen.Home.route) { saveState = true }
@@ -299,6 +315,9 @@ fun AppNavHost(
             composable(Screen.Pencairan.route) {
                 PencairanScreen(onBack = { navController.popBackStack() })
             }
+            composable(Screen.Rekap.route) {
+                RekapScreen(onKembali = { navController.popBackStack(Screen.Rekap.route, inclusive = true) })
+            }
             // ---------- Petugas ----------
             composable(Screen.HomePetugas.route) {
                 HomePetugasScreen(
@@ -306,9 +325,15 @@ fun AppNavHost(
                     onToggleTheme = { onThemeModeChange(toggledThemeMode(isDark)) },
                     onBukaNotifikasi = { navController.navigate(Screen.Notifikasi.route) { launchSingleTop = true } },
                     onScan = { navController.navigateTab(Screen.Scan.route, Screen.HomePetugas.route) },
+                    onLihatRekap = { navController.navigate(Screen.RekapPetugas.route) { launchSingleTop = true } },
                     onLihatSemuaPencairan = {
                         navController.navigateTab(Screen.ValidasiPencairan.route, Screen.HomePetugas.route)
                     },
+                )
+            }
+            composable(Screen.RekapPetugas.route) {
+                RekapPetugasScreen(
+                    onKembali = { navController.popBackStack(Screen.RekapPetugas.route, inclusive = true) },
                 )
             }
             composable(Screen.Scan.route) { ScanScreen() }

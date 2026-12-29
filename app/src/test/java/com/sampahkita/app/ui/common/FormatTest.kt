@@ -32,6 +32,14 @@ class FormatTest {
     }
 
     @Test
+    fun persenDibulatkan() {
+        assertEquals("38%", formatPersen(3.8, 10.0))
+        assertEquals("100%", formatPersen(2.0, 2.0))
+        assertEquals("<1%", formatPersen(0.5, 1_000.0))
+        assertEquals("0%", formatPersen(0.0, 0.0))
+    }
+
+    @Test
     fun angkaUntukKolomInputTanpaSatuan() {
         assertEquals("1,5", formatAngkaJumlah(1.5))
         assertEquals("2", formatAngkaJumlah(2.0))

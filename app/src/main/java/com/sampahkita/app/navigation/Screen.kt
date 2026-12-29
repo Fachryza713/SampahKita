@@ -63,6 +63,7 @@ sealed class Screen(val route: String, val judul: String) {
         }
     }
     data object Pencairan : Screen("pencairan", "Pencairan Saldo")
+    data object Rekap : Screen("rekap", "Rekap Setoran")
 
     // Bersama
     data object Profil : Screen("profil", "Profil")
@@ -75,4 +76,5 @@ sealed class Screen(val route: String, val judul: String) {
     data object Scan : Screen("scan", "Scan QR")
     data object KelolaKatalog : Screen("kelola_katalog", "Kelola Katalog")
     data object ValidasiPencairan : Screen("validasi_pencairan", "Validasi Pencairan")
+    data object RekapPetugas : Screen("rekap_petugas", "Rekap Setoran Unit")
 }

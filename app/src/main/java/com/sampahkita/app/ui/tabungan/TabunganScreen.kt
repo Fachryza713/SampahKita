@@ -79,6 +79,7 @@ import com.sampahkita.app.ui.components.SkeletonKartu
 import com.sampahkita.app.ui.components.SkeletonTeks
 import com.sampahkita.app.ui.components.TIPE_MUAT_LAGI
 import com.sampahkita.app.ui.components.TombolAksi
+import com.sampahkita.app.ui.rekap.TombolLihatRekap
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
@@ -90,6 +91,7 @@ fun TabunganScreen(
     /** Buka Drop-Off Pass (QR) tiket yang masih menunggu dipindai. */
     onBukaTiket: (tiketId: String) -> Unit,
     onSetorSampah: () -> Unit,
+    onLihatRekap: () -> Unit,
     viewModel: TabunganViewModel = viewModel(factory = TabunganViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -102,7 +104,7 @@ fun TabunganScreen(
             loading = {
                 // Ringkasan, tab filter, lalu riwayat per bulan.
                 LoadingState {
-                    SkeletonKartu(120.dp)
+                    SkeletonKartu(172.dp)
                     SkeletonKartu(48.dp)
                     SkeletonTeks(Modifier.fillMaxWidth(0.3f))
                     repeat(5) { SkeletonBaris() }
@@ -110,7 +112,7 @@ fun TabunganScreen(
             },
         ) { state ->
             Column(Modifier.fillMaxSize()) {
-                Ringkasan(state, Modifier.padding(horizontal = 16.dp))
+                Ringkasan(state, onLihatRekap, Modifier.padding(horizontal = 16.dp))
                 if (state.tiketMenunggu.isNotEmpty()) {
                     TiketMenunggu(
                         tiket = state.tiketMenunggu,
@@ -196,7 +198,7 @@ private fun DaftarTransaksi(
 // ---------- Ringkasan ----------
 
 @Composable
-private fun Ringkasan(state: TabunganUiState, modifier: Modifier = Modifier) {
+private fun Ringkasan(state: TabunganUiState, onLihatRekap: () -> Unit, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -204,7 +206,7 @@ private fun Ringkasan(state: TabunganUiState, modifier: Modifier = Modifier) {
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ),
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 4.dp)) {
             Text("Saldo aktif", style = MaterialTheme.typography.labelLarge)
             Text(
                 text = formatRupiah(state.user?.saldo ?: 0),
@@ -220,6 +222,7 @@ private fun Ringkasan(state: TabunganUiState, modifier: Modifier = Modifier) {
                 )
                 StatKecil("Setoran bulan ini", "${state.setoranBulanIni} kali", Modifier.weight(1f))
             }
+            TombolLihatRekap(onLihatRekap, Modifier.align(Alignment.End))
         }
     }
 }

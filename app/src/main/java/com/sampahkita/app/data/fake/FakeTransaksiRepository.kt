@@ -43,12 +43,18 @@ class FakeTransaksiRepository(
         list.filter { it.nasabahId == userId }.sortedByDescending { it.tanggal }.take(batas)
     }
 
-    override fun setoranUnit(bankSampahId: String, tanggal: LocalDate): Flow<List<Transaksi>> = semua.map { list ->
-        list.filter {
-            it.jenis == JenisTransaksi.SETOR && it.bankSampahId == bankSampahId &&
-                it.tanggal.startsWith(tanggal.toString())
+    override fun setoranNasabah(userId: String, mulai: LocalDate, selesai: LocalDate): Flow<List<Transaksi>> =
+        semua.map { list ->
+            list.filter { it.nasabahId == userId && it.setoranPada(mulai, selesai) }.sortedByDescending { it.tanggal }
         }
-    }
+
+    override fun setoranUnit(bankSampahId: String, mulai: LocalDate, selesai: LocalDate): Flow<List<Transaksi>> =
+        semua.map { list ->
+            list.filter { it.bankSampahId == bankSampahId && it.setoranPada(mulai, selesai) }.sortedBy { it.tanggal }
+        }
+
+    private fun Transaksi.setoranPada(mulai: LocalDate, selesai: LocalDate): Boolean =
+        jenis == JenisTransaksi.SETOR && LocalDate.parse(tanggal.take(10)) in mulai..selesai
 
     override suspend fun cariTransaksi(userId: String, transaksiId: String?, tiketId: String?): Transaksi? =
         semua.value.firstOrNull { t ->

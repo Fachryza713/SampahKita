@@ -50,6 +50,7 @@ import com.sampahkita.app.ui.components.SkeletonKartu
 import com.sampahkita.app.ui.components.SkeletonTeks
 import com.sampahkita.app.ui.notifikasi.LoncengNotifikasi
 import com.sampahkita.app.ui.petugas.PengajuanItem
+import com.sampahkita.app.ui.rekap.TombolLihatRekap
 import com.sampahkita.app.ui.theme.ThemeToggleButton
 
 private const val MAKS_PENGAJUAN_DI_BERANDA = 3
@@ -61,6 +62,7 @@ fun HomePetugasScreen(
     onToggleTheme: () -> Unit,
     onBukaNotifikasi: () -> Unit,
     onScan: () -> Unit,
+    onLihatRekap: () -> Unit,
     onLihatSemuaPencairan: () -> Unit,
     viewModel: HomePetugasViewModel = viewModel(factory = HomePetugasViewModel.Factory),
 ) {
@@ -127,7 +129,7 @@ fun HomePetugasScreen(
             loading = {
                 // Statistik hari ini, tombol scan, lalu pencairan yang menunggu.
                 LoadingState {
-                    SkeletonKartu(168.dp)
+                    SkeletonKartu(212.dp)
                     SkeletonKartu(96.dp)
                     SkeletonTeks(Modifier.fillMaxWidth(0.6f), tinggi = 20.dp)
                     repeat(3) { SkeletonBaris() }
@@ -146,7 +148,7 @@ fun HomePetugasScreen(
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         ),
                     ) {
-                        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 4.dp)) {
                             Text("Statistik hari ini", style = MaterialTheme.typography.labelLarge)
                             Spacer(Modifier.height(12.dp))
                             Row {
@@ -156,6 +158,7 @@ fun HomePetugasScreen(
                             Spacer(Modifier.height(12.dp))
                             // Baris sendiri: "123,5 kg + 12,0 L" tidak muat di sepertiga lebar kartu.
                             Stat("Total sampah", formatTotal(state.stat.totalKg, state.stat.totalLiter), Modifier.fillMaxWidth())
+                            TombolLihatRekap(onLihatRekap, Modifier.align(Alignment.End))
                         }
                     }
                 }

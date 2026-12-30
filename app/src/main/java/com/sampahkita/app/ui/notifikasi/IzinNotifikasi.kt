@@ -21,6 +21,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.model.Role
+import com.sampahkita.app.ui.splash.LocalPembukaSelesai
 
 /**
  * Android 13+: penjelasan singkat lalu dialog izin `POST_NOTIFICATIONS` sistem. Hanya ditanya
@@ -41,7 +42,8 @@ fun MintaIzinNotifikasi(
 
     val sudahDiizinkan = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
         PackageManager.PERMISSION_GRANTED
-    if (ditutup || sudahDitanya != false || sudahDiizinkan) return
+    // Tunggu animasi pembuka selesai: dialog tampil di atasnya dan bisa disentuh.
+    if (ditutup || sudahDitanya != false || sudahDiizinkan || !LocalPembukaSelesai.current) return
 
     val selesai = {
         ditutup = true

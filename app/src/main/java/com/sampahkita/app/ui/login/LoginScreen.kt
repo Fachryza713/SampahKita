@@ -47,22 +47,18 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.R
 import com.sampahkita.app.data.model.User
 import com.sampahkita.app.ui.components.LogoSampahKita
-import com.sampahkita.app.ui.theme.LocalCokelatKardus
+import com.sampahkita.app.ui.components.NamaSampahKita
 
 @Composable
 fun LoginScreen(
@@ -108,16 +104,7 @@ fun LoginScreen(
             // Logo + nama + tagline
             LogoSampahKita(88.dp)
             Spacer(Modifier.height(16.dp))
-            Text(
-                // Satu Text dua warna supaya TalkBack membacanya sebagai satu nama.
-                text = buildAnnotatedString {
-                    append("Sampah")
-                    withStyle(SpanStyle(color = LocalCokelatKardus.current)) { append("Kita") }
-                },
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-            )
+            NamaSampahKita()
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "Pilah sampah mulai dari rumah, setor sampah dapat rupiah.",

@@ -7,12 +7,14 @@
     </style>
 
     <!--
-        Splash sistem (SplashScreen API). Tetap tampil sampai MainActivity tahu status login & role,
-        lalu diganti Theme.SampahKita. Warna latar ikut values-night (tema gelap sistem).
+        Splash sistem (SplashScreen API) sengaja polos: Android 12+ selalu menampilkannya, jadi
+        warnanya disamakan dengan latar aplikasi supaya menyatu dengan SplashAnimasi. Tampil hanya
+        sampai tema tersimpan dimuat, lalu diganti Theme.SampahKita. Warna latar ikut values-night
+        (tema gelap sistem).
     -->
     <style name="Theme.SampahKita.Starting" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/splash_latar</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="windowSplashScreenBackground">@color/latar_jendela</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_kosong</item>
         <item name="postSplashScreenTheme">@style/Theme.SampahKita</item>
     </style>
 </resources>

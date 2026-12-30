@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Sama dengan LightBackground di ui/theme/Color.kt -->
+    <!-- Latar jendela dan splash sistem; versi gelap di values-night. Sama dengan LightBackground di ui/theme/Color.kt -->
     <color name="latar_jendela">#FFF6FBF2</color>
-    <!-- Latar splash = latar logo (ikon_latar); versi gelap di values-night. -->
-    <color name="splash_latar">#FF1F6B2A</color>
     <!-- Latar logo Daun Kardus: ikon launcher dan LogoSampahKita. -->
     <color name="ikon_latar">#FF1F6B2A</color>
     <!-- Warna aksen pop-up notifikasi sistem = hijau daun (primary). -->

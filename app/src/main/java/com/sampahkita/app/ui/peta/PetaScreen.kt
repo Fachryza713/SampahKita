@@ -40,7 +40,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -105,6 +104,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
@@ -140,9 +141,12 @@ import com.sampahkita.app.ui.common.formatJarak
 import com.sampahkita.app.ui.components.BadgeStatusBank
 import com.sampahkita.app.ui.components.EmptyState
 import com.sampahkita.app.ui.components.ErrorState
+import com.sampahkita.app.ui.components.IkonWadah
+import com.sampahkita.app.ui.components.Kartu
 import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.SkeletonKartu
 import com.sampahkita.app.ui.components.TombolAksi
+import com.sampahkita.app.ui.theme.LocalKedalaman
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -382,6 +386,8 @@ fun PetaScreen(
         }
 
         BottomSheetScaffold(
+            // Bayangan sheet jangan jatuh ke sudut membulat navigasi bawah.
+            modifier = Modifier.clipToBounds(),
             scaffoldState = scaffoldState,
             sheetPeekHeight = tinggiRingkas,
             sheetContainerColor = MaterialTheme.colorScheme.surface,
@@ -462,6 +468,22 @@ fun PetaScreen(
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
+                    // Peta selalu terang: tanpa tirai ini ikon bar status hilang di tema gelap.
+                    val tirai = MaterialTheme.colorScheme.surface
+                    Box(
+                        Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .background(
+                                Brush.verticalGradient(
+                                    0f to tirai.copy(alpha = 0.85f),
+                                    0.65f to tirai.copy(alpha = 0.7f),
+                                    1f to tirai.copy(alpha = 0f),
+                                ),
+                            )
+                            .statusBarsPadding()
+                            .height(16.dp),
+                    )
                     // Atribusi dan tombol lokasi menempel di atas sheet, ikut naik-turun saat digeser.
                     Row(
                         verticalAlignment = Alignment.Bottom,
@@ -661,10 +683,9 @@ private fun KartuRingkas(
     val info = listOfNotNull(bank.jarakKm?.let(::formatJarak), item.status.keterangan)
         .joinToString(" · ")
         .ifEmpty { "Jarak belum diketahui" }
-    Card(
+    Kartu(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1002,19 +1023,12 @@ private fun FilterChipSederhana(label: String, selected: Boolean, onClick: () ->
 /** Ikon toko dalam lingkaran, dipakai kartu daftar dan kartu ringkas. */
 @Composable
 private fun IkonBank(ukuran: Dp) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(ukuran)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.secondaryContainer),
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.Storefront,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-        )
-    }
+    IkonWadah(
+        ikon = Icons.Outlined.Storefront,
+        latar = MaterialTheme.colorScheme.secondaryContainer,
+        warna = MaterialTheme.colorScheme.onSecondaryContainer,
+        ukuran = ukuran,
+    )
 }
 
 @Composable
@@ -1025,13 +1039,10 @@ private fun BankSampahCard(
     modifier: Modifier = Modifier,
 ) {
     val bank = item.bank
-    Card(
+    Kartu(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (terpilih) MaterialTheme.colorScheme.secondaryContainer
-            else MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        warna = if (terpilih) MaterialTheme.colorScheme.secondaryContainer else LocalKedalaman.current.kartu,
     ) {
         Row(Modifier.padding(16.dp)) {
             IkonBank(44.dp)

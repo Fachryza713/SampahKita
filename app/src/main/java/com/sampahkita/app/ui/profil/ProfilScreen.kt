@@ -2,10 +2,10 @@ package com.sampahkita.app.ui.profil
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,13 +28,12 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -54,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -63,7 +63,11 @@ import com.sampahkita.app.BuildConfig
 import com.sampahkita.app.data.model.Role
 import com.sampahkita.app.data.model.User
 import com.sampahkita.app.ui.components.AvatarProfil
+import com.sampahkita.app.ui.components.Kartu
+import com.sampahkita.app.ui.components.KartuUtama
 import com.sampahkita.app.ui.components.LogoSampahKita
+import com.sampahkita.app.ui.theme.latarHalaman
+import com.sampahkita.app.ui.theme.warnaBarAtas
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -102,7 +106,9 @@ fun ProfilScreen(
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Profil") }) },
+        modifier = Modifier.latarHalaman(),
+        containerColor = Color.Transparent,
+        topBar = { TopAppBar(title = { Text("Profil") }, colors = warnaBarAtas()) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
         Column(
@@ -204,46 +210,51 @@ fun ProfilScreen(
 
 @Composable
 private fun HeaderProfil(user: User?) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-    ) {
-        if (user != null) {
-            AvatarProfil(uid = user.id, nama = user.nama, fotoVersi = user.fotoVersi, size = 88.dp)
-        } else {
-            Box(
-                Modifier
-                    .size(88.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = user?.nama.orEmpty(),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Text(
-            text = user?.email.orEmpty(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (user != null) {
-            Spacer(Modifier.height(8.dp))
+    KartuUtama(Modifier.padding(top = 4.dp)) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 20.dp),
+        ) {
+            if (user != null) {
+                AvatarProfil(
+                    uid = user.id,
+                    nama = user.nama,
+                    fotoVersi = user.fotoVersi,
+                    size = 88.dp,
+                    modifier = Modifier.border(3.dp, LocalContentColor.current, CircleShape),
+                )
+            } else {
+                Box(
+                    Modifier
+                        .size(88.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
             Text(
-                text = if (user.role == Role.PETUGAS) "Petugas" else "Nasabah",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(MaterialTheme.colorScheme.secondaryContainer)
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                text = user?.nama.orEmpty(),
+                style = MaterialTheme.typography.titleLarge,
             )
+            Text(
+                text = user?.email.orEmpty(),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            if (user != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = if (user.role == Role.PETUGAS) "Petugas" else "Nasabah",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.secondaryContainer)
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+            }
         }
     }
 }
@@ -261,9 +272,8 @@ private fun JudulBagian(teks: String) {
 
 @Composable
 private fun KartuBagian(content: @Composable () -> Unit) {
-    Card(
+    Kartu(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) { content() }
 }
 
@@ -284,7 +294,7 @@ private fun BarisMenu(
                 onClick != null -> Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
             }
         },
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = modifier,
     )
 }

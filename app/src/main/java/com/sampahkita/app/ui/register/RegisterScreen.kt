@@ -76,7 +76,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.auth.HasilGoogle
 import com.sampahkita.app.data.auth.PESAN_USERNAME_DIPAKAI
 import com.sampahkita.app.data.model.User
+import com.sampahkita.app.ui.components.KartuFormulir
 import com.sampahkita.app.ui.login.TombolGoogle
+import com.sampahkita.app.ui.theme.latarHalaman
+import com.sampahkita.app.ui.theme.warnaBarAtas
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -111,8 +114,11 @@ fun RegisterScreen(
     }
 
     Scaffold(
+        modifier = Modifier.latarHalaman(),
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = warnaBarAtas(),
                 title = { Text("Daftar Akun") },
                 navigationIcon = {
                     IconButton(onClick = onKembali) {
@@ -163,89 +169,91 @@ fun RegisterScreen(
                 HorizontalDivider(Modifier.weight(1f))
             }
 
-            FieldTeks(
-                nilai = state.nama,
-                onNilaiChange = viewModel::onNamaChange,
-                label = "Nama lengkap",
-                ikon = Icons.Outlined.Badge,
-                error = state.errorUntuk(FieldDaftar.NAMA),
-                onSentuh = { viewModel.sentuh(FieldDaftar.NAMA) },
-                enabled = aktif,
-            )
+            KartuFormulir {
+                FieldTeks(
+                    nilai = state.nama,
+                    onNilaiChange = viewModel::onNamaChange,
+                    label = "Nama lengkap",
+                    ikon = Icons.Outlined.Badge,
+                    error = state.errorUntuk(FieldDaftar.NAMA),
+                    onSentuh = { viewModel.sentuh(FieldDaftar.NAMA) },
+                    enabled = aktif,
+                )
 
-            FieldUsername(
-                nilai = state.username,
-                status = state.statusUsername,
-                errorValidasi = state.errorUntuk(FieldDaftar.USERNAME),
-                onNilaiChange = viewModel::onUsernameChange,
-                onSentuh = { viewModel.sentuh(FieldDaftar.USERNAME) },
-                enabled = aktif,
-            )
+                FieldUsername(
+                    nilai = state.username,
+                    status = state.statusUsername,
+                    errorValidasi = state.errorUntuk(FieldDaftar.USERNAME),
+                    onNilaiChange = viewModel::onUsernameChange,
+                    onSentuh = { viewModel.sentuh(FieldDaftar.USERNAME) },
+                    enabled = aktif,
+                )
 
-            FieldTeks(
-                nilai = state.email,
-                onNilaiChange = viewModel::onEmailChange,
-                label = "Email",
-                ikon = Icons.Outlined.Email,
-                error = state.errorUntuk(FieldDaftar.EMAIL),
-                onSentuh = { viewModel.sentuh(FieldDaftar.EMAIL) },
-                enabled = aktif,
-                keyboardType = KeyboardType.Email,
-            )
+                FieldTeks(
+                    nilai = state.email,
+                    onNilaiChange = viewModel::onEmailChange,
+                    label = "Email",
+                    ikon = Icons.Outlined.Email,
+                    error = state.errorUntuk(FieldDaftar.EMAIL),
+                    onSentuh = { viewModel.sentuh(FieldDaftar.EMAIL) },
+                    enabled = aktif,
+                    keyboardType = KeyboardType.Email,
+                )
 
-            FieldTeks(
-                nilai = state.noHp,
-                onNilaiChange = viewModel::onNoHpChange,
-                label = "No. HP",
-                ikon = Icons.Outlined.Phone,
-                error = state.errorUntuk(FieldDaftar.NO_HP),
-                onSentuh = { viewModel.sentuh(FieldDaftar.NO_HP) },
-                enabled = aktif,
-                keyboardType = KeyboardType.Phone,
-                placeholder = "08xxxxxxxxxx",
-            )
+                FieldTeks(
+                    nilai = state.noHp,
+                    onNilaiChange = viewModel::onNoHpChange,
+                    label = "No. HP",
+                    ikon = Icons.Outlined.Phone,
+                    error = state.errorUntuk(FieldDaftar.NO_HP),
+                    onSentuh = { viewModel.sentuh(FieldDaftar.NO_HP) },
+                    enabled = aktif,
+                    keyboardType = KeyboardType.Phone,
+                    placeholder = "08xxxxxxxxxx",
+                )
 
-            FieldTeks(
-                nilai = state.password,
-                onNilaiChange = viewModel::onPasswordChange,
-                label = "Password",
-                ikon = Icons.Outlined.Lock,
-                error = state.errorUntuk(FieldDaftar.PASSWORD),
-                onSentuh = { viewModel.sentuh(FieldDaftar.PASSWORD) },
-                enabled = aktif,
-                keyboardType = KeyboardType.Password,
-                visualTransformation = transformasiPassword,
-                trailingIcon = {
-                    // Tidak ikut urutan fokus keyboard, agar "Next" langsung ke Konfirmasi password.
-                    IconButton(
-                        onClick = viewModel::togglePasswordTerlihat,
-                        modifier = Modifier.focusProperties { canFocus = false },
-                    ) {
-                        Icon(
-                            imageVector = if (state.passwordTerlihat) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                            contentDescription = if (state.passwordTerlihat) "Sembunyikan password" else "Tampilkan password",
-                        )
-                    }
-                },
-                pendukung = "Minimal 8 karakter, berisi huruf dan angka",
-            )
-            if (state.password.isNotEmpty()) {
-                IndikatorKekuatan(state.kekuatan)
+                FieldTeks(
+                    nilai = state.password,
+                    onNilaiChange = viewModel::onPasswordChange,
+                    label = "Password",
+                    ikon = Icons.Outlined.Lock,
+                    error = state.errorUntuk(FieldDaftar.PASSWORD),
+                    onSentuh = { viewModel.sentuh(FieldDaftar.PASSWORD) },
+                    enabled = aktif,
+                    keyboardType = KeyboardType.Password,
+                    visualTransformation = transformasiPassword,
+                    trailingIcon = {
+                        // Tidak ikut urutan fokus keyboard, agar "Next" langsung ke Konfirmasi password.
+                        IconButton(
+                            onClick = viewModel::togglePasswordTerlihat,
+                            modifier = Modifier.focusProperties { canFocus = false },
+                        ) {
+                            Icon(
+                                imageVector = if (state.passwordTerlihat) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                contentDescription = if (state.passwordTerlihat) "Sembunyikan password" else "Tampilkan password",
+                            )
+                        }
+                    },
+                    pendukung = "Minimal 8 karakter, berisi huruf dan angka",
+                )
+                if (state.password.isNotEmpty()) {
+                    IndikatorKekuatan(state.kekuatan)
+                }
+
+                FieldTeks(
+                    nilai = state.konfirmasi,
+                    onNilaiChange = viewModel::onKonfirmasiChange,
+                    label = "Konfirmasi password",
+                    ikon = Icons.Outlined.LockReset,
+                    error = state.errorUntuk(FieldDaftar.KONFIRMASI),
+                    onSentuh = { viewModel.sentuh(FieldDaftar.KONFIRMASI) },
+                    enabled = aktif,
+                    keyboardType = KeyboardType.Password,
+                    visualTransformation = transformasiPassword,
+                    imeAction = ImeAction.Done,
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                )
             }
-
-            FieldTeks(
-                nilai = state.konfirmasi,
-                onNilaiChange = viewModel::onKonfirmasiChange,
-                label = "Konfirmasi password",
-                ikon = Icons.Outlined.LockReset,
-                error = state.errorUntuk(FieldDaftar.KONFIRMASI),
-                onSentuh = { viewModel.sentuh(FieldDaftar.KONFIRMASI) },
-                enabled = aktif,
-                keyboardType = KeyboardType.Password,
-                visualTransformation = transformasiPassword,
-                imeAction = ImeAction.Done,
-                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-            )
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,

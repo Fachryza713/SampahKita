@@ -160,7 +160,10 @@ private fun StatusTengah(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(96.dp)
+                .size(120.dp)
+                .clip(CircleShape)
+                .background(warnaLatarIkon.copy(alpha = 0.4f))
+                .padding(12.dp)
                 .clip(CircleShape)
                 .background(warnaLatarIkon),
         ) {

@@ -21,8 +21,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -36,13 +34,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sampahkita.app.ui.components.Kartu
+import com.sampahkita.app.ui.components.KartuFormulir
 import com.sampahkita.app.ui.register.FieldTeks
+import com.sampahkita.app.ui.theme.latarHalaman
+import com.sampahkita.app.ui.theme.warnaBarAtas
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,8 +62,11 @@ fun LupaPasswordScreen(
     }
 
     Scaffold(
+        modifier = Modifier.latarHalaman(),
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = warnaBarAtas(),
                 title = { Text("Lupa Password") },
                 navigationIcon = {
                     IconButton(onClick = onKembali) {
@@ -87,26 +93,25 @@ fun LupaPasswordScreen(
                 modifier = Modifier.padding(bottom = 8.dp),
             )
 
-            FieldTeks(
-                nilai = state.identifier,
-                onNilaiChange = viewModel::onIdentifierChange,
-                label = "Email atau username",
-                ikon = Icons.Outlined.Person,
-                error = state.errorTampil() ?: state.error,
-                onSentuh = viewModel::sentuh,
-                enabled = !state.isLoading,
-                keyboardType = KeyboardType.Email,
-                imeAction = ImeAction.Send,
-                keyboardActions = KeyboardActions(onSend = { kirim() }),
-            )
+            KartuFormulir {
+                FieldTeks(
+                    nilai = state.identifier,
+                    onNilaiChange = viewModel::onIdentifierChange,
+                    label = "Email atau username",
+                    ikon = Icons.Outlined.Person,
+                    error = state.errorTampil() ?: state.error,
+                    onSentuh = viewModel::sentuh,
+                    enabled = !state.isLoading,
+                    keyboardType = KeyboardType.Email,
+                    imeAction = ImeAction.Send,
+                    keyboardActions = KeyboardActions(onSend = { kirim() }),
+                )
+            }
 
             if (state.terkirim) {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
+                Kartu(
+                    warna = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(16.dp)) {
                         Icon(Icons.Outlined.MarkEmailRead, contentDescription = null)

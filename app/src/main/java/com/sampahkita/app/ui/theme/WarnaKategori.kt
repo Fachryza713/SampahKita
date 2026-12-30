@@ -8,7 +8,8 @@ import androidx.compose.ui.graphics.Color
 
 /*
  * Warna grafik per jenis sampah, menurut ID kategori (bukan urutan atau peringkat). Kontras dan
- * keamanannya untuk buta warna sudah dicek pada surfaceContainerLow; jangan diubah satu per satu.
+ * keamanannya untuk buta warna sudah dicek pada surfaceContainerLow, dan kontrasnya juga pada
+ * Kedalaman.kartu (minimal 3:1); jangan diubah satu per satu.
  */
 
 val WarnaKategoriTerang: Map<String, Color> = mapOf(

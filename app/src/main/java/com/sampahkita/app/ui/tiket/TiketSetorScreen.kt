@@ -41,21 +41,19 @@ import androidx.compose.material.icons.outlined.TimerOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -76,6 +74,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontFamily
@@ -97,12 +96,18 @@ import com.sampahkita.app.ui.common.formatTanggal
 import com.sampahkita.app.ui.common.formatTotal
 import com.sampahkita.app.ui.common.kategoriIcon
 import com.sampahkita.app.ui.components.EmptyState
+import com.sampahkita.app.ui.components.Kartu
+import com.sampahkita.app.ui.components.KartuUtama
 import com.sampahkita.app.ui.components.KontenUiState
 import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.ModifierTombolStepper
 import com.sampahkita.app.ui.components.SkeletonBox
 import com.sampahkita.app.ui.components.SkeletonKartu
 import com.sampahkita.app.ui.components.ringkasanBank
+import com.sampahkita.app.ui.theme.LocalKedalaman
+import com.sampahkita.app.ui.theme.latarHalaman
+import com.sampahkita.app.ui.theme.warnaBarAtas
+import com.sampahkita.app.ui.theme.warnaKategori
 import com.sampahkita.app.util.buatIsiQr
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
@@ -143,8 +148,10 @@ fun TiketSetorScreen(
     }
 
     Scaffold(
+        modifier = Modifier.latarHalaman(),
+        containerColor = Color.Transparent,
         topBar = {
-            TopAppBar(title = { Text(judul) })
+            TopAppBar(title = { Text(judul) }, colors = warnaBarAtas())
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
@@ -246,13 +253,17 @@ private fun FormTiket(
                             modifier = Modifier.size(18.dp),
                         )
                     },
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = LocalKedalaman.current.kartu,
+                        iconColor = warnaKategori(k.id),
+                    ),
                 )
             }
         }
 
         if (state.dipilih.isNotEmpty()) {
             JudulBagian("Perkiraan jumlah")
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+            Kartu {
                 Column(Modifier.padding(vertical = 4.dp)) {
                     state.kategori.filter { it.id in state.dipilih }.forEach { k ->
                         val berat = state.dipilih.getValue(k.id)
@@ -295,12 +306,7 @@ private fun FormTiket(
 
         Spacer(Modifier.height(16.dp))
         // Ringkasan estimasi
-        Card(
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            ),
-        ) {
+        KartuUtama {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 Text("Ringkasan", style = MaterialTheme.typography.labelLarge)
                 Text(
@@ -353,7 +359,7 @@ private fun PilihBankDropdown(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        OutlinedCard(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+        Kartu(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Storefront, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(12.dp))
@@ -449,9 +455,8 @@ private fun KartuDropOffPass(
     ) {
         if (menunggu) LabelLangkah("Langkah 2 dari 2 · Tiket siap dipindai")
 
-        Card(
+        Kartu(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         ) {
             Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -721,9 +726,8 @@ private fun SetoranDikonfirmasi(tiket: TiketSetor, onKembaliKeBeranda: () -> Uni
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(24.dp))
-        Card(
+        Kartu(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         ) {
             Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(

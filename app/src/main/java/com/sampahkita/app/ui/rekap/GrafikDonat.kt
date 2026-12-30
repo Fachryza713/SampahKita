@@ -20,8 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.WaterDrop
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -58,6 +56,7 @@ import com.sampahkita.app.domain.RekapSetoran
 import com.sampahkita.app.ui.common.formatJumlah
 import com.sampahkita.app.ui.common.formatPersen
 import com.sampahkita.app.ui.common.formatRupiah
+import com.sampahkita.app.ui.components.Kartu
 import com.sampahkita.app.ui.theme.warnaKategori
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -362,8 +361,7 @@ fun GrafikRekap(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val bagian = bagianDonat(rekap, kategori)
         if (bagian.isNotEmpty()) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            Kartu(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 DonatDenganLegenda(bagian, rekap.totalKg, kunci, Modifier.padding(16.dp))
@@ -376,8 +374,7 @@ fun GrafikRekap(
 /** Kategori bersatuan liter tidak masuk donat karena tidak bisa dijumlahkan dengan kg. */
 @Composable
 private fun KartuMinyak(minyak: RekapKategori, nama: String) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    Kartu(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(

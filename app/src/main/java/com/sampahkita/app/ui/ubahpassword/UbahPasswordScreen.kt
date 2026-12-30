@@ -56,8 +56,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.R
+import com.sampahkita.app.ui.components.KartuFormulir
 import com.sampahkita.app.ui.register.FieldTeks
 import com.sampahkita.app.ui.register.IndikatorKekuatan
+import com.sampahkita.app.ui.theme.latarHalaman
+import com.sampahkita.app.ui.theme.warnaBarAtas
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -126,8 +129,11 @@ fun UbahPasswordScreen(
     }
 
     Scaffold(
+        modifier = Modifier.latarHalaman(),
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = warnaBarAtas(),
                 title = { Text("Ubah Password") },
                 navigationIcon = {
                     IconButton(onClick = onKembali) {
@@ -158,34 +164,36 @@ fun UbahPasswordScreen(
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
 
-                FieldPasswordDenganMata(
-                    field = FieldPassword.LAMA,
-                    nilai = state.passwordLama,
-                    onNilaiChange = viewModel::onPasswordLamaChange,
-                    label = "Password lama",
-                    ikon = Icons.Outlined.Key,
-                )
+                KartuFormulir {
+                    FieldPasswordDenganMata(
+                        field = FieldPassword.LAMA,
+                        nilai = state.passwordLama,
+                        onNilaiChange = viewModel::onPasswordLamaChange,
+                        label = "Password lama",
+                        ikon = Icons.Outlined.Key,
+                    )
 
-                FieldPasswordDenganMata(
-                    field = FieldPassword.BARU,
-                    nilai = state.passwordBaru,
-                    onNilaiChange = viewModel::onPasswordBaruChange,
-                    label = "Password baru",
-                    ikon = Icons.Outlined.Lock,
-                    pendukung = "Minimal 8 karakter, berisi huruf dan angka",
-                )
-                if (state.passwordBaru.isNotEmpty()) {
-                    IndikatorKekuatan(state.kekuatan)
+                    FieldPasswordDenganMata(
+                        field = FieldPassword.BARU,
+                        nilai = state.passwordBaru,
+                        onNilaiChange = viewModel::onPasswordBaruChange,
+                        label = "Password baru",
+                        ikon = Icons.Outlined.Lock,
+                        pendukung = "Minimal 8 karakter, berisi huruf dan angka",
+                    )
+                    if (state.passwordBaru.isNotEmpty()) {
+                        IndikatorKekuatan(state.kekuatan)
+                    }
+
+                    FieldPasswordDenganMata(
+                        field = FieldPassword.KONFIRMASI,
+                        nilai = state.konfirmasi,
+                        onNilaiChange = viewModel::onKonfirmasiChange,
+                        label = "Konfirmasi password baru",
+                        ikon = Icons.Outlined.LockReset,
+                        imeAction = ImeAction.Done,
+                    )
                 }
-
-                FieldPasswordDenganMata(
-                    field = FieldPassword.KONFIRMASI,
-                    nilai = state.konfirmasi,
-                    onNilaiChange = viewModel::onKonfirmasiChange,
-                    label = "Konfirmasi password baru",
-                    ikon = Icons.Outlined.LockReset,
-                    imeAction = ImeAction.Done,
-                )
 
                 Spacer(Modifier.height(8.dp))
                 Button(

@@ -84,7 +84,8 @@ val DarkColorScheme = darkColorScheme(
 )
 
 private val SampahKitaShapes = Shapes(
-    medium = RoundedCornerShape(16.dp), // dipakai Card
+    medium = RoundedCornerShape(16.dp), // dipakai Kartu
+    large = RoundedCornerShape(24.dp), // dipakai KartuUtama
 )
 
 /** true jika mode gelap harus dipakai untuk [ThemeMode] ini. */
@@ -102,8 +103,11 @@ fun SampahKitaTheme(
 ) {
     val target = if (darkTheme) DarkColorScheme else LightColorScheme
     CompositionLocalProvider(
-        LocalWarnaKategori provides if (darkTheme) WarnaKategoriGelap else WarnaKategoriTerang,
+        // Kunci kedua peta sama, jadi tiap warna beranimasi ke pasangannya.
+        LocalWarnaKategori provides (if (darkTheme) WarnaKategoriGelap else WarnaKategoriTerang)
+            .mapValues { it.value.animated() },
         LocalCokelatKardus provides if (darkTheme) CokelatKardusGelap else CokelatKardusTerang,
+        LocalKedalaman provides animateKedalaman(if (darkTheme) KedalamanGelap else KedalamanTerang),
     ) {
         MaterialTheme(
             colorScheme = animateColorScheme(target),
@@ -119,6 +123,15 @@ private const val DURASI_TRANSISI_MS = 400
 @Composable
 private fun Color.animated(): Color =
     animateColorAsState(this, tween(DURASI_TRANSISI_MS), label = "warnaTema").value
+
+@Composable
+private fun animateKedalaman(target: Kedalaman): Kedalaman = target.copy(
+    kartu = target.kartu.animated(),
+    garisKartu = target.garisKartu.animated(),
+    gradasiUtama = target.gradasiUtama.map { it.animated() },
+    latarKiri = target.latarKiri.animated(),
+    latarKanan = target.latarKanan.animated(),
+)
 
 /** Transisi halus antar skema warna saat tema berganti. */
 @Composable

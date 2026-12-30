@@ -26,8 +26,6 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -51,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -70,10 +69,13 @@ import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTotal
 import com.sampahkita.app.ui.components.AvatarProfil
 import com.sampahkita.app.ui.components.ErrorState
+import com.sampahkita.app.ui.components.Kartu
 import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.PesanButuhKoneksi
 import com.sampahkita.app.ui.components.SkeletonBaris
 import com.sampahkita.app.ui.components.SkeletonKartu
+import com.sampahkita.app.ui.theme.latarHalaman
+import com.sampahkita.app.ui.theme.warnaBarAtas
 import kotlin.math.roundToLong
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -94,7 +96,9 @@ fun ScanScreen(viewModel: ScanViewModel = viewModel(factory = ScanViewModel.Fact
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Scan & Timbang") }) },
+        modifier = Modifier.latarHalaman(),
+        containerColor = Color.Transparent,
+        topBar = { TopAppBar(title = { Text("Scan & Timbang") }, colors = warnaBarAtas()) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
         Column(
@@ -230,7 +234,7 @@ private fun FormTimbangan(
     onBeratChange: (String, String) -> Unit,
     onKonfirmasi: () -> Unit,
 ) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+    Kartu {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AvatarProfil(
@@ -368,9 +372,8 @@ private fun LayarSukses(hasil: HasilScan.Sukses, onBerikutnya: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(24.dp))
-        Card(
+        Kartu(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 BarisRingkas("Nasabah", hasil.namaNasabah)

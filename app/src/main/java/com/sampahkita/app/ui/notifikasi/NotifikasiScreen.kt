@@ -1,7 +1,6 @@
 package com.sampahkita.app.ui.notifikasi
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +27,6 @@ import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Recycling
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +51,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -65,12 +65,17 @@ import com.sampahkita.app.data.model.Notifikasi
 import com.sampahkita.app.data.model.TipeNotifikasi
 import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.components.EmptyState
+import com.sampahkita.app.ui.components.IkonWadah
+import com.sampahkita.app.ui.components.Kartu
 import com.sampahkita.app.ui.components.KontenUiState
 import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.MuatLagiSaatDekatAkhir
 import com.sampahkita.app.ui.components.SkeletonBaris
 import com.sampahkita.app.ui.components.SkeletonTeks
 import com.sampahkita.app.ui.components.TIPE_MUAT_LAGI
+import com.sampahkita.app.ui.theme.LocalKedalaman
+import com.sampahkita.app.ui.theme.latarHalaman
+import com.sampahkita.app.ui.theme.warnaBarAtas
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -112,8 +117,11 @@ fun NotifikasiScreen(
     }
 
     Scaffold(
+        modifier = Modifier.latarHalaman(),
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = warnaBarAtas(),
                 title = { Text("Notifikasi") },
                 navigationIcon = {
                     IconButton(onClick = onKembali) {
@@ -190,7 +198,9 @@ private fun DaftarNotifikasi(
             items(kelompok.notifikasi, key = { it.id }, contentType = { "notifikasi" }) { n ->
                 ItemGeserHapus(
                     onHapus = { onHapus(n) },
-                    modifier = Modifier.animateItem(),
+                    modifier = Modifier
+                        .animateItem()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
                 ) {
                     ItemNotifikasi(
                         n = n,
@@ -230,10 +240,13 @@ private fun ItemGeserHapus(
         enableDismissFromStartToEnd = false,
         onDismiss = onDismiss,
         backgroundContent = {
+            // Hanya saat digeser: sudut kartu membulat, jadi latar merah akan mengintip di tepinya.
+            if (state.dismissDirection == SwipeToDismissBoxValue.Settled) return@SwipeToDismissBox
             Box(
                 contentAlignment = Alignment.CenterEnd,
                 modifier = Modifier
                     .fillMaxSize()
+                    .clip(MaterialTheme.shapes.medium)
                     .background(MaterialTheme.colorScheme.errorContainer)
                     .padding(horizontal = 24.dp),
             ) {
@@ -253,34 +266,11 @@ private fun ItemGeserHapus(
 private fun ItemNotifikasi(n: Notifikasi, waktu: String, onClick: () -> Unit) {
     val warna = MaterialTheme.colorScheme
     // Latar penuh (tidak transparan) agar latar merah "hapus" tidak tembus.
-    val latar = if (n.dibaca) warna.surface else warna.primaryContainer.copy(alpha = 0.4f)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(warna.surface)
-            .background(latar),
-    ) {
-        Row(
-            verticalAlignment = Alignment.Top,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(warna.secondaryContainer),
-            ) {
-                Icon(
-                    ikonTipe(n.tipe),
-                    contentDescription = null,
-                    tint = warna.onSecondaryContainer,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
+    val kartu = LocalKedalaman.current.kartu
+    val latar = if (n.dibaca) kartu else warna.primaryContainer.copy(alpha = 0.4f).compositeOver(kartu)
+    Kartu(onClick = onClick, warna = latar, modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(12.dp)) {
+            IkonWadah(ikonTipe(n.tipe), latar = warna.secondaryContainer, warna = warna.onSecondaryContainer)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
@@ -317,7 +307,6 @@ private fun ItemNotifikasi(n: Notifikasi, waktu: String, onClick: () -> Unit) {
                 )
             }
         }
-        HorizontalDivider(color = warna.outlineVariant)
     }
 }
 

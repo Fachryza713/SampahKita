@@ -51,9 +51,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.R
 import com.sampahkita.app.data.model.User
+import com.sampahkita.app.ui.components.KartuFormulir
 import com.sampahkita.app.ui.register.FieldDaftar
 import com.sampahkita.app.ui.register.FieldTeks
 import com.sampahkita.app.ui.register.FieldUsername
+import com.sampahkita.app.ui.theme.latarHalaman
+import com.sampahkita.app.ui.theme.warnaBarAtas
 
 /**
  * Akun Google baru: isi nama, username, dan No. HP sebelum masuk penuh. Tidak ada password
@@ -82,7 +85,9 @@ fun LengkapiProfilScreen(
     BackHandler { viewModel.mintaBatal() }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Lengkapi Profil") }) },
+        modifier = Modifier.latarHalaman(),
+        containerColor = Color.Transparent,
+        topBar = { TopAppBar(title = { Text("Lengkapi Profil") }, colors = warnaBarAtas()) },
         contentWindowInsets = WindowInsets.safeDrawing,
     ) { innerPadding ->
         Column(
@@ -101,59 +106,61 @@ fun LengkapiProfilScreen(
                 modifier = Modifier.padding(bottom = 8.dp),
             )
 
-            OutlinedTextField(
-                value = state.email,
-                onValueChange = {},
-                readOnly = true,
-                label = { Text("Email Google") },
-                leadingIcon = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_google),
-                        contentDescription = null,
-                        tint = Color.Unspecified, // logo merek tetap berwarna asli
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
-                supportingText = { Text("Dari akun Google, tidak bisa diubah") },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    // Hanya tampilan: lewati saat berpindah field dengan keyboard.
-                    .focusProperties { canFocus = false },
-            )
+            KartuFormulir {
+                OutlinedTextField(
+                    value = state.email,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Email Google") },
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_google),
+                            contentDescription = null,
+                            tint = Color.Unspecified, // logo merek tetap berwarna asli
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
+                    supportingText = { Text("Dari akun Google, tidak bisa diubah") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        // Hanya tampilan: lewati saat berpindah field dengan keyboard.
+                        .focusProperties { canFocus = false },
+                )
 
-            FieldTeks(
-                nilai = state.nama,
-                onNilaiChange = viewModel::onNamaChange,
-                label = "Nama lengkap",
-                ikon = Icons.Outlined.Badge,
-                error = state.errorUntuk(FieldDaftar.NAMA),
-                onSentuh = { viewModel.sentuh(FieldDaftar.NAMA) },
-                enabled = aktif,
-            )
+                FieldTeks(
+                    nilai = state.nama,
+                    onNilaiChange = viewModel::onNamaChange,
+                    label = "Nama lengkap",
+                    ikon = Icons.Outlined.Badge,
+                    error = state.errorUntuk(FieldDaftar.NAMA),
+                    onSentuh = { viewModel.sentuh(FieldDaftar.NAMA) },
+                    enabled = aktif,
+                )
 
-            FieldUsername(
-                nilai = state.username,
-                status = state.statusUsername,
-                errorValidasi = state.errorUntuk(FieldDaftar.USERNAME),
-                onNilaiChange = viewModel::onUsernameChange,
-                onSentuh = { viewModel.sentuh(FieldDaftar.USERNAME) },
-                enabled = aktif,
-            )
+                FieldUsername(
+                    nilai = state.username,
+                    status = state.statusUsername,
+                    errorValidasi = state.errorUntuk(FieldDaftar.USERNAME),
+                    onNilaiChange = viewModel::onUsernameChange,
+                    onSentuh = { viewModel.sentuh(FieldDaftar.USERNAME) },
+                    enabled = aktif,
+                )
 
-            FieldTeks(
-                nilai = state.noHp,
-                onNilaiChange = viewModel::onNoHpChange,
-                label = "No. HP",
-                ikon = Icons.Outlined.Phone,
-                error = state.errorUntuk(FieldDaftar.NO_HP),
-                onSentuh = { viewModel.sentuh(FieldDaftar.NO_HP) },
-                enabled = aktif,
-                keyboardType = KeyboardType.Phone,
-                imeAction = ImeAction.Done,
-                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                placeholder = "08xxxxxxxxxx",
-            )
+                FieldTeks(
+                    nilai = state.noHp,
+                    onNilaiChange = viewModel::onNoHpChange,
+                    label = "No. HP",
+                    ikon = Icons.Outlined.Phone,
+                    error = state.errorUntuk(FieldDaftar.NO_HP),
+                    onSentuh = { viewModel.sentuh(FieldDaftar.NO_HP) },
+                    enabled = aktif,
+                    keyboardType = KeyboardType.Phone,
+                    imeAction = ImeAction.Done,
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    placeholder = "08xxxxxxxxxx",
+                )
+            }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,

@@ -14,7 +14,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.domain.statusOperasional
+import com.sampahkita.app.ui.components.Kartu
 import com.sampahkita.app.ui.components.ringkasanBank
 import java.time.ZonedDateTime
 
@@ -41,7 +41,7 @@ fun PilihBankDropdown(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier) {
-        OutlinedCard(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+        Kartu(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Storefront, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(12.dp))

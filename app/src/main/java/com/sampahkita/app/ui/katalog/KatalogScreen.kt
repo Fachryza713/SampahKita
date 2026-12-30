@@ -1,8 +1,6 @@
 package com.sampahkita.app.ui.katalog
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,7 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -28,8 +25,6 @@ import androidx.compose.material.icons.outlined.QrCode
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
@@ -48,7 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -64,14 +59,17 @@ import com.sampahkita.app.ui.common.formatAngkaJumlah
 import com.sampahkita.app.ui.common.formatHargaSatuan
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggalPanjang
-import com.sampahkita.app.ui.common.kategoriIcon
 import com.sampahkita.app.ui.components.EmptyState
+import com.sampahkita.app.ui.components.IkonKategori
+import com.sampahkita.app.ui.components.Kartu
 import com.sampahkita.app.ui.components.KontenUiState
 import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.ModifierTombolStepper
 import com.sampahkita.app.ui.components.SkeletonBaris
 import com.sampahkita.app.ui.components.SkeletonKartu
 import com.sampahkita.app.ui.components.SkeletonTeks
+import com.sampahkita.app.ui.theme.latarHalaman
+import com.sampahkita.app.ui.theme.warnaBarAtas
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,8 +85,11 @@ fun KatalogScreen(
     val adaIsian by remember { derivedStateOf { uiState.dataOrNull()?.itemTerisi?.isNotEmpty() == true } }
 
     Scaffold(
+        modifier = Modifier.latarHalaman(),
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = warnaBarAtas(),
                 title = { Text("Katalog Harga") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -172,28 +173,10 @@ fun KatalogScreen(
 }
 
 @Composable
-private fun KategoriIkon(kategori: KategoriSampah, ukuran: Int = 40) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(ukuran.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primaryContainer),
-    ) {
-        Icon(
-            imageVector = kategoriIcon(kategori.ikon),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.size((ukuran * 0.55f).dp),
-        )
-    }
-}
-
-@Composable
 private fun KategoriHargaItem(kategori: KategoriSampah) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+    Kartu {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            KategoriIkon(kategori)
+            IkonKategori(kategori.id, kategori.ikon)
             Spacer(Modifier.width(12.dp))
             Text(
                 text = kategori.nama,
@@ -222,9 +205,9 @@ private fun SimulasiCard(
     onReset: () -> Unit,
     onBuatTiket: () -> Unit,
 ) {
-    Card(
+    Kartu(
         modifier = Modifier.padding(top = 8.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        warna = MaterialTheme.colorScheme.secondaryContainer,
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -334,7 +317,7 @@ private fun BeratRow(
 ) {
     Column(Modifier.padding(vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            KategoriIkon(kategori, ukuran = 32)
+            IkonKategori(kategori.id, kategori.ikon, ukuran = 32.dp)
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text(

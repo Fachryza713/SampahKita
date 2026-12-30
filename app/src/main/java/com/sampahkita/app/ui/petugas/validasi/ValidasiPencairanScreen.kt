@@ -21,8 +21,6 @@ import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,6 +48,7 @@ import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
 import com.sampahkita.app.ui.components.EmptyState
+import com.sampahkita.app.ui.components.Kartu
 import com.sampahkita.app.ui.components.KontenUiState
 import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.MuatLagiSaatDekatAkhir
@@ -57,6 +57,8 @@ import com.sampahkita.app.ui.components.SkeletonKartu
 import com.sampahkita.app.ui.components.SkeletonTeks
 import com.sampahkita.app.ui.components.TIPE_MUAT_LAGI
 import com.sampahkita.app.ui.petugas.PengajuanItem
+import com.sampahkita.app.ui.theme.latarHalaman
+import com.sampahkita.app.ui.theme.warnaBarAtas
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,7 +69,9 @@ fun ValidasiPencairanScreen(viewModel: ValidasiPencairanViewModel = viewModel(fa
     LaunchedEffect(Unit) { viewModel.pesan.collect { snackbarHostState.showSnackbar(it) } }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Validasi Pencairan") }) },
+        modifier = Modifier.latarHalaman(),
+        containerColor = Color.Transparent,
+        topBar = { TopAppBar(title = { Text("Validasi Pencairan") }, colors = warnaBarAtas()) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
         KontenUiState(
@@ -165,7 +169,7 @@ private fun PengajuanCard(
     onSetujui: () -> Unit,
     onTolak: () -> Unit,
 ) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+    Kartu {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

@@ -1,6 +1,5 @@
 package com.sampahkita.app.ui.petugas.katalog
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,8 +25,6 @@ import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -50,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -62,12 +59,16 @@ import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatHargaSatuan
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggalPanjang
-import com.sampahkita.app.ui.common.kategoriIcon
 import com.sampahkita.app.ui.components.EmptyState
+import com.sampahkita.app.ui.components.IkonKategori
+import com.sampahkita.app.ui.components.Kartu
 import com.sampahkita.app.ui.components.KontenUiState
 import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.SkeletonBaris
 import com.sampahkita.app.ui.components.SkeletonTeks
+import com.sampahkita.app.ui.theme.LocalKedalaman
+import com.sampahkita.app.ui.theme.latarHalaman
+import com.sampahkita.app.ui.theme.warnaBarAtas
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,7 +85,9 @@ fun KelolaKatalogScreen(viewModel: KelolaKatalogViewModel = viewModel(factory = 
     LaunchedEffect(Unit) { viewModel.pesan.collect { snackbarHostState.showSnackbar(it) } }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Kelola Katalog") }) },
+        modifier = Modifier.latarHalaman(),
+        containerColor = Color.Transparent,
+        topBar = { TopAppBar(title = { Text("Kelola Katalog") }, colors = warnaBarAtas()) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             Box(Modifier.padding(16.dp)) {
@@ -201,11 +204,8 @@ fun KelolaKatalogScreen(viewModel: KelolaKatalogViewModel = viewModel(factory = 
 /** Saklar "Tutup hari ini" untuk unit petugas; langsung tersimpan tanpa tombol Simpan. */
 @Composable
 private fun KartuTutupHariIni(tutup: Boolean, enabled: Boolean, onUbah: (Boolean) -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = if (tutup) MaterialTheme.colorScheme.errorContainer
-            else MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+    Kartu(
+        warna = if (tutup) MaterialTheme.colorScheme.errorContainer else LocalKedalaman.current.kartu,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -241,28 +241,12 @@ private fun KartuTutupHariIni(tutup: Boolean, enabled: Boolean, onUbah: (Boolean
 
 @Composable
 private fun HargaItem(kategori: KategoriSampah, hargaBaru: Long?, onEdit: () -> Unit) {
-    Card(
+    Kartu(
         onClick = onEdit,
-        colors = CardDefaults.cardColors(
-            containerColor = if (hargaBaru != null) MaterialTheme.colorScheme.tertiaryContainer
-            else MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        warna = if (hargaBaru != null) MaterialTheme.colorScheme.tertiaryContainer else LocalKedalaman.current.kartu,
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-            ) {
-                Icon(
-                    kategoriIcon(kategori.ikon),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
+            IkonKategori(kategori.id, kategori.ikon)
             Spacer(Modifier.width(12.dp))
             Text(
                 text = kategori.nama,

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -13,8 +12,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Recycling
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,6 +24,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -38,8 +36,11 @@ import com.sampahkita.app.ui.common.UiState
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.components.EmptyState
 import com.sampahkita.app.ui.components.ErrorState
+import com.sampahkita.app.ui.components.KartuUtama
 import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.SkeletonKartu
+import com.sampahkita.app.ui.theme.latarHalaman
+import com.sampahkita.app.ui.theme.warnaBarAtas
 
 /** Nasabah: rekap setoran sendiri di semua Bank Sampah. */
 @Composable
@@ -72,8 +73,11 @@ fun KerangkaRekap(
     konten: LazyListScope.(IsiRekap) -> Unit,
 ) {
     Scaffold(
+        modifier = Modifier.latarHalaman(),
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = warnaBarAtas(),
                 title = { Text(judul) },
                 navigationIcon = {
                     IconButton(onClick = onKembali) {
@@ -113,13 +117,7 @@ fun KerangkaRekap(
 /** Angka utama periode ini: dua angka per baris agar nominal besar tetap muat. */
 @Composable
 fun RingkasanRekap(vararg angka: Pair<String, String>, modifier: Modifier = Modifier) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ),
-        modifier = modifier.fillMaxWidth(),
-    ) {
+    KartuUtama(modifier) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             angka.toList().chunked(2).forEach { baris ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

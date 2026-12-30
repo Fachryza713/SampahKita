@@ -15,8 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -46,6 +44,7 @@ import com.sampahkita.app.navigation.Screen
 import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTotal
+import com.sampahkita.app.ui.components.Kartu
 import com.sampahkita.app.ui.rekap.DonatKecil
 import com.sampahkita.app.ui.rekap.GrafikRekap
 import com.sampahkita.app.ui.rekap.IkonTetes
@@ -108,9 +107,8 @@ fun RekapPetugasScreen(
 @Composable
 private fun BarisNasabah(nasabah: RekapNasabah, kategori: List<KategoriSampah>, onClick: () -> Unit) {
     val rekap = nasabah.rekap
-    Card(
+    Kartu(
         onClick = onClick,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(

@@ -1,9 +1,9 @@
 package com.sampahkita.app.ui.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -36,10 +35,11 @@ import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -54,7 +54,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,9 +77,13 @@ import com.sampahkita.app.ui.common.formatJarak
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
 import com.sampahkita.app.ui.common.formatTotal
-import com.sampahkita.app.ui.common.kategoriIcon
 import com.sampahkita.app.ui.components.AvatarProfil
 import com.sampahkita.app.ui.components.BadgeStatusBank
+import com.sampahkita.app.ui.components.IkonKategori
+import com.sampahkita.app.ui.components.IkonWadah
+import com.sampahkita.app.ui.components.Kartu
+import com.sampahkita.app.ui.components.KartuKosong
+import com.sampahkita.app.ui.components.KartuUtama
 import com.sampahkita.app.ui.components.KontenUiState
 import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.SkeletonBaris
@@ -85,6 +91,8 @@ import com.sampahkita.app.ui.components.SkeletonBox
 import com.sampahkita.app.ui.components.SkeletonKartu
 import com.sampahkita.app.ui.notifikasi.LoncengNotifikasi
 import com.sampahkita.app.ui.theme.ThemeToggleButton
+import com.sampahkita.app.ui.theme.latarHalaman
+import com.sampahkita.app.ui.theme.warnaBarAtas
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -110,8 +118,11 @@ fun HomeScreen(
     }
 
     Scaffold(
+        modifier = Modifier.latarHalaman(),
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = warnaBarAtas(),
                 navigationIcon = {
                     avatar?.let { (uid, nama, fotoVersi) ->
                         AvatarProfil(
@@ -202,7 +213,8 @@ private fun HomeContent(
         item(contentType = "hargaHariIni") {
             SectionHeader(judul = "Harga Hari Ini", onLihatSemua = { onNavigate(Screen.Katalog) })
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
+                // Ruang bawah untuk bayangan kartu.
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(state.kategori, key = { it.id }) { KategoriCard(it) }
@@ -219,21 +231,27 @@ private fun HomeContent(
                 )
             }
         }
-        item(contentType = "judul") {
+        item(contentType = "aktivitas") {
             SectionHeader(judul = "Aktivitas Terakhir", onLihatSemua = { onNavigate(Screen.Tabungan) })
-        }
-        if (state.transaksiTerakhir.isEmpty()) {
-            item(contentType = "kosong") {
-                Text(
-                    text = "Belum ada aktivitas.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            if (state.transaksiTerakhir.isEmpty()) {
+                KartuKosong(
+                    ikon = Icons.AutoMirrored.Outlined.ReceiptLong,
+                    teks = "Belum ada aktivitas. Setoran pertamamu akan muncul di sini.",
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
-            }
-        } else {
-            items(state.transaksiTerakhir, key = { it.id }, contentType = { "transaksi" }) { transaksi ->
-                TransaksiItem(transaksi, modifier = Modifier.padding(horizontal = 16.dp))
+            } else {
+                // Satu kartu untuk semua: hanya beberapa baris, jadi tidak perlu item terpisah.
+                Kartu(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    state.transaksiTerakhir.forEachIndexed { i, transaksi ->
+                        if (i > 0) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 64.dp, end = 12.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                            )
+                        }
+                        TransaksiItem(transaksi)
+                    }
+                }
             }
         }
     }
@@ -250,13 +268,7 @@ private fun SaldoCard(
     onRiwayat: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ),
-    ) {
+    KartuUtama(modifier) {
         Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.AccountBalanceWallet, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -277,8 +289,7 @@ private fun SaldoCard(
             Spacer(Modifier.height(8.dp))
             Text(
                 text = formatRupiah(saldo),
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.displaySmall,
             )
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -294,14 +305,18 @@ private fun SaldoCard(
                 Button(
                     onClick = onCairkan,
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                    // Kuning = warna khas saldo, dan paling menonjol di atas gradasi hijau.
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.tertiary,
+                        contentColor = MaterialTheme.colorScheme.onTertiary,
+                    ),
                     modifier = Modifier.weight(1f),
-                ) { Text("Cairkan") }
+                ) { Text("Cairkan", fontWeight = FontWeight.Bold) }
                 OutlinedButton(
                     onClick = onRiwayat,
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalContentColor.current),
+                    border = BorderStroke(1.dp, LocalContentColor.current.copy(alpha = 0.6f)),
                     modifier = Modifier.weight(1f),
                 ) { Text("Riwayat") }
             }
@@ -321,13 +336,10 @@ private fun TiketAktifCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
+    Kartu(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-        ),
+        warna = MaterialTheme.colorScheme.tertiaryContainer,
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.QrCode2, contentDescription = null, modifier = Modifier.size(32.dp))
@@ -357,13 +369,19 @@ private fun TiketAktifCard(
 
 // ---------- Aksi Cepat ----------
 
-private data class AksiItem(val label: String, val icon: ImageVector, val tujuan: Screen)
+/** [warna] = pasangan latar dan ikon, supaya tiap aksi mudah dikenali. */
+private data class AksiItem(
+    val label: String,
+    val icon: ImageVector,
+    val tujuan: Screen,
+    val warna: (ColorScheme) -> Pair<Color, Color>,
+)
 
 private val aksiCepat = listOf(
-    AksiItem("Setor Sampah", Icons.Outlined.QrCode, Screen.TiketSetor),
-    AksiItem("Peta Bank Sampah", Icons.Outlined.Map, Screen.Peta),
-    AksiItem("Katalog Harga", Icons.Outlined.Sell, Screen.Katalog),
-    AksiItem("Riwayat", Icons.AutoMirrored.Outlined.ReceiptLong, Screen.Tabungan),
+    AksiItem("Setor Sampah", Icons.Outlined.QrCode, Screen.TiketSetor) { it.primary to it.onPrimary },
+    AksiItem("Peta Bank Sampah", Icons.Outlined.Map, Screen.Peta) { it.secondaryContainer to it.onSecondaryContainer },
+    AksiItem("Katalog Harga", Icons.Outlined.Sell, Screen.Katalog) { it.tertiaryContainer to it.onTertiaryContainer },
+    AksiItem("Riwayat", Icons.AutoMirrored.Outlined.ReceiptLong, Screen.Tabungan) { it.primaryContainer to it.onPrimaryContainer },
 )
 
 @Composable
@@ -376,38 +394,35 @@ private fun AksiCepat(onNavigate: (Screen) -> Unit, modifier: Modifier = Modifie
             color = MaterialTheme.colorScheme.onBackground,
         )
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth()) {
-            aksiCepat.forEach { aksi ->
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onNavigate(aksi.tujuan) }
-                        .padding(vertical = 4.dp),
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.secondaryContainer),
-                    ) {
-                        Icon(
-                            imageVector = aksi.icon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
+        Kartu(Modifier.fillMaxWidth()) {
+            // Huruf besar di HP: 2 x 2, supaya label tidak terpotong.
+            val perBaris = if (LocalDensity.current.fontScale > 1.5f) 2 else aksiCepat.size
+            Column(Modifier.padding(horizontal = 8.dp, vertical = 12.dp)) {
+                aksiCepat.chunked(perBaris).forEach { baris ->
+                    Row {
+                        baris.forEach { aksi ->
+                            val (latar, warnaIkon) = aksi.warna(MaterialTheme.colorScheme)
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { onNavigate(aksi.tujuan) }
+                                    .padding(vertical = 4.dp),
+                            ) {
+                                IkonWadah(aksi.icon, latar = latar, warna = warnaIkon, ukuran = 52.dp)
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = aksi.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    minLines = if (perBaris == 2) 1 else 2,
+                                )
+                            }
+                        }
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = aksi.label,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        minLines = 2,
-                    )
                 }
             }
         }
@@ -440,25 +455,11 @@ private fun SectionHeader(judul: String, onLihatSemua: (() -> Unit)? = null) {
 
 @Composable
 private fun KategoriCard(kategori: KategoriSampah) {
-    Card(
+    Kartu(
         modifier = Modifier.width(128.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Column(Modifier.padding(12.dp)) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-            ) {
-                Icon(
-                    imageVector = kategoriIcon(kategori.ikon),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
+            IkonKategori(kategori.id, kategori.ikon, ukuran = 44.dp)
             Spacer(Modifier.height(8.dp))
             Text(
                 text = kategori.nama,
@@ -486,24 +487,16 @@ private fun BankTerdekatCard(
     onLihatPeta: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
+    Kartu(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.secondaryContainer),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Storefront,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-            }
+            IkonWadah(
+                ikon = Icons.Outlined.Storefront,
+                latar = MaterialTheme.colorScheme.secondaryContainer,
+                warna = MaterialTheme.colorScheme.onSecondaryContainer,
+                ukuran = 48.dp,
+            )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -551,55 +544,42 @@ private fun InfoKecil(icon: ImageVector, teks: String) {
 // ---------- Aktivitas Terakhir ----------
 
 @Composable
-private fun TransaksiItem(transaksi: Transaksi, modifier: Modifier = Modifier) {
+private fun TransaksiItem(transaksi: Transaksi) {
     val isSetor = transaksi.jenis == JenisTransaksi.SETOR
     // Setor = saldo naik (hijau/primary), pencairan = saldo turun (merah/error).
     val warna = if (isSetor) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
     val latarIkon = if (isSetor) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer
     val warnaIkon = if (isSetor) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer
 
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(latarIkon),
-            ) {
-                Icon(
-                    imageVector = if (isSetor) Icons.Outlined.ArrowUpward else Icons.Outlined.ArrowDownward,
-                    contentDescription = if (isSetor) "Setor" else "Pencairan",
-                    tint = warnaIkon,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = transaksi.keterangan,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = formatTanggal(transaksi.tanggal),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
+    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        IkonWadah(
+            ikon = if (isSetor) Icons.Outlined.ArrowUpward else Icons.Outlined.ArrowDownward,
+            latar = latarIkon,
+            warna = warnaIkon,
+            contentDescription = if (isSetor) "Setor" else "Pencairan",
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
             Text(
-                text = (if (isSetor) "+" else "−") + formatRupiah(transaksi.nominal),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = warna,
+                text = transaksi.keterangan,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = formatTanggal(transaksi.tanggal),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = (if (isSetor) "+" else "−") + formatRupiah(transaksi.nominal),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = warna,
+        )
     }
 }
 
@@ -609,9 +589,9 @@ private fun TransaksiItem(transaksi: Transaksi, modifier: Modifier = Modifier) {
 @Composable
 private fun HomeSkeleton() {
     LoadingState {
-        SkeletonKartu(180.dp)
+        SkeletonKartu(196.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            repeat(4) { SkeletonBox(Modifier.weight(1f).height(80.dp)) }
+            repeat(4) { SkeletonBox(Modifier.weight(1f).height(96.dp)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             repeat(3) { SkeletonBox(Modifier.weight(1f).height(120.dp)) }

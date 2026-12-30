@@ -2,7 +2,6 @@ package com.sampahkita.app.ui.tabungan
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -71,6 +69,9 @@ import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
 import com.sampahkita.app.ui.common.formatTotal
 import com.sampahkita.app.ui.components.EmptyState
+import com.sampahkita.app.ui.components.IkonWadah
+import com.sampahkita.app.ui.components.Kartu
+import com.sampahkita.app.ui.components.KartuUtama
 import com.sampahkita.app.ui.components.KontenUiState
 import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.MuatLagiSaatDekatAkhir
@@ -80,6 +81,8 @@ import com.sampahkita.app.ui.components.SkeletonTeks
 import com.sampahkita.app.ui.components.TIPE_MUAT_LAGI
 import com.sampahkita.app.ui.components.TombolAksi
 import com.sampahkita.app.ui.rekap.TombolLihatRekap
+import com.sampahkita.app.ui.theme.latarHalaman
+import com.sampahkita.app.ui.theme.warnaBarAtas
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
@@ -96,7 +99,11 @@ fun TabunganScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Buku Tabungan") }) }) { innerPadding ->
+    Scaffold(
+        modifier = Modifier.latarHalaman(),
+        containerColor = Color.Transparent,
+        topBar = { TopAppBar(title = { Text("Buku Tabungan") }, colors = warnaBarAtas()) },
+    ) { innerPadding ->
         KontenUiState(
             uiState = uiState,
             onCobaLagi = viewModel::cobaLagi,
@@ -104,7 +111,7 @@ fun TabunganScreen(
             loading = {
                 // Ringkasan, tab filter, lalu riwayat per bulan.
                 LoadingState {
-                    SkeletonKartu(172.dp)
+                    SkeletonKartu(184.dp)
                     SkeletonKartu(48.dp)
                     SkeletonTeks(Modifier.fillMaxWidth(0.3f))
                     repeat(5) { SkeletonBaris() }
@@ -122,7 +129,7 @@ fun TabunganScreen(
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                PrimaryTabRow(selectedTabIndex = state.filter.ordinal) {
+                PrimaryTabRow(selectedTabIndex = state.filter.ordinal, containerColor = Color.Transparent) {
                     FilterTabungan.entries.forEach { f ->
                         Tab(
                             selected = state.filter == f,
@@ -199,19 +206,12 @@ private fun DaftarTransaksi(
 
 @Composable
 private fun Ringkasan(state: TabunganUiState, onLihatRekap: () -> Unit, modifier: Modifier = Modifier) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ),
-    ) {
+    KartuUtama(modifier) {
         Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 4.dp)) {
             Text("Saldo aktif", style = MaterialTheme.typography.labelLarge)
             Text(
                 text = formatRupiah(state.user?.saldo ?: 0),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.displaySmall,
             )
             Spacer(Modifier.height(12.dp))
             Row {
@@ -253,13 +253,10 @@ private fun TiketMenunggu(
             color = MaterialTheme.colorScheme.primary,
         )
         tiket.forEach { t ->
-            Card(
+            Kartu(
                 onClick = { onBuka(t.id) },
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                ),
+                warna = MaterialTheme.colorScheme.tertiaryContainer,
             ) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.QrCode2, contentDescription = null, modifier = Modifier.size(28.dp))
@@ -296,20 +293,13 @@ private fun HeaderBulan(bulan: YearMonth) {
 @Composable
 private fun IkonJenis(jenis: JenisTransaksi, ukuran: Int = 40) {
     val isSetor = jenis == JenisTransaksi.SETOR
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(ukuran.dp)
-            .clip(CircleShape)
-            .background(if (isSetor) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer),
-    ) {
-        Icon(
-            imageVector = if (isSetor) Icons.Outlined.ArrowUpward else Icons.Outlined.ArrowDownward,
-            contentDescription = if (isSetor) "Setor" else "Pencairan",
-            tint = if (isSetor) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
-            modifier = Modifier.size((ukuran / 2).dp),
-        )
-    }
+    IkonWadah(
+        ikon = if (isSetor) Icons.Outlined.ArrowUpward else Icons.Outlined.ArrowDownward,
+        latar = if (isSetor) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
+        warna = if (isSetor) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+        ukuran = ukuran.dp,
+        contentDescription = if (isSetor) "Setor" else "Pencairan",
+    )
 }
 
 @Composable
@@ -321,10 +311,9 @@ private fun teksNominal(t: Transaksi): String =
 
 @Composable
 private fun TransaksiRow(t: Transaksi, onClick: () -> Unit) {
-    Card(
+    Kartu(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             IkonJenis(t.jenis)

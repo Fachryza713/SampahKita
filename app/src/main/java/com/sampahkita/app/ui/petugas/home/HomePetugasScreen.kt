@@ -18,8 +18,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -43,6 +43,9 @@ import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
 import com.sampahkita.app.ui.common.formatTotal
 import com.sampahkita.app.ui.components.AvatarProfil
+import com.sampahkita.app.ui.components.Kartu
+import com.sampahkita.app.ui.components.KartuKosong
+import com.sampahkita.app.ui.components.KartuUtama
 import com.sampahkita.app.ui.components.KontenUiState
 import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.SkeletonBaris
@@ -52,6 +55,8 @@ import com.sampahkita.app.ui.notifikasi.LoncengNotifikasi
 import com.sampahkita.app.ui.petugas.PengajuanItem
 import com.sampahkita.app.ui.rekap.TombolLihatRekap
 import com.sampahkita.app.ui.theme.ThemeToggleButton
+import com.sampahkita.app.ui.theme.latarHalaman
+import com.sampahkita.app.ui.theme.warnaBarAtas
 
 private const val MAKS_PENGAJUAN_DI_BERANDA = 3
 
@@ -78,8 +83,11 @@ fun HomePetugasScreen(
     }
 
     Scaffold(
+        modifier = Modifier.latarHalaman(),
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = warnaBarAtas(),
                 navigationIcon = {
                     avatar?.let { (uid, nama, fotoVersi) ->
                         AvatarProfil(
@@ -142,12 +150,7 @@ fun HomePetugasScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item(contentType = "statistik") {
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        ),
-                    ) {
+                    KartuUtama {
                         Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 4.dp)) {
                             Text("Statistik hari ini", style = MaterialTheme.typography.labelLarge)
                             Spacer(Modifier.height(12.dp))
@@ -166,6 +169,7 @@ fun HomePetugasScreen(
                     Button(
                         onClick = onScan,
                         contentPadding = PaddingValues(vertical = 20.dp),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 6.dp, pressedElevation = 2.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(32.dp))
@@ -187,19 +191,7 @@ fun HomePetugasScreen(
                 }
                 if (state.pengajuan.isEmpty()) {
                     item(contentType = "kosong") {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Outlined.CheckCircle,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "Tidak ada pengajuan yang menunggu.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        KartuKosong(Icons.Outlined.CheckCircle, "Tidak ada pengajuan yang menunggu.")
                     }
                 } else {
                     items(
@@ -241,7 +233,7 @@ private fun Stat(label: String, nilai: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun PengajuanRingkas(item: PengajuanItem) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+    Kartu {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(

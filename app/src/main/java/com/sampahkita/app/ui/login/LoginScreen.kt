@@ -57,8 +57,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.R
 import com.sampahkita.app.data.model.User
+import com.sampahkita.app.ui.components.Kartu
 import com.sampahkita.app.ui.components.LogoSampahKita
 import com.sampahkita.app.ui.components.NamaSampahKita
+import com.sampahkita.app.ui.theme.latarHalaman
 
 @Composable
 fun LoginScreen(
@@ -89,6 +91,8 @@ fun LoginScreen(
     }
 
     Scaffold(
+        modifier = Modifier.latarHalaman(),
+        containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         contentWindowInsets = WindowInsets.safeDrawing,
     ) { innerPadding ->
@@ -115,109 +119,113 @@ fun LoginScreen(
             Spacer(Modifier.height(32.dp))
 
             // Form
-            OutlinedTextField(
-                value = state.identifier,
-                onValueChange = viewModel::onIdentifierChange,
-                label = { Text("Username atau Email") },
-                leadingIcon = { Icon(Icons.Outlined.Person, contentDescription = null) },
-                isError = state.identifierError != null || status is LoginStatus.Error,
-                supportingText = state.identifierError?.let { { Text(it) } },
-                singleLine = true,
-                enabled = !state.isLoading,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Email,
-                    imeAction = ImeAction.Next,
-                ),
-                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = state.password,
-                onValueChange = viewModel::onPasswordChange,
-                label = { Text("Password") },
-                leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
-                trailingIcon = {
-                    IconButton(onClick = viewModel::togglePasswordTerlihat) {
-                        Icon(
-                            imageVector = if (state.passwordTerlihat) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                            contentDescription = if (state.passwordTerlihat) "Sembunyikan password" else "Tampilkan password",
+            Kartu(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    OutlinedTextField(
+                        value = state.identifier,
+                        onValueChange = viewModel::onIdentifierChange,
+                        label = { Text("Username atau Email") },
+                        leadingIcon = { Icon(Icons.Outlined.Person, contentDescription = null) },
+                        isError = state.identifierError != null || status is LoginStatus.Error,
+                        supportingText = state.identifierError?.let { { Text(it) } },
+                        singleLine = true,
+                        enabled = !state.isLoading,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Email,
+                            imeAction = ImeAction.Next,
+                        ),
+                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = state.password,
+                        onValueChange = viewModel::onPasswordChange,
+                        label = { Text("Password") },
+                        leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
+                        trailingIcon = {
+                            IconButton(onClick = viewModel::togglePasswordTerlihat) {
+                                Icon(
+                                    imageVector = if (state.passwordTerlihat) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                    contentDescription = if (state.passwordTerlihat) "Sembunyikan password" else "Tampilkan password",
+                                )
+                            }
+                        },
+                        visualTransformation = if (state.passwordTerlihat) VisualTransformation.None else PasswordVisualTransformation(),
+                        isError = state.passwordError != null || status is LoginStatus.Error,
+                        supportingText = state.passwordError?.let { { Text(it) } },
+                        singleLine = true,
+                        enabled = !state.isLoading,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(onDone = {
+                            focusManager.clearFocus()
+                            viewModel.login()
+                        }),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (status is LoginStatus.Error) {
+                        Text(
+                            text = status.pesan,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp, start = 16.dp),
                         )
                     }
-                },
-                visualTransformation = if (state.passwordTerlihat) VisualTransformation.None else PasswordVisualTransformation(),
-                isError = state.passwordError != null || status is LoginStatus.Error,
-                supportingText = state.passwordError?.let { { Text(it) } },
-                singleLine = true,
-                enabled = !state.isLoading,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                    imeAction = ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(onDone = {
-                    focusManager.clearFocus()
-                    viewModel.login()
-                }),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (status is LoginStatus.Error) {
-                Text(
-                    text = status.pesan,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp, start = 16.dp),
-                )
-            }
-            TextButton(
-                onClick = onLupaPassword,
-                enabled = !state.isLoading,
-                modifier = Modifier.align(Alignment.End),
-            ) { Text("Lupa password?") }
-            Spacer(Modifier.height(8.dp))
+                    TextButton(
+                        onClick = onLupaPassword,
+                        enabled = !state.isLoading,
+                        modifier = Modifier.align(Alignment.End),
+                    ) { Text("Lupa password?") }
+                    Spacer(Modifier.height(8.dp))
 
-            Button(
-                onClick = {
-                    focusManager.clearFocus()
-                    viewModel.login()
-                },
-                enabled = !state.isLoading,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp),
-            ) {
-                if (status is LoginStatus.Loading) {
-                    ButtonProgress()
-                } else {
-                    Text("Masuk")
+                    Button(
+                        onClick = {
+                            focusManager.clearFocus()
+                            viewModel.login()
+                        },
+                        enabled = !state.isLoading,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                    ) {
+                        if (status is LoginStatus.Loading) {
+                            ButtonProgress()
+                        } else {
+                            Text("Masuk")
+                        }
+                    }
+
+                    // Pemisah "atau"
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(vertical = 16.dp),
+                    ) {
+                        HorizontalDivider(Modifier.weight(1f))
+                        Text(
+                            text = "atau",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                        )
+                        HorizontalDivider(Modifier.weight(1f))
+                    }
+
+                    TombolGoogle(
+                        teks = "Masuk dengan Google",
+                        onClick = {
+                            focusManager.clearFocus()
+                            activity?.let(viewModel::masukDenganGoogle)
+                        },
+                        memuat = status is LoginStatus.LoadingGoogle,
+                        enabled = !state.isLoading,
+                    )
                 }
             }
-
-            // Pemisah "atau"
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(vertical = 16.dp),
-            ) {
-                HorizontalDivider(Modifier.weight(1f))
-                Text(
-                    text = "atau",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
-                HorizontalDivider(Modifier.weight(1f))
-            }
-
-            TombolGoogle(
-                teks = "Masuk dengan Google",
-                onClick = {
-                    focusManager.clearFocus()
-                    activity?.let(viewModel::masukDenganGoogle)
-                },
-                memuat = status is LoginStatus.LoadingGoogle,
-                enabled = !state.isLoading,
-            )
 
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {

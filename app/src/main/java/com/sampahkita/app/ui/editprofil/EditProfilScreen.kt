@@ -96,6 +96,7 @@ import com.sampahkita.app.data.foto.buatUriKamera
 import com.sampahkita.app.data.foto.hapusBerkasKamera
 import com.sampahkita.app.data.koneksi.PESAN_BUTUH_KONEKSI
 import com.sampahkita.app.ui.components.AvatarProfil
+import com.sampahkita.app.ui.components.KartuFormulir
 import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.PesanButuhKoneksi
 import com.sampahkita.app.ui.components.SkeletonBox
@@ -103,6 +104,8 @@ import com.sampahkita.app.ui.components.SkeletonKartu
 import com.sampahkita.app.ui.register.FieldTeks
 import com.sampahkita.app.ui.register.StatusUsername
 import com.sampahkita.app.ui.register.TampilHurufKecil
+import com.sampahkita.app.ui.theme.latarHalaman
+import com.sampahkita.app.ui.theme.warnaBarAtas
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -196,8 +199,11 @@ fun EditProfilScreen(
     BackHandler(enabled = adaYangBelumDisimpan) { dialogBuang = true }
 
     Scaffold(
+        modifier = Modifier.latarHalaman(),
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = warnaBarAtas(),
                 title = { Text("Edit Profil") },
                 navigationIcon = {
                     IconButton(onClick = ::mintaKembali) {
@@ -243,42 +249,44 @@ fun EditProfilScreen(
                     .padding(vertical = 16.dp),
             )
 
-            FieldTeks(
-                nilai = state.nama,
-                onNilaiChange = viewModel::onNamaChange,
-                label = "Nama lengkap",
-                ikon = Icons.Outlined.Badge,
-                error = state.errorUntuk(FieldEdit.NAMA),
-                onSentuh = {},
-                enabled = aktif,
-            )
+            KartuFormulir {
+                FieldTeks(
+                    nilai = state.nama,
+                    onNilaiChange = viewModel::onNamaChange,
+                    label = "Nama lengkap",
+                    ikon = Icons.Outlined.Badge,
+                    error = state.errorUntuk(FieldEdit.NAMA),
+                    onSentuh = {},
+                    enabled = aktif,
+                )
 
-            FieldUsername(state = state, onUsernameChange = viewModel::onUsernameChange, enabled = aktif)
+                FieldUsername(state = state, onUsernameChange = viewModel::onUsernameChange, enabled = aktif)
 
-            FieldTeks(
-                nilai = state.noHp,
-                onNilaiChange = viewModel::onNoHpChange,
-                label = "No. HP",
-                ikon = Icons.Outlined.Phone,
-                error = state.errorUntuk(FieldEdit.NO_HP),
-                onSentuh = {},
-                enabled = aktif,
-                keyboardType = KeyboardType.Phone,
-                imeAction = ImeAction.Done,
-                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                placeholder = "08xxxxxxxxxx",
-            )
+                FieldTeks(
+                    nilai = state.noHp,
+                    onNilaiChange = viewModel::onNoHpChange,
+                    label = "No. HP",
+                    ikon = Icons.Outlined.Phone,
+                    error = state.errorUntuk(FieldEdit.NO_HP),
+                    onSentuh = {},
+                    enabled = aktif,
+                    keyboardType = KeyboardType.Phone,
+                    imeAction = ImeAction.Done,
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    placeholder = "08xxxxxxxxxx",
+                )
 
-            OutlinedTextField(
-                value = awal.email,
-                onValueChange = {},
-                readOnly = true,
-                label = { Text("Email") },
-                leadingIcon = { Icon(Icons.Outlined.Email, contentDescription = null) },
-                supportingText = { Text("Email tidak dapat diubah") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
+                OutlinedTextField(
+                    value = awal.email,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Email") },
+                    leadingIcon = { Icon(Icons.Outlined.Email, contentDescription = null) },
+                    supportingText = { Text("Email tidak dapat diubah") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
 
             Spacer(Modifier.height(8.dp))
             Button(

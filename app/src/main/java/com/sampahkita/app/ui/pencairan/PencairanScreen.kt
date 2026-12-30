@@ -26,8 +26,6 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -50,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -63,6 +62,9 @@ import com.sampahkita.app.ui.common.PilihBankDropdown
 import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
+import com.sampahkita.app.ui.components.Kartu
+import com.sampahkita.app.ui.components.KartuKosong
+import com.sampahkita.app.ui.components.KartuUtama
 import com.sampahkita.app.ui.components.KontenUiState
 import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.MuatLagiSaatDekatAkhir
@@ -70,6 +72,8 @@ import com.sampahkita.app.ui.components.PesanButuhKoneksi
 import com.sampahkita.app.ui.components.SkeletonBaris
 import com.sampahkita.app.ui.components.SkeletonKartu
 import com.sampahkita.app.ui.components.TIPE_MUAT_LAGI
+import com.sampahkita.app.ui.theme.latarHalaman
+import com.sampahkita.app.ui.theme.warnaBarAtas
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -86,8 +90,11 @@ fun PencairanScreen(
     }
 
     Scaffold(
+        modifier = Modifier.latarHalaman(),
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = warnaBarAtas(),
                 title = { Text("Pencairan Saldo") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -124,12 +131,7 @@ fun PencairanScreen(
             ) {
                 // Saldo tersedia
                 item(contentType = "saldo") {
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        ),
-                    ) {
+                    KartuUtama {
                         Column(Modifier.fillMaxWidth().padding(16.dp)) {
                             Text("Saldo tersedia", style = MaterialTheme.typography.labelLarge)
                             Text(
@@ -157,44 +159,48 @@ fun PencairanScreen(
                         modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
                     )
                     val tampilError = state.tampilkanError && state.error != null
-                    OutlinedTextField(
-                        value = state.inputNominal,
-                        onValueChange = viewModel::onNominalChange,
-                        prefix = { Text("Rp") },
-                        placeholder = { Text("0") },
-                        singleLine = true,
-                        isError = tampilError,
-                        supportingText = {
-                            Text(
-                                when {
-                                    tampilError -> state.error.orEmpty()
-                                    state.nominal != null -> formatRupiah(state.nominal ?: 0)
-                                    else -> "Minimal ${formatRupiah(MIN_PENCAIRAN)}"
+                    Kartu {
+                        Column(Modifier.padding(16.dp)) {
+                            OutlinedTextField(
+                                value = state.inputNominal,
+                                onValueChange = viewModel::onNominalChange,
+                                prefix = { Text("Rp") },
+                                placeholder = { Text("0") },
+                                singleLine = true,
+                                isError = tampilError,
+                                supportingText = {
+                                    Text(
+                                        when {
+                                            tampilError -> state.error.orEmpty()
+                                            state.nominal != null -> formatRupiah(state.nominal ?: 0)
+                                            else -> "Minimal ${formatRupiah(MIN_PENCAIRAN)}"
+                                        },
+                                    )
                                 },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.fillMaxWidth(),
                             )
-                        },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NOMINAL_CEPAT.forEach { n ->
-                            FilterChip(
-                                selected = state.nominal == n,
-                                onClick = {
-                                    focusManager.clearFocus()
-                                    viewModel.pilihNominalCepat(n)
-                                },
-                                label = { Text(formatRupiah(n)) },
-                            )
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                NOMINAL_CEPAT.forEach { n ->
+                                    FilterChip(
+                                        selected = state.nominal == n,
+                                        onClick = {
+                                            focusManager.clearFocus()
+                                            viewModel.pilihNominalCepat(n)
+                                        },
+                                        label = { Text(formatRupiah(n)) },
+                                    )
+                                }
+                                FilterChip(
+                                    selected = state.nominal != null && state.nominal == state.saldoTersedia,
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        viewModel.pilihSemuaSaldo()
+                                    },
+                                    label = { Text("Semua saldo") },
+                                )
+                            }
                         }
-                        FilterChip(
-                            selected = state.nominal != null && state.nominal == state.saldoTersedia,
-                            onClick = {
-                                focusManager.clearFocus()
-                                viewModel.pilihSemuaSaldo()
-                            },
-                            label = { Text("Semua saldo") },
-                        )
                     }
                 }
 
@@ -258,11 +264,7 @@ fun PencairanScreen(
                 }
                 if (state.pengajuan.isEmpty()) {
                     item(contentType = "kosong") {
-                        Text(
-                            text = "Belum ada pengajuan pencairan.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        KartuKosong(Icons.Outlined.Payments, "Belum ada pengajuan pencairan.")
                     }
                 } else {
                     items(state.pengajuan, key = { it.id }, contentType = { "pengajuan" }) { PengajuanRow(it) }
@@ -310,7 +312,7 @@ private fun PengajuanRow(t: Transaksi) {
         StatusTransaksi.BERHASIL -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
         StatusTransaksi.DITOLAK -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
     }
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+    Kartu {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(

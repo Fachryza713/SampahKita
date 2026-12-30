@@ -21,7 +21,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
@@ -64,6 +63,7 @@ import com.sampahkita.app.BuildConfig
 import com.sampahkita.app.data.model.Role
 import com.sampahkita.app.data.model.User
 import com.sampahkita.app.ui.components.AvatarProfil
+import com.sampahkita.app.ui.components.LogoSampahKita
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -165,7 +165,7 @@ fun ProfilScreen(
     if (dialogTentang) {
         AlertDialog(
             onDismissRequest = { dialogTentang = false },
-            icon = { Icon(Icons.Filled.Eco, contentDescription = null) },
+            icon = { LogoSampahKita(48.dp) },
             title = { Text("Tentang SampahKita") },
             text = {
                 Column {

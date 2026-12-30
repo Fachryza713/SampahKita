@@ -1,33 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Foreground adaptive icon: daun + cincin daur ulang, semua di dalam zona aman 66dp. -->
+<!-- Logo Daun Kardus: daun dari selembar kardus, tulang daunnya lakban. Seluruhnya di dalam zona aman 66dp. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Cincin daur ulang: dua busur (r = 24) searah jarum jam, masing-masing berujung panah. -->
-    <path
-        android:pathData="M76.55,62.21A24,24 0,0 1,31.45 62.21"
-        android:strokeWidth="5"
-        android:strokeColor="@color/ikon_cincin" />
-    <path
-        android:fillColor="@color/ikon_cincin"
-        android:pathData="M29.4,56.57L26.75,63.92L36.15,60.5Z" />
-    <path
-        android:pathData="M31.45,45.79A24,24 0,0 1,76.55 45.79"
-        android:strokeWidth="5"
-        android:strokeColor="@color/ikon_cincin" />
-    <path
-        android:fillColor="@color/ikon_cincin"
-        android:pathData="M78.6,51.43L81.25,44.08L71.85,47.5Z" />
-    <!-- Daun Material "Eco" (viewport 24) diperbesar 1,6× di tengah cincin. -->
     <group
-        android:scaleX="1.6"
-        android:scaleY="1.6"
-        android:translateX="34.8"
-        android:translateY="34.8">
+        android:scaleX="0.89"
+        android:scaleY="0.89"
+        android:translateX="6.385"
+        android:translateY="6.385">
+        <!-- Tebal kardus -->
         <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M6.05,8.05c-2.73,2.73 -2.73,7.15 -0.02,9.88c1.47,-3.4 4.09,-6.24 7.36,-7.93c-2.77,2.34 -4.71,5.61 -5.39,9.32c2.6,1.23 5.8,0.78 7.95,-1.37C19.43,14.47 20,4 20,4S9.53,4.57 6.05,8.05z" />
+            android:fillColor="#FF8F5A2A"
+            android:pathData="M29,81V65A33,33 0,0 1,62 32H78V48A33,33 0,0 1,45 81Z" />
+        <!-- Permukaan daun -->
+        <path
+            android:fillColor="#FFE3AE73"
+            android:pathData="M29,75V59A33,33 0,0 1,62 26H78V42A33,33 0,0 1,45 75Z" />
+        <!-- Urat daun -->
+        <path
+            android:pathData="M36.35,57.74V48.74M46.26,67.65H55.26M45.55,48.55V35.55M55.45,58.45H68.45"
+            android:strokeWidth="3"
+            android:strokeColor="#FFC98B4C"
+            android:strokeLineCap="round" />
+        <!-- Lakban -->
+        <path
+            android:fillColor="#FFF7EBD9"
+            android:pathData="M29,68.49L58.98,38.51L58.2,42.54L62.23,41.77L61.46,45.8L65.49,45.02L35.51,75H29Z" />
     </group>
 </vector>

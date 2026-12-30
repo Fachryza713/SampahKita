@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo Daun Kardus untuk di dalam aplikasi (LogoSampahKita). Path sama dengan ic_launcher_foreground, tanpa ruang kosong. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="56dp"
+    android:height="56dp"
+    android:viewportWidth="56"
+    android:viewportHeight="56">
+    <group
+        android:translateX="-25.5"
+        android:translateY="-25.5">
+        <!-- Tebal kardus -->
+        <path
+            android:fillColor="#FF8F5A2A"
+            android:pathData="M29,81V65A33,33 0,0 1,62 32H78V48A33,33 0,0 1,45 81Z" />
+        <!-- Permukaan daun -->
+        <path
+            android:fillColor="#FFE3AE73"
+            android:pathData="M29,75V59A33,33 0,0 1,62 26H78V42A33,33 0,0 1,45 75Z" />
+        <!-- Urat daun -->
+        <path
+            android:pathData="M36.35,57.74V48.74M46.26,67.65H55.26M45.55,48.55V35.55M55.45,58.45H68.45"
+            android:strokeWidth="3"
+            android:strokeColor="#FFC98B4C"
+            android:strokeLineCap="round" />
+        <!-- Lakban -->
+        <path
+            android:fillColor="#FFF7EBD9"
+            android:pathData="M29,68.49L58.98,38.51L58.2,42.54L62.23,41.77L61.46,45.8L65.49,45.02L35.51,75H29Z" />
+    </group>
+</vector>

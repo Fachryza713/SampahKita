@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ikon kecil notifikasi status bar: harus satu warna (putih + transparan). Bentuk daun (Material "Eco"). -->
+<!-- Ikon kecil notifikasi status bar: harus satu warna (putih + transparan). Bentuk Daun Kardus. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M6.05,8.05c-2.73,2.73 -2.73,7.15 -0.02,9.88c1.47,-3.4 4.09,-6.24 7.36,-7.93c-2.77,2.34 -4.71,5.61 -5.39,9.32c2.6,1.23 5.8,0.78 7.95,-1.37C19.43,14.47 20,4 20,4S9.53,4.57 6.05,8.05z" />
+    <group
+        android:scaleX="0.41"
+        android:scaleY="0.41"
+        android:translateX="-9.935"
+        android:translateY="-8.705">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M29,68.49V59A33,33 0,0 1,62 26H78V42A33,33 0,0 1,45 75H35.51L65.49,45.02L61.46,45.8L62.23,41.77L58.2,42.54L58.98,38.51Z" />
+    </group>
 </vector>

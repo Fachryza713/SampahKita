@@ -101,7 +101,10 @@ fun SampahKitaTheme(
     content: @Composable () -> Unit,
 ) {
     val target = if (darkTheme) DarkColorScheme else LightColorScheme
-    CompositionLocalProvider(LocalWarnaKategori provides if (darkTheme) WarnaKategoriGelap else WarnaKategoriTerang) {
+    CompositionLocalProvider(
+        LocalWarnaKategori provides if (darkTheme) WarnaKategoriGelap else WarnaKategoriTerang,
+        LocalCokelatKardus provides if (darkTheme) CokelatKardusGelap else CokelatKardusTerang,
+    ) {
         MaterialTheme(
             colorScheme = animateColorScheme(target),
             typography = Typography,

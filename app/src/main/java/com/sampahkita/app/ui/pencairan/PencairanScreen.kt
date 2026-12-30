@@ -23,7 +23,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -72,6 +71,7 @@ import com.sampahkita.app.ui.components.PesanButuhKoneksi
 import com.sampahkita.app.ui.components.SkeletonBaris
 import com.sampahkita.app.ui.components.SkeletonKartu
 import com.sampahkita.app.ui.components.TIPE_MUAT_LAGI
+import com.sampahkita.app.ui.theme.IkonSampahKita
 import com.sampahkita.app.ui.theme.latarHalaman
 import com.sampahkita.app.ui.theme.warnaBarAtas
 
@@ -244,7 +244,7 @@ fun PencairanScreen(
                         if (state.isMengirim) {
                             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
                         } else {
-                            Icon(Icons.Outlined.Payments, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(IkonSampahKita.Pencairan, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text("Ajukan Pencairan")
                         }
@@ -264,7 +264,7 @@ fun PencairanScreen(
                 }
                 if (state.pengajuan.isEmpty()) {
                     item(contentType = "kosong") {
-                        KartuKosong(Icons.Outlined.Payments, "Belum ada pengajuan pencairan.")
+                        KartuKosong(IkonSampahKita.Pencairan, "Belum ada pengajuan pencairan.")
                     }
                 } else {
                     items(state.pengajuan, key = { it.id }, contentType = { "pengajuan" }) { PengajuanRow(it) }
@@ -282,7 +282,7 @@ fun PencairanScreen(
     stateDialog?.let { state ->
         AlertDialog(
             onDismissRequest = viewModel::batalKonfirmasi,
-            icon = { Icon(Icons.Outlined.Payments, contentDescription = null) },
+            icon = { Icon(IkonSampahKita.Pencairan, contentDescription = null) },
             title = { Text("Ajukan pencairan?") },
             text = {
                 Text(

@@ -25,7 +25,6 @@ import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Badge
-import androidx.compose.material.icons.outlined.QrCode
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.Tag
@@ -81,6 +80,7 @@ import com.sampahkita.app.ui.components.SkeletonTeks
 import com.sampahkita.app.ui.components.TIPE_MUAT_LAGI
 import com.sampahkita.app.ui.components.TombolAksi
 import com.sampahkita.app.ui.rekap.TombolLihatRekap
+import com.sampahkita.app.ui.theme.IkonSampahKita
 import com.sampahkita.app.ui.theme.latarHalaman
 import com.sampahkita.app.ui.theme.warnaBarAtas
 import java.time.YearMonth
@@ -144,7 +144,7 @@ fun TabunganScreen(
                         ikon = Icons.AutoMirrored.Outlined.ReceiptLong,
                         judul = "Belum ada transaksi",
                         deskripsi = "Yuk setor sampah pertamamu!",
-                        tombolAksi = TombolAksi("Setor Sampah", onSetorSampah, Icons.Outlined.QrCode),
+                        tombolAksi = TombolAksi("Setor Sampah", onSetorSampah, IkonSampahKita.Setor),
                     )
                 } else {
                     DaftarTransaksi(

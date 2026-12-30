@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -54,6 +53,7 @@ import com.sampahkita.app.ui.components.SkeletonTeks
 import com.sampahkita.app.ui.notifikasi.LoncengNotifikasi
 import com.sampahkita.app.ui.petugas.PengajuanItem
 import com.sampahkita.app.ui.rekap.TombolLihatRekap
+import com.sampahkita.app.ui.theme.IkonSampahKita
 import com.sampahkita.app.ui.theme.ThemeToggleButton
 import com.sampahkita.app.ui.theme.latarHalaman
 import com.sampahkita.app.ui.theme.warnaBarAtas
@@ -172,7 +172,7 @@ fun HomePetugasScreen(
                         elevation = ButtonDefaults.buttonElevation(defaultElevation = 6.dp, pressedElevation = 2.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(32.dp))
+                        Icon(IkonSampahKita.Scan, contentDescription = null, modifier = Modifier.size(32.dp))
                         Spacer(Modifier.width(12.dp))
                         Text("Scan QR Nasabah", style = MaterialTheme.typography.titleMedium)
                     }

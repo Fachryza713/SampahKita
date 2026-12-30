@@ -21,7 +21,6 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.QrCode
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.Button
@@ -68,6 +67,7 @@ import com.sampahkita.app.ui.components.ModifierTombolStepper
 import com.sampahkita.app.ui.components.SkeletonBaris
 import com.sampahkita.app.ui.components.SkeletonKartu
 import com.sampahkita.app.ui.components.SkeletonTeks
+import com.sampahkita.app.ui.theme.IkonSampahKita
 import com.sampahkita.app.ui.theme.latarHalaman
 import com.sampahkita.app.ui.theme.warnaBarAtas
 
@@ -299,7 +299,7 @@ private fun TombolBuatTiket(aktif: () -> Boolean, onClick: () -> Unit) {
         enabled = aktif(),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Icon(Icons.Outlined.QrCode, contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(IkonSampahKita.Setor, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text("Buat Tiket Setor")
     }

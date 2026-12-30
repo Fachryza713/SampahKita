@@ -53,7 +53,6 @@ import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.NearMe
 import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.QrCode
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
@@ -146,6 +145,7 @@ import com.sampahkita.app.ui.components.Kartu
 import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.SkeletonKartu
 import com.sampahkita.app.ui.components.TombolAksi
+import com.sampahkita.app.ui.theme.IkonSampahKita
 import com.sampahkita.app.ui.theme.LocalKedalaman
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -749,7 +749,7 @@ private fun KartuRingkas(
                         .weight(1f)
                         .semantics { contentDescription = "Setor ke ${bank.nama}" },
                 ) {
-                    Icon(Icons.Outlined.QrCode, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(IkonSampahKita.Setor, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Setor ke sini", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -1138,7 +1138,7 @@ private fun DetailBankSampah(
         bank.kontak?.let { BarisDetail(Icons.Outlined.Phone, "Kontak", it) }
         Spacer(Modifier.height(16.dp))
         Button(onClick = onSetorKeSini, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Outlined.QrCode, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(IkonSampahKita.Setor, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text("Setor ke sini")
         }

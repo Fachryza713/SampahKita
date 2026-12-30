@@ -23,15 +23,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.AccessTime
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
-import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.NearMe
-import androidx.compose.material.icons.outlined.QrCode
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Recycling
-import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -90,6 +86,7 @@ import com.sampahkita.app.ui.components.SkeletonBaris
 import com.sampahkita.app.ui.components.SkeletonBox
 import com.sampahkita.app.ui.components.SkeletonKartu
 import com.sampahkita.app.ui.notifikasi.LoncengNotifikasi
+import com.sampahkita.app.ui.theme.IkonSampahKita
 import com.sampahkita.app.ui.theme.ThemeToggleButton
 import com.sampahkita.app.ui.theme.latarHalaman
 import com.sampahkita.app.ui.theme.warnaBarAtas
@@ -271,7 +268,7 @@ private fun SaldoCard(
     KartuUtama(modifier) {
         Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.AccountBalanceWallet, contentDescription = null, modifier = Modifier.size(20.dp))
+                Icon(IkonSampahKita.Tabungan, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Saldo Tabungan", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                 // Badge aksen kuning khas saldo
@@ -378,9 +375,9 @@ private data class AksiItem(
 )
 
 private val aksiCepat = listOf(
-    AksiItem("Setor Sampah", Icons.Outlined.QrCode, Screen.TiketSetor) { it.primary to it.onPrimary },
-    AksiItem("Peta Bank Sampah", Icons.Outlined.Map, Screen.Peta) { it.secondaryContainer to it.onSecondaryContainer },
-    AksiItem("Katalog Harga", Icons.Outlined.Sell, Screen.Katalog) { it.tertiaryContainer to it.onTertiaryContainer },
+    AksiItem("Setor Sampah", IkonSampahKita.Setor, Screen.TiketSetor) { it.primary to it.onPrimary },
+    AksiItem("Peta Bank Sampah", IkonSampahKita.Peta, Screen.Peta) { it.secondaryContainer to it.onSecondaryContainer },
+    AksiItem("Katalog Harga", IkonSampahKita.Katalog, Screen.Katalog) { it.tertiaryContainer to it.onTertiaryContainer },
     AksiItem("Riwayat", Icons.AutoMirrored.Outlined.ReceiptLong, Screen.Tabungan) { it.primaryContainer to it.onPrimaryContainer },
 )
 

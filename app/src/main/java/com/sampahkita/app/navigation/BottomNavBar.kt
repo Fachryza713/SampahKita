@@ -2,23 +2,6 @@ package com.sampahkita.app.navigation
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.QrCode
-import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.Sell
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.Payments
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.QrCode
-import androidx.compose.material.icons.outlined.QrCodeScanner
-import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +24,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sampahkita.app.data.model.Role
+import com.sampahkita.app.ui.theme.IkonSampahKita
 import com.sampahkita.app.ui.theme.LocalKedalaman
 
 /** [icon] bergaris; [iconTerpilih] terisi, penanda tab aktif selain warna. */
@@ -52,19 +36,19 @@ data class BottomNavItem(
 )
 
 val nasabahNavItems = listOf(
-    BottomNavItem(Screen.Home, "Beranda", Icons.Outlined.Home, Icons.Filled.Home),
-    BottomNavItem(Screen.Peta, "Peta", Icons.Outlined.Map, Icons.Filled.Map),
-    BottomNavItem(Screen.TiketSetor, "Setor", Icons.Outlined.QrCode, Icons.Filled.QrCode),
-    BottomNavItem(Screen.Tabungan, "Tabungan", Icons.Outlined.AccountBalanceWallet, Icons.Filled.AccountBalanceWallet),
-    BottomNavItem(Screen.Profil, "Profil", Icons.Outlined.Person, Icons.Filled.Person),
+    BottomNavItem(Screen.Home, "Beranda", IkonSampahKita.Beranda, IkonSampahKita.BerandaIsi),
+    BottomNavItem(Screen.Peta, "Peta", IkonSampahKita.Peta, IkonSampahKita.PetaIsi),
+    BottomNavItem(Screen.TiketSetor, "Setor", IkonSampahKita.Setor, IkonSampahKita.SetorIsi),
+    BottomNavItem(Screen.Tabungan, "Tabungan", IkonSampahKita.Tabungan, IkonSampahKita.TabunganIsi),
+    BottomNavItem(Screen.Profil, "Profil", IkonSampahKita.Profil, IkonSampahKita.ProfilIsi),
 )
 
 val petugasNavItems = listOf(
-    BottomNavItem(Screen.HomePetugas, "Beranda", Icons.Outlined.Home, Icons.Filled.Home),
-    BottomNavItem(Screen.Scan, "Scan", Icons.Outlined.QrCodeScanner, Icons.Filled.QrCodeScanner),
-    BottomNavItem(Screen.KelolaKatalog, "Katalog", Icons.Outlined.Sell, Icons.Filled.Sell),
-    BottomNavItem(Screen.ValidasiPencairan, "Pencairan", Icons.Outlined.Payments, Icons.Filled.Payments),
-    BottomNavItem(Screen.Profil, "Profil", Icons.Outlined.Person, Icons.Filled.Person),
+    BottomNavItem(Screen.HomePetugas, "Beranda", IkonSampahKita.Beranda, IkonSampahKita.BerandaIsi),
+    BottomNavItem(Screen.Scan, "Scan", IkonSampahKita.Scan, IkonSampahKita.ScanIsi),
+    BottomNavItem(Screen.KelolaKatalog, "Katalog", IkonSampahKita.Katalog, IkonSampahKita.KatalogIsi),
+    BottomNavItem(Screen.ValidasiPencairan, "Pencairan", IkonSampahKita.Pencairan, IkonSampahKita.PencairanIsi),
+    BottomNavItem(Screen.Profil, "Profil", IkonSampahKita.Profil, IkonSampahKita.ProfilIsi),
 )
 
 fun navItemsFor(role: Role): List<BottomNavItem> =

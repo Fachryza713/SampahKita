@@ -31,7 +31,6 @@ import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Remove
@@ -104,6 +103,7 @@ import com.sampahkita.app.ui.components.ModifierTombolStepper
 import com.sampahkita.app.ui.components.SkeletonBox
 import com.sampahkita.app.ui.components.SkeletonKartu
 import com.sampahkita.app.ui.components.ringkasanBank
+import com.sampahkita.app.ui.theme.IkonSampahKita
 import com.sampahkita.app.ui.theme.LocalKedalaman
 import com.sampahkita.app.ui.theme.latarHalaman
 import com.sampahkita.app.ui.theme.warnaBarAtas
@@ -589,7 +589,7 @@ private fun KartuDropOffPass(
 
             Spacer(Modifier.height(16.dp))
             Button(onClick = onKembaliKeBeranda, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Outlined.Home, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(IkonSampahKita.Beranda, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Kembali ke Beranda")
             }
@@ -746,7 +746,7 @@ private fun SetoranDikonfirmasi(tiket: TiketSetor, onKembaliKeBeranda: () -> Uni
         }
         Spacer(Modifier.height(24.dp))
         Button(onClick = onKembaliKeBeranda, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Icon(Icons.Outlined.Home, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(IkonSampahKita.Beranda, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text("Kembali ke Beranda")
         }

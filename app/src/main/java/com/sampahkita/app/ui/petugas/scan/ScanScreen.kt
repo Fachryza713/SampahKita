@@ -23,7 +23,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -74,6 +73,7 @@ import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.PesanButuhKoneksi
 import com.sampahkita.app.ui.components.SkeletonBaris
 import com.sampahkita.app.ui.components.SkeletonKartu
+import com.sampahkita.app.ui.theme.IkonSampahKita
 import com.sampahkita.app.ui.theme.latarHalaman
 import com.sampahkita.app.ui.theme.warnaBarAtas
 import kotlin.math.roundToLong
@@ -199,7 +199,7 @@ fun ScanScreen(viewModel: ScanViewModel = viewModel(factory = ScanViewModel.Fact
                             enabled = !state.isMenyimpan,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {
-                            Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(IkonSampahKita.Scan, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text("Scan berikutnya")
                         }
@@ -383,7 +383,7 @@ private fun LayarSukses(hasil: HasilScan.Sukses, onBerikutnya: () -> Unit) {
         }
         Spacer(Modifier.height(24.dp))
         Button(onClick = onBerikutnya, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(IkonSampahKita.Scan, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text("Scan tiket berikutnya")
         }

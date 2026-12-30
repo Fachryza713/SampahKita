@@ -23,7 +23,6 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.NotificationsNone
-import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Recycling
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -73,6 +72,7 @@ import com.sampahkita.app.ui.components.MuatLagiSaatDekatAkhir
 import com.sampahkita.app.ui.components.SkeletonBaris
 import com.sampahkita.app.ui.components.SkeletonTeks
 import com.sampahkita.app.ui.components.TIPE_MUAT_LAGI
+import com.sampahkita.app.ui.theme.IkonSampahKita
 import com.sampahkita.app.ui.theme.LocalKedalaman
 import com.sampahkita.app.ui.theme.latarHalaman
 import com.sampahkita.app.ui.theme.warnaBarAtas
@@ -312,7 +312,7 @@ private fun ItemNotifikasi(n: Notifikasi, waktu: String, onClick: () -> Unit) {
 
 private fun ikonTipe(tipe: TipeNotifikasi): ImageVector = when (tipe) {
     TipeNotifikasi.SETOR -> Icons.Outlined.Recycling
-    TipeNotifikasi.PENCAIRAN -> Icons.Outlined.Payments
+    TipeNotifikasi.PENCAIRAN -> IkonSampahKita.Pencairan
     TipeNotifikasi.TIKET -> Icons.Outlined.QrCode2
     TipeNotifikasi.INFO -> Icons.Outlined.Info
 }

@@ -13,6 +13,9 @@ local.properties
 # Prompts
 prompts/
 
+# Dokumen pribadi (laporan, hasil kerja AI)
+Claude outputs/
+
 # Firebase: konfigurasi proyek, jangan di-commit ke repo publik
 google-services.json*
 

@@ -1,12 +1,12 @@
 package com.sampahkita.app.data.rute
 
 import com.sampahkita.app.data.lokasi.Koordinat
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runInterruptible
-import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
+import org.json.JSONObject
 
 /** Mode rute. Motor memakai profil mobil OSRM (FOSSGIS tidak punya profil motor). */
 enum class ModeRute(val label: String, val jalurUrl: String) {
@@ -21,6 +21,7 @@ data class Rute(
     val durasiDetik: Double,
 )
 
+// Penghitung rute dari lokasi HP ke Bank Sampah.
 interface RuteRepository {
     /** Satu permintaan rute. Gagal (offline, server sibuk, rute tidak ada) → exception. */
     suspend fun rute(asal: Koordinat, tujuan: Koordinat, mode: ModeRute): Rute
@@ -56,6 +57,7 @@ class OsrmRuteRepository(
             }
         }
 
+    // Nama aplikasi yang dikirim ke server rute dan batas waktu menunggu (10 detik).
     private companion object {
         const val USER_AGENT = "SampahKita/1.0 (tugas kuliah UII)"
         const val TIMEOUT_MS = 10_000

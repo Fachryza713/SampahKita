@@ -18,6 +18,7 @@ import kotlinx.coroutines.tasks.await
 /** Upload foto (≤ 200 KB) butuh lebih lama dari penulisan biasa sebelum dianggap diantre. */
 private const val BATAS_TUNGGU_FOTO_MS = 15_000L
 
+// Profil pengguna di Firestore: baca, ubah profil, foto profil, dan token notifikasi.
 class FirestoreUserRepository(private val db: FirebaseFirestore) : UserRepository {
 
     override fun user(id: String): Flow<User?> =
@@ -90,6 +91,7 @@ class FirestoreUserRepository(private val db: FirebaseFirestore) : UserRepositor
         db.collection(FirestorePaths.FOTO_PROFIL).document(uid).snapshotFlow()
             .map { it.getBlob(Field.FOTO)?.toBytes() }
 
+    // Jenis file foto profil yang disimpan.
     private companion object {
         const val MIME_JPEG = "image/jpeg"
     }

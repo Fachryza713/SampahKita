@@ -18,8 +18,10 @@ import kotlin.math.roundToLong
 /** Akun demo beserta password-nya (hanya untuk simulasi, tanpa backend). */
 data class AkunDemo(val user: User, val password: String)
 
+// Data contoh untuk mode data palsu, test, dan data awal Firestore (SeedData).
 object DummyData {
 
+    // Akun nasabah demo.
     val nasabah = User(
         id = "u-001",
         nama = "Rina Lestari",
@@ -118,7 +120,6 @@ object DummyData {
         return (hargaDasar * faktor / 50).roundToLong() * 50
     }
 
-    /** Riwayat transaksi nasabah demo, urut dari yang terbaru. */
     /**
      * Riwayat transaksi nasabah demo, urut dari yang terbaru.
      * Nominal setor = jumlah × harga dasar [kategori]; total setor − pencairan = saldo 45.500.
@@ -170,8 +171,10 @@ object DummyData {
         return ItemSetor(kategoriId, jumlah, jumlah, k.satuan, subtotal(jumlah, k.hargaPerKg))
     }
 
+    // "08:00", "15:00" menjadi jam buka dan jam tutup.
     private fun jam(buka: String, tutup: String) = JamBukaTutup(LocalTime.parse(buka), LocalTime.parse(tutup))
 
+    // Jadwal dengan jam yang sama Senin sampai Sabtu; Minggu tutup.
     private fun seninSampaiSabtu(buka: String, tutup: String): Map<HariOperasional, JamBukaTutup> =
         (HariOperasional.entries - HariOperasional.MINGGU).associateWith { jam(buka, tutup) }
 }

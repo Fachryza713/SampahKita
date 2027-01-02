@@ -13,8 +13,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+// Membaca dan menyimpan pilihan tema.
 class ThemeViewModel(private val preferences: ThemePreferences) : ViewModel() {
 
+    // Tema yang sedang dipakai; awalnya mengikuti sistem HP.
     private val _themeMode = MutableStateFlow(ThemeMode.SISTEM)
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
@@ -26,6 +28,7 @@ class ThemeViewModel(private val preferences: ThemePreferences) : ViewModel() {
      */
     val sudahDimuat: StateFlow<Boolean> = _sudahDimuat.asStateFlow()
 
+    // Ikuti tema yang tersimpan di HP selama aplikasi terbuka.
     init {
         viewModelScope.launch {
             preferences.themeMode.collect { mode ->
@@ -35,10 +38,12 @@ class ThemeViewModel(private val preferences: ThemePreferences) : ViewModel() {
         }
     }
 
+    // Simpan tema baru; tampilan berubah lewat pemantauan di atas.
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { preferences.setThemeMode(mode) }
     }
 
+    // Factory: cara membuat ViewModel ini dengan repository dari AppContainer (DI manual).
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer { ThemeViewModel(appContainer().themePreferences) }

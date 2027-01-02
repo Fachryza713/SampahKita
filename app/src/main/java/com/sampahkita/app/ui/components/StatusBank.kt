@@ -15,6 +15,7 @@ import com.sampahkita.app.domain.StatusBuka
 import com.sampahkita.app.domain.StatusOperasional
 import com.sampahkita.app.ui.common.formatJarak
 
+// Teks status yang dibaca pengguna.
 val StatusBuka.label: String
     get() = when (this) {
         StatusBuka.BUKA -> "Buka"

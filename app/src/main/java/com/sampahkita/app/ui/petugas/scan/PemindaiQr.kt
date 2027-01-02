@@ -80,11 +80,13 @@ import com.sampahkita.app.ui.theme.DarkColorScheme
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
+// Label Logcat untuk file ini.
 private const val TAG = "PemindaiQr"
 
 /** Sisi bingkai pindai di tengah pratinjau. */
 private val SISI_BINGKAI = 200.dp
 
+// Benar jika izin kamera sudah diberikan.
 private fun izinKameraDiberikan(context: Context): Boolean =
     ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
@@ -209,6 +211,7 @@ private fun IzinKameraDitolak(
     }
 }
 
+// Tampilan kamera dengan bingkai, tombol senter, dan tombol ketik kode manual.
 @Composable
 private fun AreaKamera(
     aktif: Boolean,

@@ -24,6 +24,10 @@ import com.sampahkita.app.ui.common.formatTanggal
 import com.sampahkita.app.ui.common.toPesanIndonesia
 import com.sampahkita.app.util.TiketQr
 import com.sampahkita.app.util.bacaIsiQr
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.roundToLong
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -38,10 +42,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import kotlin.coroutines.cancellation.CancellationException
-import kotlin.math.roundToLong
 
 /** Batas per kategori; angkanya sama untuk kg maupun liter. */
 const val MAKS_BERAT_KG = 100.0
@@ -75,6 +75,7 @@ fun periksaTiket(
     else -> null
 }
 
+// Benar jika masa berlaku tiket sudah habis.
 private fun sudahLewat(berlakuSampai: String, sekarang: LocalDateTime): Boolean =
     runCatching { sekarang.isAfter(LocalDateTime.parse(berlakuSampai, FORMAT_WAKTU)) }.getOrDefault(false)
 
@@ -87,17 +88,21 @@ fun pesanJumlahTidakValid(satuan: List<SatuanSampah>): String =
     "Jumlah harus lebih dari 0 dan maksimal " +
         satuan.distinct().sorted().joinToString(" atau ") { "${formatAngkaJumlah(MAKS_BERAT_KG)} ${it.label}" } + "."
 
+// Tahap halaman scan: kosong, gagal, tiket ditemukan, atau setoran sukses.
 @Immutable
 sealed interface HasilScan {
+    // Belum ada tiket yang dipindai.
     data object Kosong : HasilScan
     /** [bisaDicobaLagi]: gagal karena jaringan/server (bukan aturan tiket), tampilkan "Coba lagi". */
     data class Gagal(val pesan: String, val bisaDicobaLagi: Boolean = false) : HasilScan
+    // Tiket valid: tampilkan formulir timbangan.
     data class Ditemukan(
         val tiket: TiketSetor,
         val namaNasabah: String,
         /** Harga hari ini di unit (sesuai bank tiket). */
         val kategori: List<KategoriSampah>,
     ) : HasilScan
+    // Setoran tersimpan: tampilkan ringkasan.
     data class Sukses(
         val kode: String,
         val namaNasabah: String,
@@ -107,6 +112,7 @@ sealed interface HasilScan {
     ) : HasilScan
 }
 
+// Semua yang ditampilkan halaman Scan.
 @Immutable
 data class ScanUiState(
     val kodeInput: String = "",
@@ -131,6 +137,7 @@ data class ScanUiState(
     /** Kamera sedang menganalisis frame (mencari QR). */
     val kameraAktif: Boolean get() = tampilKamera && !jedaKamera && !isMencari
 
+    // Tiket yang sedang ditimbang; null di tahap lain.
     private val ditemukan get() = hasil as? HasilScan.Ditemukan
 
     /** kategoriId → berat aktual valid (null jika ada input tidak valid). Dihitung sekali per state. */
@@ -157,9 +164,11 @@ data class ScanUiState(
         }.roundToLong()
     }
 
+    // Tombol konfirmasi aktif jika semua berat valid, tidak sedang menyimpan, dan online.
     val bisaKonfirmasi: Boolean get() = beratValid != null && !isMenyimpan && online
 }
 
+// Logika Scan: baca QR, cek tiket, hitung total, lalu konfirmasi setoran.
 class ScanViewModel(
     private val authRepository: AuthRepository,
     private val kategoriRepository: KategoriRepository,
@@ -185,12 +194,14 @@ class ScanViewModel(
     private val _uiState = MutableStateFlow(ScanUiState(online = statusKoneksi.online.value))
     val uiState: StateFlow<ScanUiState> = _uiState.asStateFlow()
 
+    // Ikuti status internet; saat offline tombol konfirmasi dimatikan.
     init {
         viewModelScope.launch {
             statusKoneksi.online.collect { online -> _uiState.update { it.copy(online = online) } }
         }
     }
 
+    // Kode manual diketik: otomatis huruf besar, maksimal 24 karakter.
     fun onKodeChange(teks: String) = _uiState.update { it.copy(kodeInput = teks.uppercase().take(24)) }
 
     /** Input kode manual. */
@@ -303,11 +314,13 @@ class ScanViewModel(
         }
     }
 
+    // Berat diketik: hanya angka, koma, dan titik.
     fun onBeratChange(kategoriId: String, teks: String) = _uiState.update {
         val bersih = teks.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(5)
         it.copy(beratInput = it.beratInput + (kategoriId to bersih))
     }
 
+    // Simpan setoran: saldo nasabah bertambah dan tiket menjadi SELESAI.
     fun konfirmasiSetoran() {
         val s = _uiState.value
         val d = s.hasil as? HasilScan.Ditemukan ?: return
@@ -346,6 +359,7 @@ class ScanViewModel(
         _uiState.update { ScanUiState(online = it.online) }
     }
 
+    // Factory: cara membuat ViewModel ini dengan repository dari AppContainer (DI manual).
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {

@@ -81,6 +81,7 @@ import com.sampahkita.app.ui.login.TombolGoogle
 import com.sampahkita.app.ui.theme.latarHalaman
 import com.sampahkita.app.ui.theme.warnaBarAtas
 
+// Halaman Daftar: buat akun nasabah dengan email atau Google.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RegisterScreen(
@@ -378,6 +379,7 @@ internal val TampilHurufKecil = VisualTransformation { teks ->
     TransformedText(AnnotatedString(keHurufKecil(teks.text)), OffsetMapping.Identity)
 }
 
+// Batang kekuatan password: lemah, sedang, atau kuat.
 @Composable
 internal fun IndikatorKekuatan(kekuatan: KekuatanPassword) {
     val (progres, warna) = when (kekuatan) {

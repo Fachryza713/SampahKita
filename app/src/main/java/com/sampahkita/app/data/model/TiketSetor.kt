@@ -3,8 +3,10 @@ package com.sampahkita.app.data.model
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
+// Perjalanan tiket: MENUNGGU dipindai, lalu SELESAI, BATAL, atau KEDALUWARSA.
 enum class StatusTiket { MENUNGGU, SELESAI, BATAL, KEDALUWARSA }
 
+// Satu jenis sampah di dalam tiket: perkiraan nasabah dan hasil timbangan petugas.
 data class ItemSetor(
     val kategoriId: String,
     /** Perkiraan jumlah dalam satuan item ([satuan]: kg atau liter). */
@@ -19,6 +21,7 @@ data class ItemSetor(
     val jumlah: Double get() = beratAktualKg ?: perkiraanKg
 }
 
+// Tiket setor nasabah yang ditampilkan sebagai QR dan dipindai petugas.
 data class TiketSetor(
     val id: String,
     val kodeQr: String,
@@ -39,6 +42,7 @@ data class TiketSetor(
     /** Total hasil takaran petugas untuk item LITER; 0 selama belum diukur. */
     val totalLiterAktual: Double get() = totalAktual(SatuanSampah.LITER)
 
+    // Jumlahkan hasil timbangan untuk satu satuan saja, karena kg dan liter tidak boleh dicampur.
     private fun totalAktual(satuan: SatuanSampah): Double =
         items.filter { it.satuan == satuan }.sumOf { it.beratAktualKg ?: 0.0 }
 
@@ -55,6 +59,7 @@ data class TiketSetor(
         return if (sekarang.isAfter(batas)) StatusTiket.KEDALUWARSA else status
     }
 
+    // Format waktu yang dipakai semua data: "2026-11-18 10:15".
     private companion object {
         val FORMAT_WAKTU: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
     }

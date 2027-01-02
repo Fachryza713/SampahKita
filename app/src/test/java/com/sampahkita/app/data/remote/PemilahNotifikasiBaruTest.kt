@@ -1,10 +1,10 @@
 package com.sampahkita.app.data.remote
 
 import com.sampahkita.app.data.remote.PemilahNotifikasiBaru.Dokumen
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.Instant
 
 class PemilahNotifikasiBaruTest {
 

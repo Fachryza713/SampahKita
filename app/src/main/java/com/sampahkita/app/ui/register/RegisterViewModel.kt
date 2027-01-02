@@ -29,18 +29,25 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+// Kolom di form Daftar.
 enum class FieldDaftar { NAMA, USERNAME, EMAIL, NO_HP, PASSWORD, KONFIRMASI }
 
+// Hasil pengecekan apakah username masih tersedia.
 @Immutable
 sealed interface StatusUsername {
     /** Belum dicek (kosong, format salah, atau sedang diketik). */
     data object BelumDicek : StatusUsername
+    // Sedang bertanya ke database.
     data object Mengecek : StatusUsername
+    // Boleh dipakai.
     data object Tersedia : StatusUsername
+    // Sudah dipakai akun lain.
     data object Dipakai : StatusUsername
+    // Tidak bisa dicek, mis. karena offline.
     data class GagalCek(val pesan: String) : StatusUsername
 }
 
+// Semua yang ditampilkan halaman Daftar.
 @Immutable
 data class RegisterUiState(
     val nama: String = "",
@@ -65,6 +72,7 @@ data class RegisterUiState(
     /** Terisi setelah masuk dengan Google → beranda atau Lengkapi Profil. */
     val hasilGoogle: HasilGoogle? = null,
 ) {
+    // Cek satu kolom; null berarti valid.
     fun validasi(field: FieldDaftar): String? = when (field) {
         FieldDaftar.NAMA -> validasiNama(nama)
         FieldDaftar.USERNAME -> validasiUsername(usernameNormal)
@@ -77,20 +85,25 @@ data class RegisterUiState(
     /** Error yang ditampilkan di bawah field (hanya setelah disentuh). */
     fun errorUntuk(field: FieldDaftar): String? = if (field in disentuh) validasi(field) else null
 
+    // Username yang dikirim ke database: huruf kecil, tanpa spasi di ujung.
     val usernameNormal: String get() = normalisasiUsername(username)
 
+    // Dipakai batang kekuatan password.
     val kekuatan: KekuatanPassword get() = kekuatanPassword(password)
 
+    // Semua kolom valid, syarat disetujui, dan username tersedia.
     val formValid: Boolean
         get() = FieldDaftar.entries.all { validasi(it) == null } && setuju &&
             statusUsername == StatusUsername.Tersedia
 
+    // Tombol Daftar aktif.
     val bisaDaftar: Boolean get() = formValid && !isLoading && !sedangGoogle
 
     /** Form & tombol aktif jika tidak ada proses yang berjalan. */
     val aktif: Boolean get() = !isLoading && !sedangGoogle && hasilGoogle == null
 }
 
+// Logika Daftar: validasi isian, cek username, lalu buat akun.
 @OptIn(FlowPreview::class)
 class RegisterViewModel(
     private val authRepository: AuthRepository,
@@ -107,6 +120,7 @@ class RegisterViewModel(
     /** Username terakhir yang diketik; dicek setelah berhenti mengetik 500 ms. */
     private val usernameDiketik = MutableStateFlow("")
 
+    // Cek ketersediaan username otomatis setelah pengguna berhenti mengetik setengah detik.
     init {
         viewModelScope.launch {
             usernameDiketik.debounce(500).collectLatest { username ->
@@ -122,6 +136,7 @@ class RegisterViewModel(
         }
     }
 
+    // Fungsi on...Change dipanggil setiap kali isi kolomnya berubah.
     fun onNamaChange(v: String) = ubah { copy(nama = v) }
 
     /**
@@ -135,19 +150,23 @@ class RegisterViewModel(
 
     fun onEmailChange(v: String) = ubah { copy(email = v) }
 
+    // Hanya menerima angka, +, spasi, dan strip.
     fun onNoHpChange(v: String) = ubah { copy(noHp = v.filter { it.isDigit() || it == '+' || it == ' ' || it == '-' }) }
 
     fun onPasswordChange(v: String) = ubah { copy(password = v) }
 
     fun onKonfirmasiChange(v: String) = ubah { copy(konfirmasi = v) }
 
+    // Centang persetujuan syarat dan ketentuan.
     fun onSetujuChange(v: Boolean) = ubah { copy(setuju = v) }
 
+    // Ikon mata: tampilkan atau sembunyikan password.
     fun togglePasswordTerlihat() = _uiState.update { it.copy(passwordTerlihat = !it.passwordTerlihat) }
 
     /** Field kehilangan fokus setelah difokuskan → mulai tampilkan error-nya. */
     fun sentuh(field: FieldDaftar) = _uiState.update { it.copy(disentuh = it.disentuh + field) }
 
+    // Tombol Daftar. Jika belum lengkap, tampilkan error di semua kolom; jika lengkap, buat akun.
     fun daftar() {
         val s = _uiState.value
         if (!s.bisaDaftar) {
@@ -203,6 +222,7 @@ class RegisterViewModel(
     private fun ubah(perubahan: RegisterUiState.() -> RegisterUiState) =
         _uiState.update { it.perubahan().copy(error = null) }
 
+    // Factory: cara membuat ViewModel ini dengan repository dari AppContainer (DI manual).
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {

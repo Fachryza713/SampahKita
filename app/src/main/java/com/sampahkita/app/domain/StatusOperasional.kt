@@ -9,6 +9,7 @@ import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
+// Tiga status Bank Sampah; warnanya hijau, kuning, dan merah di aplikasi.
 enum class StatusBuka { BUKA, TUTUP_SEBENTAR_LAGI, TUTUP }
 
 /**

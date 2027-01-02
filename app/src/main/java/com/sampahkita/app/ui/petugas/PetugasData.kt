@@ -28,6 +28,7 @@ data class StatHarian(
     val totalLiter: Double = 0.0,
 )
 
+// Saring pencairan yang masih menunggu, lalu lengkapi dengan nama nasabah dan Bank Sampah.
 fun pengajuanMenunggu(
     transaksi: List<Transaksi>,
     banks: List<BankSampah>,
@@ -43,6 +44,7 @@ fun pengajuanMenunggu(
             )
         }
 
+// Hitung jumlah setoran, kg, liter, dan rupiah di satu Bank Sampah pada satu hari.
 fun statHarian(transaksi: List<Transaksi>, bankSampahId: String?, tanggal: LocalDate): StatHarian {
     val setoran = transaksi.filter {
         it.jenis == JenisTransaksi.SETOR &&

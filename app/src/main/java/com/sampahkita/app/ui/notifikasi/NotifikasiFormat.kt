@@ -13,12 +13,14 @@ import java.time.format.DateTimeFormatter
 private val FORMAT_WAKTU: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 private val FORMAT_TANGGAL: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", LocaleIndonesia)
 
+// Judul kelompok di daftar notifikasi.
 enum class KelompokWaktu(val label: String) {
     HARI_INI("Hari ini"),
     KEMARIN("Kemarin"),
     LEBIH_LAMA("Lebih lama"),
 }
 
+// Satu kelompok waktu dan isinya.
 @Immutable
 data class KelompokNotifikasi(val waktu: KelompokWaktu, val notifikasi: List<Notifikasi>)
 

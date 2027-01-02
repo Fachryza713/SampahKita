@@ -12,6 +12,7 @@ import com.sampahkita.app.data.repository.POLA_KODE_TIKET
 /** Isi QR yang sudah dibaca dan valid. */
 data class TiketQr(val tiketId: String, val kode: String)
 
+// Awalan khusus SampahKita, supaya QR lain bisa dikenali dan ditolak.
 private const val AWALAN_QR = "sampahkita://tiket/"
 
 /**
@@ -20,8 +21,10 @@ private const val AWALAN_QR = "sampahkita://tiket/"
  */
 private val POLA_ISI_QR = Regex("""(?i:sampahkita://tiket/)([A-Za-z0-9_-]{1,64})\?k=([A-Za-z0-9-]{1,32})""")
 
+// Isi QR untuk satu tiket.
 fun buatIsiQr(tiket: TiketSetor): String = buatIsiQr(tiket.id, tiket.kodeQr)
 
+// Susun teks QR dari id dokumen dan kode tiket.
 fun buatIsiQr(tiketId: String, kode: String): String = "$AWALAN_QR$tiketId?k=$kode"
 
 /** Teks hasil pindai → [TiketQr]; null jika bukan QR tiket SampahKita. */

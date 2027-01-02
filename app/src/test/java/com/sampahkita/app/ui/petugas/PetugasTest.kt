@@ -14,6 +14,8 @@ import com.sampahkita.app.ui.petugas.katalog.validasiHarga
 import com.sampahkita.app.ui.petugas.scan.parseBerat
 import com.sampahkita.app.ui.petugas.scan.periksaTiket
 import com.sampahkita.app.ui.petugas.scan.pesanJumlahTidakValid
+import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -22,8 +24,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
-import java.time.LocalDate
-import java.time.LocalDateTime
 
 class PetugasTest {
 

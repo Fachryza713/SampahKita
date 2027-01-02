@@ -31,8 +31,10 @@ data class RekapSetoran(
     val kosong: Boolean get() = jumlahSetoran == 0
 }
 
+// Rekap setoran satu nasabah, untuk daftar di rekap petugas.
 data class RekapNasabah(val userId: String, val nama: String, val rekap: RekapSetoran)
 
+// Hanya setoran yang sudah dikonfirmasi petugas yang masuk rekap.
 private fun Transaksi.setoranBerhasil() = jenis == JenisTransaksi.SETOR && status == StatusTransaksi.BERHASIL
 
 /** Rekap semua setoran berhasil di [transaksi]; periode sudah disaring oleh query. */

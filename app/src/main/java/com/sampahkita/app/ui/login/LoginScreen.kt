@@ -62,6 +62,7 @@ import com.sampahkita.app.ui.components.LogoSampahKita
 import com.sampahkita.app.ui.components.NamaSampahKita
 import com.sampahkita.app.ui.theme.latarHalaman
 
+// Halaman masuk: username/email dan password, atau akun Google.
 @Composable
 fun LoginScreen(
     onLoginBerhasil: (User) -> Unit,
@@ -277,6 +278,7 @@ fun TombolGoogle(
     }
 }
 
+// Lingkaran loading kecil di dalam tombol.
 @Composable
 private fun ButtonProgress() {
     CircularProgressIndicator(

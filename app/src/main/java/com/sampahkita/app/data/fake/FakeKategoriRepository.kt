@@ -3,12 +3,13 @@ package com.sampahkita.app.data.fake
 import com.sampahkita.app.data.dummy.DummyData
 import com.sampahkita.app.data.model.KategoriSampah
 import com.sampahkita.app.data.repository.KategoriRepository
+import kotlin.math.roundToLong
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-import kotlin.math.roundToLong
 
+// Kategori dan harga sampah versi data palsu (disimpan di memori, hilang saat aplikasi ditutup).
 class FakeKategoriRepository : KategoriRepository {
 
     /** Harga dasar per kategori (faktor bank = 1,0). */

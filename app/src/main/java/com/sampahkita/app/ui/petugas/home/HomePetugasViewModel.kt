@@ -23,6 +23,7 @@ import com.sampahkita.app.ui.petugas.PengajuanItem
 import com.sampahkita.app.ui.petugas.StatHarian
 import com.sampahkita.app.ui.petugas.pengajuanMenunggu
 import com.sampahkita.app.ui.petugas.statHarian
+import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,8 +35,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import java.time.LocalDate
 
+// Semua yang ditampilkan beranda petugas.
 @Immutable
 data class HomePetugasUiState(
     val petugas: User? = null,
@@ -47,6 +48,7 @@ data class HomePetugasUiState(
     val pengajuanTerpotong: Boolean = false,
 )
 
+// Logika beranda petugas: statistik setoran dan pengajuan di unitnya.
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomePetugasViewModel(
     private val authRepository: AuthRepository,
@@ -63,6 +65,7 @@ class HomePetugasViewModel(
         .flatMapLatest { dataBeranda().asUiState() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
+    // Pantau setoran hari ini dan pengajuan yang menunggu. Petugas tanpa unit mendapat daftar kosong.
     private fun dataBeranda(): Flow<HomePetugasUiState> =
         authRepository.currentUser.distinctUntilChanged().flatMapLatest { petugas ->
             val unitId = petugas?.bankSampahId
@@ -86,8 +89,10 @@ class HomePetugasViewModel(
     val jumlahBelumDibaca: StateFlow<Int> = jumlahBelumDibaca(authRepository, notifikasiRepository)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
+    // Tombol "Coba lagi": ulangi pengambilan data dari awal.
     fun cobaLagi() = muatUlang.update { it + 1 }
 
+    // Factory: cara membuat ViewModel ini dengan repository dari AppContainer (DI manual).
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {

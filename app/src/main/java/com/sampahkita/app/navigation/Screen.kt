@@ -2,7 +2,9 @@ package com.sampahkita.app.navigation
 
 import android.net.Uri
 
+// Daftar semua halaman beserta alamatnya (route), supaya tidak ada alamat yang ditulis manual di tempat lain.
 sealed class Screen(val route: String, val judul: String) {
+    // Sebelum masuk akun
     data object Login : Screen("login", "Masuk")
     data object Register : Screen("register", "Daftar")
     data object LupaPassword : Screen("lupa_password", "Lupa Password")
@@ -11,8 +13,11 @@ sealed class Screen(val route: String, val judul: String) {
 
     // Nasabah
     data object Home : Screen("home", "Beranda")
+    // Peta Bank Sampah, rute, dan status buka.
     data object Peta : Screen("peta", "Peta Bank Sampah")
+    // Harga sampah hari ini dan simulasi pendapatan.
     data object Katalog : Screen("katalog", "Katalog Harga")
+    // Buat tiket setor lalu tampilkan QR-nya. Bisa dibuka dengan bank/kategori yang sudah terpilih.
     data object TiketSetor : Screen("tiket_setor", "Setor Sampah") {
         const val ARG_BANK_SAMPAH_ID = "bankSampahId"
         const val ARG_ITEMS = "items"
@@ -41,12 +46,14 @@ sealed class Screen(val route: String, val judul: String) {
         fun encodeItems(items: Map<String, Double>): String =
             items.entries.joinToString(",") { "${it.key}:${it.value}" }
 
+        // Kebalikan [encodeItems]; bagian yang formatnya salah dilewati.
         fun decodeItems(teks: String?): Map<String, Double> =
             teks.orEmpty().split(',').mapNotNull { bagian ->
                 val (id, jumlah) = bagian.split(':').takeIf { it.size == 2 } ?: return@mapNotNull null
                 jumlah.toDoubleOrNull()?.let { id to it }
             }.toMap()
     }
+    // Buku Tabungan: saldo dan riwayat transaksi.
     data object Tabungan : Screen("tabungan", "Buku Tabungan") {
         const val ARG_TRANSAKSI_ID = "transaksiId"
         const val ARG_TIKET_ID = "tiketId"
@@ -54,6 +61,7 @@ sealed class Screen(val route: String, val judul: String) {
         /** Argumen opsional untuk langsung membuka detail transaksi (dari notifikasi). */
         val routePattern = "$route?$ARG_TRANSAKSI_ID={$ARG_TRANSAKSI_ID}&$ARG_TIKET_ID={$ARG_TIKET_ID}"
 
+        // Alamat Buku Tabungan yang langsung membuka satu transaksi.
         fun createRoute(transaksiId: String? = null, tiketId: String? = null): String {
             val query = buildList {
                 transaksiId?.let { add("$ARG_TRANSAKSI_ID=${Uri.encode(it)}") }

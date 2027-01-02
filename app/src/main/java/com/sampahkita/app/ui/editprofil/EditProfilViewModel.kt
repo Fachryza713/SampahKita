@@ -23,6 +23,7 @@ import com.sampahkita.app.ui.register.normalisasiUsername
 import com.sampahkita.app.ui.register.validasiNama
 import com.sampahkita.app.ui.register.validasiNoHp
 import com.sampahkita.app.ui.register.validasiUsername
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -38,14 +39,15 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.coroutines.cancellation.CancellationException
 
 const val PESAN_PROFIL_DIPERBARUI = "Profil berhasil diperbarui"
 const val PESAN_FOTO_DIPERBARUI = "Foto profil diperbarui"
 const val PESAN_FOTO_DIHAPUS = "Foto profil dihapus"
 
+// Kolom yang bisa diubah di halaman ini.
 enum class FieldEdit { NAMA, USERNAME, NO_HP }
 
+// Semua yang ditampilkan halaman Edit Profil.
 @Immutable
 data class EditProfilUiState(
     /** Profil saat halaman dibuka; null selama belum terbaca. */
@@ -94,8 +96,10 @@ data class EditProfilUiState(
         FieldEdit.NO_HP -> validasiNoHp(noHp)
     }
 
+    // Error hanya tampil di kolom yang sudah diubah.
     fun errorUntuk(field: FieldEdit): String? = if (field in diubah) validasi(field) else null
 
+    // Benar jika ada isi yang berbeda dari profil tersimpan; tombol Simpan baru aktif.
     val adaPerubahan: Boolean
         get() = awal != null &&
             (nama.trim() != awal.nama || usernameBerubah || normalisasiNoHp(noHp) != awal.noHp)
@@ -110,6 +114,7 @@ data class EditProfilUiState(
     val adaYangBelumDisimpan: Boolean get() = (adaPerubahan && !tersimpan) || pratinjauFoto != null
 }
 
+// Logika Edit Profil: validasi, cek username, simpan profil, dan unggah foto.
 @OptIn(FlowPreview::class)
 class EditProfilViewModel(
     private val authRepository: AuthRepository,
@@ -157,6 +162,7 @@ class EditProfilViewModel(
         }
     }
 
+    // Dipanggil setiap kali nama diketik.
     fun onNamaChange(v: String) = _uiState.update { it.copy(nama = v, diubah = it.diubah + FieldEdit.NAMA) }
 
     /** Teks tidak diubah ke huruf kecil di sini (lihat RegisterViewModel.onUsernameChange). */
@@ -167,10 +173,12 @@ class EditProfilViewModel(
         usernameDiketik.value = normalisasiUsername(v)
     }
 
+    // Hanya menerima angka, +, spasi, dan strip.
     fun onNoHpChange(v: String) = _uiState.update {
         it.copy(noHp = v.filter { c -> c.isDigit() || c == '+' || c == ' ' || c == '-' }, diubah = it.diubah + FieldEdit.NO_HP)
     }
 
+    // Simpan perubahan profil ke database.
     fun simpan() {
         val s = _uiState.value
         val awal = s.awal ?: return
@@ -217,8 +225,10 @@ class EditProfilViewModel(
         }
     }
 
+    // Tutup pratinjau foto tanpa menyimpan (tidak bisa saat sedang mengunggah).
     fun batalFoto() = _uiState.update { if (it.mengunggahFoto) it else it.copy(pratinjauFoto = null) }
 
+    // Unggah foto di pratinjau sebagai foto profil.
     fun simpanFoto() {
         val s = _uiState.value
         val awal = s.awal ?: return
@@ -245,6 +255,7 @@ class EditProfilViewModel(
         ubahFoto(PESAN_FOTO_DIHAPUS) { userRepository.hapusFoto(awal.id) }
     }
 
+    // Langkah bersama simpan dan hapus foto: tandai sedang proses, jalankan [aksi], lalu tampilkan hasilnya.
     private fun ubahFoto(
         pesanSukses: String,
         sukses: (EditProfilUiState) -> EditProfilUiState = { it },
@@ -266,6 +277,7 @@ class EditProfilViewModel(
         }
     }
 
+    // Factory: cara membuat ViewModel ini dengan repository dari AppContainer (DI manual).
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {

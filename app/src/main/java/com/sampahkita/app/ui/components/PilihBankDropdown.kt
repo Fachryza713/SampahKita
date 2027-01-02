@@ -1,4 +1,4 @@
-package com.sampahkita.app.ui.common
+package com.sampahkita.app.ui.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,18 +26,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.domain.statusOperasional
-import com.sampahkita.app.ui.components.Kartu
-import com.sampahkita.app.ui.components.ringkasanBank
 import java.time.ZonedDateTime
 
-/** Kartu pilih Bank Sampah dengan menu dropdown. */
+/** Kartu pilih Bank Sampah dengan menu dropdown. [label] null = hanya nama bank yang tampil. */
 @Composable
 fun PilihBankDropdown(
     bankList: List<BankSampah>,
     terpilih: BankSampah?,
     onPilih: (BankSampah) -> Unit,
     modifier: Modifier = Modifier,
-    label: String = "Bank Sampah",
+    label: String? = "Bank Sampah",
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier) {
@@ -46,11 +44,13 @@ fun PilihBankDropdown(
                 Icon(Icons.Outlined.Storefront, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    if (label != null) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Text(
                         text = terpilih?.nama ?: "Pilih Bank Sampah",
                         style = MaterialTheme.typography.bodyLarge,

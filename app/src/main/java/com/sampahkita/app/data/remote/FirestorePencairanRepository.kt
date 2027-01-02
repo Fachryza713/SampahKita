@@ -22,10 +22,10 @@ import com.sampahkita.app.data.repository.OperasiGagalException
 import com.sampahkita.app.data.repository.PencairanRepository
 import com.sampahkita.app.data.repository.isiNotifPengajuan
 import com.sampahkita.app.ui.common.formatRupiah
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
-import kotlin.coroutines.cancellation.CancellationException
 
 /** Pencairan = dokumen `transaksi` berjenis PENCAIRAN. */
 class FirestorePencairanRepository(private val db: FirebaseFirestore) : PencairanRepository {
@@ -181,10 +181,12 @@ class FirestorePencairanRepository(private val db: FirebaseFirestore) : Pencaira
         return t
     }
 
+    // Tulis notifikasi di dalam transaksi yang sama, jadi saldo dan notifikasi berhasil atau gagal bersama.
     private fun Transaction.notifikasi(uid: String, notif: NotifikasiDto) {
         set(db.collection(FirestorePaths.notifikasi(uid)).document(), notif)
     }
 
+    // Label Logcat untuk file ini.
     private companion object {
         const val TAG = "PencairanRepo"
     }

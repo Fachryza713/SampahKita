@@ -4,13 +4,13 @@ import com.sampahkita.app.data.model.Notifikasi
 import com.sampahkita.app.data.model.TipeNotifikasi
 import com.sampahkita.app.data.repository.BATAS_HITUNG_BELUM_DIBACA
 import com.sampahkita.app.data.repository.NotifikasiRepository
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 
 /** Notifikasi di memori: uid → daftar (hilang saat aplikasi ditutup). */
 class FakeNotifikasiRepository(
@@ -62,10 +62,12 @@ class FakeNotifikasiRepository(
         ubah(uid) { listOf(notif) + it }
     }
 
+    // Ganti daftar notifikasi milik satu pengguna.
     private fun ubah(uid: String, ubah: (List<Notifikasi>) -> List<Notifikasi>) {
         semua.update { map -> map + (uid to ubah(map[uid].orEmpty())) }
     }
 
+    // Format waktu yang dipakai semua data: "2026-11-18 10:15".
     private companion object {
         val FORMAT_WAKTU: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
     }

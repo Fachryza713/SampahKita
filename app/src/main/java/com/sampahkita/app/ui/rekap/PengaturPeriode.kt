@@ -4,13 +4,14 @@ import androidx.lifecycle.SavedStateHandle
 import com.sampahkita.app.domain.PeriodeRekap
 import com.sampahkita.app.domain.rentangValid
 import com.sampahkita.app.ui.common.LocaleIndonesia
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
+// Dua cara memilih periode rekap.
 enum class ModePeriode(val label: String) {
     BULANAN("Bulanan"),
     RENTANG("Pilih tanggal"),
@@ -34,6 +35,7 @@ class PengaturPeriode(
     private val _pilihan = MutableStateFlow(baca())
     val pilihan: StateFlow<PilihanPeriode> = _pilihan.asStateFlow()
 
+    // Panah bulan: -1 mundur, 1 maju.
     fun geserBulan(jumlah: Long) = pilihBulan(_pilihan.value.bulan.plusMonths(jumlah))
 
     /** Bulan yang belum terjadi diabaikan. */
@@ -42,6 +44,7 @@ class PengaturPeriode(
         simpan(_pilihan.value.copy(mode = ModePeriode.BULANAN, bulan = bulan))
     }
 
+    // Pindah ke mode bulanan dengan bulan terakhir yang dipilih.
     fun pakaiBulanan() = simpan(_pilihan.value.copy(mode = ModePeriode.BULANAN))
 
     /** @return false jika belum pernah ada rentang yang diterapkan (pemilih tanggal perlu dibuka). */
@@ -57,6 +60,7 @@ class PengaturPeriode(
         simpan(_pilihan.value.copy(mode = ModePeriode.RENTANG, rentang = PeriodeRekap.Rentang(mulai, selesai)))
     }
 
+    // Simpan pilihan supaya tetap sama saat layar diputar.
     private fun simpan(baru: PilihanPeriode) {
         handle[KUNCI_MODE] = baru.mode.name
         handle[KUNCI_BULAN] = baru.bulan.toString()
@@ -65,6 +69,7 @@ class PengaturPeriode(
         _pilihan.value = baru
     }
 
+    // Baca pilihan tersimpan; jika belum ada, pakai bulan ini.
     private fun baca(): PilihanPeriode {
         val mulai = handle.get<String>(KUNCI_MULAI)
         val selesai = handle.get<String>(KUNCI_SELESAI)
@@ -79,6 +84,7 @@ class PengaturPeriode(
         )
     }
 
+    // Nama kunci penyimpanan pilihan periode.
     private companion object {
         const val KUNCI_MODE = "periodeMode"
         const val KUNCI_BULAN = "periodeBulan"
@@ -87,6 +93,7 @@ class PengaturPeriode(
     }
 }
 
+// Format tanggal berbahasa Indonesia untuk judul periode.
 private val FORMAT_BULAN = DateTimeFormatter.ofPattern("MMMM yyyy", LocaleIndonesia)
 private val FORMAT_TANGGAL = DateTimeFormatter.ofPattern("d MMMM yyyy", LocaleIndonesia)
 private val FORMAT_TANPA_TAHUN = DateTimeFormatter.ofPattern("d MMMM", LocaleIndonesia)

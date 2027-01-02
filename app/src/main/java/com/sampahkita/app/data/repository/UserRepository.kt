@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.Flow
  * transaksi konfirmasi setoran / persetujuan pencairan.
  */
 interface UserRepository {
+    // Profil satu pengguna (real-time); null jika tidak ada.
     fun user(id: String): Flow<User?>
 
     /**

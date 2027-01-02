@@ -7,6 +7,8 @@ import com.sampahkita.app.data.fake.FakeUserRepository
 import com.sampahkita.app.data.model.Notifikasi
 import com.sampahkita.app.data.model.Role
 import com.sampahkita.app.data.model.TipeNotifikasi
+import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
@@ -17,8 +19,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
-import java.time.LocalDateTime
 
 class NotifikasiTest {
 

@@ -9,9 +9,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,12 +54,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -113,6 +113,7 @@ import kotlinx.coroutines.withContext
 /** Ukuran avatar besar di Edit Profil. */
 private val UKURAN_AVATAR = 96.dp
 
+// Halaman Edit Profil: ganti foto, nama, username, dan no. HP.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditProfilScreen(
@@ -131,6 +132,7 @@ fun EditProfilScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    // Tampilkan pesan di bawah layar; pesan lama langsung diganti.
     fun tampilkan(pesan: String) {
         scope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
@@ -151,6 +153,7 @@ fun EditProfilScreen(
         if (berhasil && uri != null) viewModel.onFotoDipilih(uri) else hapusBerkasKamera(context)
     }
 
+    // Buka aplikasi kamera HP; hasil fotonya disimpan ke file sementara.
     fun bukaKamera() {
         val uri = buatUriKamera(context)
         uriKamera = uri.toString()
@@ -193,6 +196,7 @@ fun EditProfilScreen(
         if (state.tersimpan) onTersimpan(PESAN_PROFIL_DIPERBARUI)
     }
 
+    // Tombol kembali: tanya dulu jika masih ada perubahan yang belum disimpan.
     fun mintaKembali() {
         if (adaYangBelumDisimpan) dialogBuang = true else onKembali()
     }
@@ -372,6 +376,7 @@ fun EditProfilScreen(
     }
 }
 
+// Kolom username dengan status "sedang dicek", "tersedia", atau "sudah dipakai".
 @Composable
 private fun FieldUsername(state: EditProfilUiState, onUsernameChange: (String) -> Unit, enabled: Boolean) {
     val status = state.statusUsername
@@ -496,6 +501,7 @@ private fun PratinjauFoto(jpeg: ByteArray) {
     }
 }
 
+// Panel bawah untuk memilih sumber foto: galeri, kamera, atau hapus foto.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SheetPilihFoto(
@@ -530,6 +536,7 @@ private fun SheetPilihFoto(
     }
 }
 
+// Satu baris pilihan di panel foto.
 @Composable
 private fun BarisSheet(
     icon: ImageVector,

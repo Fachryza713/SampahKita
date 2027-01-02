@@ -23,6 +23,8 @@ import com.sampahkita.app.domain.hitungRekap
 import com.sampahkita.app.domain.rekapPerNasabah
 import com.sampahkita.app.ui.common.UiState
 import com.sampahkita.app.ui.common.asUiState
+import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -39,9 +41,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import java.time.LocalDate
-import java.time.YearMonth
 
+// Isi rekap untuk satu periode.
 @Immutable
 data class IsiRekap(
     val rekap: RekapSetoran,
@@ -99,6 +100,7 @@ class RekapViewModel(
     private val periode = PengaturPeriode(savedStateHandle, hariIni)
     private val muatUlang = MutableStateFlow(0)
 
+    // Rekap real-time; dihitung ulang saat periode diganti atau ada setoran baru.
     val uiState: StateFlow<RekapUiState> = authRepository.currentUser
         .map { it?.takeIf { user -> user.role == peran }?.pemilikData() }
         .distinctUntilChanged()
@@ -121,6 +123,7 @@ class RekapViewModel(
             RekapUiState(periode.pilihan.value, hariIni()),
         )
 
+    // Benar jika periode ini sudah tampil, jadi tidak perlu skeleton lagi.
     private fun sudahTampil(p: PeriodeRekap): Boolean = uiState.value.let {
         it.pilihan.aktif == p && (it.isi is UiState.Success || it.isi is UiState.Empty)
     }
@@ -128,12 +131,14 @@ class RekapViewModel(
     /** Id nasabah, atau unit petugas ("" jika petugas belum punya unit). */
     private fun User.pemilikData(): String = if (peran == Role.PETUGAS) bankSampahId.orEmpty() else id
 
+    // Ambil setoran sesuai peran: satu unit untuk petugas, milik sendiri untuk nasabah.
     private fun setoran(pemilik: String, p: PeriodeRekap): Flow<List<Transaksi>> = when {
         pemilik.isEmpty() -> flowOf(emptyList())
         peran == Role.PETUGAS -> transaksiRepository.setoranUnit(pemilik, p.mulai, p.selesai)
         else -> transaksiRepository.setoranNasabah(pemilik, p.mulai, p.selesai)
     }
 
+    // Fungsi pemilih periode di bawah ini hanya meneruskan ke [PengaturPeriode].
     fun geserBulan(jumlah: Long) = periode.geserBulan(jumlah)
 
     fun pilihBulan(bulan: YearMonth) = periode.pilihBulan(bulan)
@@ -144,8 +149,10 @@ class RekapViewModel(
 
     fun terapkanRentang(mulai: LocalDate, selesai: LocalDate) = periode.terapkanRentang(mulai, selesai)
 
+    // Tombol "Coba lagi": ulangi pengambilan data dari awal.
     fun cobaLagi() = muatUlang.update { it + 1 }
 
+    // Factory: satu ViewModel untuk dua layar rekap; [peran] menentukan data nasabah atau unit petugas.
     companion object {
         fun factory(peran: Role): ViewModelProvider.Factory = viewModelFactory {
             initializer {

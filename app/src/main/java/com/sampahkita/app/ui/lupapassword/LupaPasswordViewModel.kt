@@ -25,6 +25,7 @@ const val JEDA_KIRIM_ULANG_DETIK = 60
 const val PESAN_LINK_TERKIRIM =
     "Jika email terdaftar, link reset sudah dikirim. Cek kotak masuk atau folder spam."
 
+// Semua yang ditampilkan halaman Lupa Password.
 @Immutable
 data class LupaPasswordUiState(
     /** Email atau username. */
@@ -49,22 +50,29 @@ data class LupaPasswordUiState(
             }
         }
 
+    // Error baru tampil setelah kolomnya disentuh.
     fun errorTampil(): String? = if (disentuh) errorIdentifier else null
 
+    // Tombol aktif jika isian valid, tidak sedang mengirim, dan hitung mundur sudah habis.
     val bisaKirim: Boolean get() = errorIdentifier == null && !isLoading && sisaDetik == 0
 }
 
+// Logika Lupa Password: kirim link reset dan hitung mundur kirim ulang.
 class LupaPasswordViewModel(private val authRepository: AuthRepository) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LupaPasswordUiState())
     val uiState: StateFlow<LupaPasswordUiState> = _uiState.asStateFlow()
 
+    // Proses hitung mundur yang sedang berjalan.
     private var hitungMundur: Job? = null
 
+    // Dipanggil setiap kali email/username diketik.
     fun onIdentifierChange(v: String) = _uiState.update { it.copy(identifier = v, error = null) }
 
+    // Kolom ditinggalkan: error mulai boleh ditampilkan.
     fun sentuh() = _uiState.update { it.copy(disentuh = true) }
 
+    // Kirim link reset; jika berhasil, tombol dikunci 60 detik supaya tidak dikirim berkali-kali.
     fun kirim() {
         val s = _uiState.value
         if (!s.bisaKirim) {
@@ -86,6 +94,7 @@ class LupaPasswordViewModel(private val authRepository: AuthRepository) : ViewMo
         }
     }
 
+    // Kurangi sisa detik satu per satu sampai 0.
     private fun mulaiHitungMundur() {
         hitungMundur?.cancel()
         hitungMundur = viewModelScope.launch {
@@ -97,6 +106,7 @@ class LupaPasswordViewModel(private val authRepository: AuthRepository) : ViewMo
         }
     }
 
+    // Factory: cara membuat ViewModel ini dengan repository dari AppContainer (DI manual).
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer { LupaPasswordViewModel(appContainer().authRepository) }

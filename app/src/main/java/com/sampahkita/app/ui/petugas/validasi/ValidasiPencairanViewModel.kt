@@ -22,6 +22,7 @@ import com.sampahkita.app.ui.common.map
 import com.sampahkita.app.ui.common.toPesanIndonesia
 import com.sampahkita.app.ui.petugas.PengajuanItem
 import com.sampahkita.app.ui.petugas.pengajuanMenunggu
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -36,8 +37,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.coroutines.cancellation.CancellationException
 
+// Semua yang ditampilkan halaman Validasi.
 @Immutable
 data class ValidasiUiState(
     val pengajuan: List<PengajuanItem> = emptyList(),
@@ -52,6 +53,7 @@ data class ValidasiUiState(
     val bisaMuatLagi: Boolean = false,
 )
 
+// Logika Validasi: setujui (saldo dipotong) atau tolak (wajib isi alasan).
 @OptIn(ExperimentalCoroutinesApi::class)
 class ValidasiPencairanViewModel(
     private val authRepository: AuthRepository,
@@ -87,6 +89,7 @@ class ValidasiPencairanViewModel(
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
+    // Tombol "Coba lagi": ulangi pengambilan data dari awal.
     fun cobaLagi() = muatUlang.update { it + 1 }
 
     /** Dipanggil saat daftar di-scroll mendekati akhir. */
@@ -103,6 +106,7 @@ class ValidasiPencairanViewModel(
         return online
     }
 
+    // Setujui pencairan; saldo dicek dan dipotong di database, bukan di HP.
     fun setujui(item: PengajuanItem) {
         if (lokal.value.diproses != null || !cekOnline()) return
         lokal.update { it.copy(diproses = item.transaksi.id) }
@@ -124,12 +128,16 @@ class ValidasiPencairanViewModel(
         }
     }
 
+    // Buka dialog alasan penolakan.
     fun mulaiTolak(item: PengajuanItem) = lokal.update { it.copy(ditolak = item, alasan = "") }
 
+    // Alasan diketik, maksimal 120 karakter.
     fun onAlasanChange(teks: String) = lokal.update { it.copy(alasan = teks.take(120)) }
 
+    // Tutup dialog tanpa menolak.
     fun batalTolak() = lokal.update { it.copy(ditolak = null, alasan = "") }
 
+    // Kirim penolakan beserta alasannya; saldo nasabah tidak berubah.
     fun konfirmasiTolak() {
         val l = lokal.value
         val item = l.ditolak ?: return
@@ -152,6 +160,7 @@ class ValidasiPencairanViewModel(
         }
     }
 
+    // Factory: cara membuat ViewModel ini dengan repository dari AppContainer (DI manual).
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {

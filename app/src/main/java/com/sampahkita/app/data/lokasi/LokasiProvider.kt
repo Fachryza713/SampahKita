@@ -12,18 +12,19 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationListenerCompat
 import androidx.core.location.LocationManagerCompat
+import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
-import kotlin.math.asin
-import kotlin.math.cos
-import kotlin.math.pow
-import kotlin.math.sin
-import kotlin.math.sqrt
 
+// Satu titik di peta (garis lintang dan bujur).
 data class Koordinat(val lat: Double, val lng: Double)
 
 private const val JARI_JARI_BUMI_KM = 6371.0
@@ -48,6 +49,7 @@ class LokasiProvider(context: Context) {
     private val _lokasi = MutableStateFlow<Koordinat?>(null)
     val lokasi: StateFlow<Koordinat?> = _lokasi.asStateFlow()
 
+    // Benar jika pengguna sudah mengizinkan akses lokasi (perkiraan atau tepat).
     fun izinDiberikan(): Boolean = IZIN_LOKASI.any {
         ContextCompat.checkSelfPermission(appContext, it) == PackageManager.PERMISSION_GRANTED
     }
@@ -106,10 +108,12 @@ class LokasiProvider(context: Context) {
         awaitClose { lm.removeUpdates(listener) }
     }
 
+    // Simpan lokasi terbaru; layar yang memantau langsung ikut berubah.
     private fun simpan(lokasi: Location) {
         _lokasi.value = Koordinat(lokasi.latitude, lokasi.longitude)
     }
 
+    // Label Logcat dan daftar izin lokasi yang diminta.
     companion object {
         private const val TAG = "LokasiProvider"
 

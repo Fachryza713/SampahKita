@@ -16,6 +16,8 @@ import com.sampahkita.app.ui.common.UiState
 import com.sampahkita.app.ui.common.asUiState
 import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.toPesanIndonesia
+import java.time.LocalDateTime
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -33,9 +35,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.LocalDateTime
-import kotlin.coroutines.cancellation.CancellationException
 
+// Semua yang ditampilkan halaman Notifikasi.
 @Immutable
 data class NotifikasiUiState(
     val kelompok: List<KelompokNotifikasi> = emptyList(),
@@ -50,6 +51,7 @@ data class NotifikasiUiState(
     val jumlahDimuat: Int = 0,
 )
 
+// Logika Notifikasi: muat daftar, tandai dibaca, serta hapus dengan tombol "Urungkan".
 @OptIn(ExperimentalCoroutinesApi::class)
 class NotifikasiViewModel(
     private val authRepository: AuthRepository,
@@ -120,6 +122,7 @@ class NotifikasiViewModel(
         return tujuanNotifikasi(n, user.role)
     }
 
+    // Tombol "Tandai semua dibaca"; ketukan ganda diabaikan.
     fun tandaiSemuaDibaca() {
         val uid = pengguna.value?.id ?: return
         if (sedangMenandai.value) return
@@ -147,6 +150,7 @@ class NotifikasiViewModel(
         return true
     }
 
+    // Tombol "Urungkan": munculkan lagi notifikasi yang baru digeser.
     fun urungkanHapus(id: String) = disembunyikan.update { it - id }
 
     /**
@@ -158,8 +162,10 @@ class NotifikasiViewModel(
         notifikasiRepository.hapus(uid, id)
     }
 
+    // Tombol "Coba lagi": ulangi pengambilan data dari awal.
     fun cobaLagi() = muatUlang.update { it + 1 }
 
+    // Factory: cara membuat ViewModel ini dengan repository dari AppContainer (DI manual).
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {

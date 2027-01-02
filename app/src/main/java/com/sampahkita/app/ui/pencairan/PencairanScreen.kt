@@ -57,7 +57,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.model.StatusTransaksi
 import com.sampahkita.app.data.model.Transaksi
-import com.sampahkita.app.ui.common.PilihBankDropdown
 import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.formatTanggal
@@ -68,6 +67,7 @@ import com.sampahkita.app.ui.components.KontenUiState
 import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.MuatLagiSaatDekatAkhir
 import com.sampahkita.app.ui.components.PesanButuhKoneksi
+import com.sampahkita.app.ui.components.PilihBankDropdown
 import com.sampahkita.app.ui.components.SkeletonBaris
 import com.sampahkita.app.ui.components.SkeletonKartu
 import com.sampahkita.app.ui.components.TIPE_MUAT_LAGI
@@ -75,6 +75,7 @@ import com.sampahkita.app.ui.theme.IkonSampahKita
 import com.sampahkita.app.ui.theme.latarHalaman
 import com.sampahkita.app.ui.theme.warnaBarAtas
 
+// Halaman Pencairan: isi nominal, pilih Bank Sampah, ajukan, dan lihat status pengajuan.
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun PencairanScreen(
@@ -305,6 +306,7 @@ private fun labelPencairan(status: StatusTransaksi): String = when (status) {
     StatusTransaksi.DITOLAK -> "Ditolak"
 }
 
+// Satu pengajuan beserta statusnya (menunggu, berhasil, ditolak).
 @Composable
 private fun PengajuanRow(t: Transaksi) {
     val (latar, teks) = when (t.status) {

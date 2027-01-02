@@ -23,10 +23,13 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+// Pesan yang tampil di Profil setelah berhasil.
 const val PESAN_PASSWORD_DIUBAH = "Password berhasil diubah"
 
+// Kolom di form Ubah Password.
 enum class FieldPassword { LAMA, BARU, KONFIRMASI }
 
+// Semua yang ditampilkan halaman Ubah Password.
 @Immutable
 data class UbahPasswordUiState(
     val passwordLama: String = "",
@@ -44,6 +47,7 @@ data class UbahPasswordUiState(
     /** Akun hanya masuk dengan Google (tanpa provider password): form disembunyikan. */
     val dikelolaGoogle: Boolean = false,
 ) {
+    // Cek satu kolom; null berarti valid.
     fun validasi(field: FieldPassword): String? = when (field) {
         FieldPassword.LAMA -> if (passwordLama.isEmpty()) "Password lama wajib diisi" else null
         FieldPassword.BARU -> validasiPassword(passwordBaru)
@@ -51,17 +55,21 @@ data class UbahPasswordUiState(
         FieldPassword.KONFIRMASI -> validasiKonfirmasi(passwordBaru, konfirmasi)
     }
 
+    // Error dari server (password lama salah) didahulukan, lalu error isian yang sudah disentuh.
     fun errorUntuk(field: FieldPassword): String? =
         (if (field == FieldPassword.LAMA) errorLama else null)
             ?: if (field in disentuh) validasi(field) else null
 
+    // Dipakai batang kekuatan password.
     val kekuatan: KekuatanPassword get() = kekuatanPassword(passwordBaru)
 
+    // Tombol aktif jika semua kolom valid dan tidak sedang menyimpan.
     val bisaSimpan: Boolean
         get() = FieldPassword.entries.all { validasi(it) == null } && errorLama == null && !isLoading && !tersimpan &&
             !dikelolaGoogle
 }
 
+// Logika Ubah Password: server memeriksa password lama sebelum menggantinya.
 class UbahPasswordViewModel(private val authRepository: AuthRepository) : ViewModel() {
 
     private val _uiState = MutableStateFlow(UbahPasswordUiState(dikelolaGoogle = !authRepository.akunPunyaPassword()))
@@ -71,12 +79,14 @@ class UbahPasswordViewModel(private val authRepository: AuthRepository) : ViewMo
     /** Pesan error sekali tampil untuk Snackbar. */
     val pesan: Flow<String> = _pesan.receiveAsFlow()
 
+    // Fungsi on...Change dipanggil setiap kali isi kolomnya berubah.
     fun onPasswordLamaChange(v: String) = _uiState.update { it.copy(passwordLama = v, errorLama = null) }
 
     fun onPasswordBaruChange(v: String) = _uiState.update { it.copy(passwordBaru = v) }
 
     fun onKonfirmasiChange(v: String) = _uiState.update { it.copy(konfirmasi = v) }
 
+    // Ikon mata: tampilkan atau sembunyikan isi kolom.
     fun toggleTerlihat(field: FieldPassword) = _uiState.update {
         it.copy(terlihat = if (field in it.terlihat) it.terlihat - field else it.terlihat + field)
     }
@@ -84,6 +94,7 @@ class UbahPasswordViewModel(private val authRepository: AuthRepository) : ViewMo
     /** Field kehilangan fokus setelah difokuskan → mulai tampilkan error-nya. */
     fun sentuh(field: FieldPassword) = _uiState.update { it.copy(disentuh = it.disentuh + field) }
 
+    // Kirim password baru; password lama yang salah ditandai langsung di kolomnya.
     fun simpan() {
         val s = _uiState.value
         // Tombol mati selama loading; cek ini juga menahan ketukan ganda sebelum recompose.
@@ -105,6 +116,7 @@ class UbahPasswordViewModel(private val authRepository: AuthRepository) : ViewMo
         }
     }
 
+    // Factory: cara membuat ViewModel ini dengan repository dari AppContainer (DI manual).
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer { UbahPasswordViewModel(appContainer().authRepository) }

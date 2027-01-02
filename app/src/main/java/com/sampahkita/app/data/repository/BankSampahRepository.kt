@@ -3,9 +3,10 @@ package com.sampahkita.app.data.repository
 import com.sampahkita.app.data.lokasi.Koordinat
 import com.sampahkita.app.data.lokasi.jarakKm
 import com.sampahkita.app.data.model.BankSampah
-import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
 
+// Sumber data Bank Sampah. Layar hanya mengenal interface ini, jadi bisa memakai Firestore atau data palsu.
 interface BankSampahRepository {
     /**
      * Semua Bank Sampah (real-time). Urut dari yang terdekat jika lokasi HP tersedia;

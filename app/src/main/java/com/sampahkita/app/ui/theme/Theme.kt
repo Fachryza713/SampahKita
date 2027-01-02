@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.sampahkita.app.data.preferences.ThemeMode
 
+// Pasangkan warna di Color.kt ke peran warna Material 3 untuk tema terang.
 val LightColorScheme = lightColorScheme(
     primary = LightPrimary,
     onPrimary = LightOnPrimary,
@@ -49,6 +50,7 @@ val LightColorScheme = lightColorScheme(
     surfaceContainerHighest = LightSurfaceContainerHighest,
 )
 
+// Sama seperti di atas, untuk tema gelap.
 val DarkColorScheme = darkColorScheme(
     primary = DarkPrimary,
     onPrimary = DarkOnPrimary,
@@ -96,6 +98,7 @@ fun ThemeMode.isDarkTheme(): Boolean = when (this) {
     ThemeMode.SISTEM -> isSystemInDarkTheme()
 }
 
+// Tema seluruh aplikasi: warna, huruf, bentuk, dan transisi halus saat tema diganti.
 @Composable
 fun SampahKitaTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -118,12 +121,15 @@ fun SampahKitaTheme(
     }
 }
 
+// Lama perubahan warna saat tema diganti (0,4 detik).
 private const val DURASI_TRANSISI_MS = 400
 
+// Warna berubah perlahan, tidak langsung berganti.
 @Composable
 private fun Color.animated(): Color =
     animateColorAsState(this, tween(DURASI_TRANSISI_MS), label = "warnaTema").value
 
+// Transisi halus untuk warna kartu dan gradasi.
 @Composable
 private fun animateKedalaman(target: Kedalaman): Kedalaman = target.copy(
     kartu = target.kartu.animated(),

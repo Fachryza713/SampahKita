@@ -62,6 +62,7 @@ import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.hypot
 
+// Ukuran donat besar dan kecil, tebal cincin, serta celah antarpotongan.
 private val UKURAN_DONAT = 172.dp
 private val TEBAL_CINCIN = 22.dp
 private val UKURAN_DONAT_KECIL = 40.dp
@@ -135,9 +136,11 @@ fun deskripsiDonat(bagian: List<BagianDonat>, totalKg: Double): String =
 
 // ---------- Komponen ----------
 
+// Nama jenis sampah dari id-nya.
 fun namaKategori(kategori: List<KategoriSampah>, id: String): String =
     kategori.firstOrNull { it.id == id }?.nama ?: id
 
+// Ubah rekap menjadi potongan donat siap gambar (nama, kg, rupiah, warna).
 @Composable
 fun bagianDonat(rekap: RekapSetoran, kategori: List<KategoriSampah>): List<BagianDonat> =
     rekap.kategoriKg.map {
@@ -181,6 +184,7 @@ fun DonatDenganLegenda(
     }
 }
 
+// Donat besar yang bisa diketuk; rincian potongan tampil di tengah.
 @Composable
 private fun Donat(
     bagian: List<BagianDonat>,
@@ -330,11 +334,13 @@ private fun BarisLegenda(bagian: BagianDonat, dipilih: Boolean, bertumpuk: Boole
     }
 }
 
+// Nama jenis sampah di legenda.
 @Composable
 private fun NamaLegenda(nama: String, modifier: Modifier = Modifier) {
     Text(nama, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
 }
 
+// Jumlah kg di legenda.
 @Composable
 private fun JumlahLegenda(jumlah: String) {
     Text(
@@ -345,6 +351,7 @@ private fun JumlahLegenda(jumlah: String) {
     )
 }
 
+// Kotak kecil penanda warna jenis sampah.
 @Composable
 fun KotakWarna(warna: Color) {
     Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(warna))
@@ -400,6 +407,7 @@ private fun KartuMinyak(minyak: RekapKategori, nama: String) {
     }
 }
 
+// Ikon tetes untuk sampah cair (minyak jelantah).
 @Composable
 fun IkonTetes(kategoriId: String, modifier: Modifier = Modifier) {
     Icon(Icons.Outlined.WaterDrop, contentDescription = null, tint = warnaKategori(kategoriId), modifier = modifier)

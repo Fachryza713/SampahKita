@@ -50,9 +50,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -78,6 +78,7 @@ import com.sampahkita.app.ui.theme.latarHalaman
 import com.sampahkita.app.ui.theme.warnaBarAtas
 import kotlin.math.roundToLong
 
+// Halaman Scan & Timbang: pindai QR tiket, isi berat asli, lalu konfirmasi setoran.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScanScreen(viewModel: ScanViewModel = viewModel(factory = ScanViewModel.Factory)) {
@@ -227,6 +228,7 @@ private fun PesanTiketDitolak(pesan: String) {
     }
 }
 
+// Formulir berat hasil timbangan; total rupiah dihitung otomatis.
 @Composable
 private fun FormTimbangan(
     hasil: HasilScan.Ditemukan,
@@ -336,6 +338,7 @@ private fun FormTimbangan(
     }
 }
 
+// Tampil setelah setoran tersimpan: ringkasan dan tombol scan berikutnya.
 @Composable
 private fun LayarSukses(hasil: HasilScan.Sukses, onBerikutnya: () -> Unit) {
     Column(
@@ -390,6 +393,7 @@ private fun LayarSukses(hasil: HasilScan.Sukses, onBerikutnya: () -> Unit) {
     }
 }
 
+// Satu baris ringkasan: label di kiri, nilai di kanan.
 @Composable
 private fun BarisRingkas(label: String, nilai: String, tebal: Boolean = false) {
     Row {

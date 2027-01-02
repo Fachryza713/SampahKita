@@ -1,7 +1,6 @@
 package com.sampahkita.app.notifikasi
 
 import com.google.firebase.messaging.FirebaseMessagingService
-import com.google.firebase.messaging.RemoteMessage
 import com.sampahkita.app.SampahKitaApp
 
 /**
@@ -15,9 +14,5 @@ class SampahKitaMessagingService : FirebaseMessagingService() {
     @Deprecated("Registration token klasik FCM")
     override fun onNewToken(token: String) {
         (application as SampahKitaApp).container.pemantauNotifikasi.tokenFcmBaru(token)
-    }
-
-    override fun onMessageReceived(message: RemoteMessage) {
-        // TODO: FCM push via Cloud Functions
     }
 }

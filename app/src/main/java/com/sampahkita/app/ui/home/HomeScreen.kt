@@ -77,6 +77,7 @@ import com.sampahkita.app.ui.components.AvatarProfil
 import com.sampahkita.app.ui.components.BadgeStatusBank
 import com.sampahkita.app.ui.components.IkonKategori
 import com.sampahkita.app.ui.components.IkonWadah
+import com.sampahkita.app.ui.components.InfoKecil
 import com.sampahkita.app.ui.components.Kartu
 import com.sampahkita.app.ui.components.KartuKosong
 import com.sampahkita.app.ui.components.KartuUtama
@@ -91,6 +92,7 @@ import com.sampahkita.app.ui.theme.ThemeToggleButton
 import com.sampahkita.app.ui.theme.latarHalaman
 import com.sampahkita.app.ui.theme.warnaBarAtas
 
+// Beranda nasabah: saldo, tiket aktif, aksi cepat, harga hari ini, Bank Sampah terdekat, dan aktivitas terakhir.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
@@ -171,8 +173,10 @@ fun HomeScreen(
     }
 }
 
+// "Rina Lestari" menjadi "Rina".
 private fun User.namaDepan(): String = nama.substringBefore(' ')
 
+// Isi beranda yang bisa di-scroll, disusun per bagian.
 @Composable
 private fun HomeContent(
     state: HomeUiState,
@@ -256,6 +260,7 @@ private fun HomeContent(
 
 // ---------- Kartu Saldo ----------
 
+// Kartu hijau berisi saldo, total daur ulang, serta tombol Cairkan dan Riwayat.
 @Composable
 private fun SaldoCard(
     saldo: Long,
@@ -323,9 +328,11 @@ private fun SaldoCard(
 
 // ---------- Tiket aktif ----------
 
+// Nama Bank Sampah dari id-nya.
 private fun HomeUiState.namaBank(id: String): String =
     semuaBank.firstOrNull { it.id == id }?.nama ?: "Bank Sampah"
 
+// Kartu tiket yang belum dipindai; ketuk untuk membuka QR-nya lagi.
 @Composable
 private fun TiketAktifCard(
     tiket: TiketSetor,
@@ -374,6 +381,7 @@ private data class AksiItem(
     val warna: (ColorScheme) -> Pair<Color, Color>,
 )
 
+// Isi tombol aksi cepat beserta halaman tujuannya.
 private val aksiCepat = listOf(
     AksiItem("Setor Sampah", IkonSampahKita.Setor, Screen.TiketSetor) { it.primary to it.onPrimary },
     AksiItem("Peta Bank Sampah", IkonSampahKita.Peta, Screen.Peta) { it.secondaryContainer to it.onSecondaryContainer },
@@ -381,6 +389,7 @@ private val aksiCepat = listOf(
     AksiItem("Riwayat", Icons.AutoMirrored.Outlined.ReceiptLong, Screen.Tabungan) { it.primaryContainer to it.onPrimaryContainer },
 )
 
+// Deretan tombol pintas di beranda.
 @Composable
 private fun AksiCepat(onNavigate: (Screen) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier) {
@@ -428,6 +437,7 @@ private fun AksiCepat(onNavigate: (Screen) -> Unit, modifier: Modifier = Modifie
 
 // ---------- Harga Hari Ini ----------
 
+// Judul bagian, dengan tombol "Lihat semua" jika ada tujuannya.
 @Composable
 private fun SectionHeader(judul: String, onLihatSemua: (() -> Unit)? = null) {
     Row(
@@ -450,6 +460,7 @@ private fun SectionHeader(judul: String, onLihatSemua: (() -> Unit)? = null) {
     }
 }
 
+// Kartu kecil satu jenis sampah dan harganya hari ini.
 @Composable
 private fun KategoriCard(kategori: KategoriSampah) {
     Kartu(
@@ -477,6 +488,7 @@ private fun KategoriCard(kategori: KategoriSampah) {
 
 // ---------- Bank Sampah Terdekat ----------
 
+// Kartu Bank Sampah terdekat: status buka, jarak, dan tombol ke peta.
 @Composable
 private fun BankTerdekatCard(
     bank: BankSampah,
@@ -520,26 +532,9 @@ private fun BankTerdekatCard(
     }
 }
 
-@Composable
-private fun InfoKecil(icon: ImageVector, teks: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(14.dp),
-        )
-        Spacer(Modifier.width(4.dp))
-        Text(
-            text = teks,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
 // ---------- Aktivitas Terakhir ----------
 
+// Satu baris aktivitas: setoran (+, hijau) atau pencairan (−, merah).
 @Composable
 private fun TransaksiItem(transaksi: Transaksi) {
     val isSetor = transaksi.jenis == JenisTransaksi.SETOR

@@ -47,6 +47,7 @@ import com.sampahkita.app.ui.register.FieldTeks
 import com.sampahkita.app.ui.theme.latarHalaman
 import com.sampahkita.app.ui.theme.warnaBarAtas
 
+// Halaman Lupa Password: kirim link reset ke email pengguna.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LupaPasswordScreen(
@@ -56,6 +57,7 @@ fun LupaPasswordScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
 
+    // Tutup keyboard lalu kirim link.
     fun kirim() {
         focusManager.clearFocus()
         viewModel.kirim()

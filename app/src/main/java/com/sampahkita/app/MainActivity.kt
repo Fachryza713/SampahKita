@@ -3,12 +3,12 @@ package com.sampahkita.app
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import android.util.Log
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -35,8 +35,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
+// Pintu masuk aplikasi. Hanya ada satu Activity; semua halaman dibuat dengan Compose dan dipasang di sini.
 class MainActivity : ComponentActivity() {
 
+    // Menyimpan pilihan tema terang/gelap selama aplikasi terbuka.
     private val themeViewModel: ThemeViewModel by viewModels { ThemeViewModel.Factory }
 
     /** true jika dibuka dari pop-up notifikasi; AppNavHost lalu membuka halaman Notifikasi. */
@@ -51,6 +53,7 @@ class MainActivity : ComponentActivity() {
      */
     private var tujuanAwal by mutableStateOf<String?>(null)
 
+    // Urutan saat aplikasi dibuka: splash sistem, muat tema, animasi pembuka, lalu halaman pertama sesuai status login.
     override fun onCreate(savedInstanceState: Bundle?) {
         // Wajib sebelum super.onCreate: memasang tema splash lalu menggantinya dengan Theme.SampahKita.
         val splash = installSplashScreen()
@@ -89,11 +92,13 @@ class MainActivity : ComponentActivity() {
         return status
     }
 
+    // Dipanggil saat pop-up notifikasi diketuk ketika aplikasi sudah terbuka.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         periksaIntent(intent)
     }
 
+    // Cek apakah aplikasi dibuka dari pop-up notifikasi. Dibuka ulang dari Recent Apps tidak dihitung.
     private fun periksaIntent(intent: Intent?) {
         val dariRiwayat = ((intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
         if (intent?.getBooleanExtra(EXTRA_BUKA_NOTIFIKASI, false) == true && !dariRiwayat) {
@@ -101,6 +106,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // Memasang seluruh tampilan: tema, animasi pembuka, lalu AppNavHost yang mengatur perpindahan halaman.
     private fun tampilkanKonten(putarAnimasi: Boolean) {
         setContent {
             val themeMode by themeViewModel.themeMode.collectAsStateWithLifecycle()
@@ -151,6 +157,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // Label Logcat, batas tunggu status login, dan warna bawaan navigation bar.
     private companion object {
         const val TAG = "MainActivity"
         const val BATAS_TUNGGU_SESI_MS = 10_000L

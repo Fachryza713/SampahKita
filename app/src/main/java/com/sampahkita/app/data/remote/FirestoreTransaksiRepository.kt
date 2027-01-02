@@ -10,12 +10,12 @@ import com.sampahkita.app.data.model.Transaksi
 import com.sampahkita.app.data.remote.dto.TransaksiDto
 import com.sampahkita.app.data.repository.TransaksiRepository
 import com.sampahkita.app.domain.batasWaktu
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.tasks.await
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.tasks.await
 
 /** Query di sini memakai indeks komposit di `firestore.indexes.json`. */
 class FirestoreTransaksiRepository(private val db: FirebaseFirestore) : TransaksiRepository {
@@ -38,6 +38,7 @@ class FirestoreTransaksiRepository(private val db: FirebaseFirestore) : Transaks
         koleksi.whereEqualTo(Field.BANK_SAMPAH_ID, bankSampahId)
             .setoranPada(mulai, selesai, Query.Direction.ASCENDING)
 
+    // Lanjutkan query: hanya setoran di antara dua tanggal, lalu pantau real-time. Dipakai halaman rekap.
     private fun Query.setoranPada(mulai: LocalDate, selesai: LocalDate, arah: Query.Direction): Flow<List<Transaksi>> {
         val batas = batasWaktu(mulai, selesai, ZoneId.systemDefault())
         return whereEqualTo(Field.JENIS, JenisTransaksi.SETOR.name)

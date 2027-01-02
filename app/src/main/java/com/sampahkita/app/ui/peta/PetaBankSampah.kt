@@ -23,8 +23,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -109,16 +109,19 @@ class KontrolPeta {
     internal var lebarPx = 0
     internal var tinggiPx = 0
 
+    // Peta selesai dimuat: simpan, lalu jalankan perintah kamera yang tertunda.
     internal fun siap(map: MapLibreMap) {
         peta = map
         tertunda?.invoke(map)
         tertunda = null
     }
 
+    // Peta ditutup: lupakan supaya tidak dipakai lagi.
     internal fun lepas() {
         peta = null
     }
 
+    // Jalankan perintah kamera sekarang, atau simpan dulu jika peta belum siap.
     private fun jalankan(aksi: (MapLibreMap) -> Unit) {
         peta?.let(aksi) ?: run { tertunda = aksi }
     }
@@ -128,6 +131,7 @@ class KontrolPeta {
         it.animateCamera(keTitik(lat, lng, ZOOM_FOKUS), DURASI_ANIMASI_MS)
     }
 
+    // Geser kamera ke lokasi HP.
     fun keLokasiSaya(posisi: Koordinat) = jalankan {
         it.animateCamera(keTitik(posisi.lat, posisi.lng, ZOOM_LOKASI_SAYA), DURASI_ANIMASI_MS)
     }

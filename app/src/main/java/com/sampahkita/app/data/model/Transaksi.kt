@@ -1,13 +1,16 @@
 package com.sampahkita.app.data.model
 
+// SETOR menambah saldo, PENCAIRAN mengurangi saldo.
 enum class JenisTransaksi { SETOR, PENCAIRAN }
 
+// Status transaksi beserta teks yang tampil di aplikasi.
 enum class StatusTransaksi(val label: String) {
     BERHASIL("Berhasil"),
     MENUNGGU_VALIDASI("Menunggu Validasi"),
     DITOLAK("Ditolak"),
 }
 
+// Satu baris riwayat di Buku Tabungan: setoran atau pencairan.
 data class Transaksi(
     val id: String,
     val jenis: JenisTransaksi,

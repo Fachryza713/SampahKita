@@ -26,6 +26,7 @@ fun Query.snapshotFlow(): Flow<QuerySnapshot> = callbackFlow {
     awaitClose { registration.remove() }
 }
 
+// Pantau satu dokumen secara real-time sebagai Flow. Listener dilepas otomatis saat tidak dipakai lagi.
 fun DocumentReference.snapshotFlow(): Flow<DocumentSnapshot> = callbackFlow {
     val registration = addSnapshotListener { snapshot, error ->
         when {

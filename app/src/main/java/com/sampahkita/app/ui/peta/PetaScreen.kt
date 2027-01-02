@@ -141,15 +141,16 @@ import com.sampahkita.app.ui.components.BadgeStatusBank
 import com.sampahkita.app.ui.components.EmptyState
 import com.sampahkita.app.ui.components.ErrorState
 import com.sampahkita.app.ui.components.IkonWadah
+import com.sampahkita.app.ui.components.InfoKecil
 import com.sampahkita.app.ui.components.Kartu
 import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.SkeletonKartu
 import com.sampahkita.app.ui.components.TombolAksi
 import com.sampahkita.app.ui.theme.IkonSampahKita
 import com.sampahkita.app.ui.theme.LocalKedalaman
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /** Tinggi ringkas sementara, hanya dipakai sampai handle dan kartu ringkas selesai diukur. */
 private val TINGGI_RINGKAS_AWAL = 200.dp
@@ -216,6 +217,7 @@ fun PetaScreen(
     var petaGagal by rememberSaveable { mutableStateOf(false) }
     var percobaanPeta by remember { mutableIntStateOf(0) }
 
+    // Buka halaman Pengaturan Android (izin aplikasi atau GPS).
     fun bukaPengaturan(aksi: String, denganPaket: Boolean) {
         val intent = Intent(aksi).apply {
             if (denganPaket) data = Uri.fromParts("package", context.packageName, null)
@@ -224,6 +226,7 @@ fun PetaScreen(
         runCatching { context.startActivity(intent) }
     }
 
+    // Pesan di bawah layar yang punya tombol, mis. "Nyalakan" GPS.
     fun pesanDenganAksi(pesan: String, aksi: String, onAksi: () -> Unit) {
         scope.launch {
             val hasilSnackbar = snackbarHostState.showSnackbar(pesan, actionLabel = aksi, duration = SnackbarDuration.Long)
@@ -276,6 +279,7 @@ fun PetaScreen(
     }
     LaunchedEffect(Unit) { viewModel.pesan.collect { snackbarHostState.showSnackbar(it) } }
 
+    // Buka atau ringkas panel daftar.
     fun aturSheet(terbuka: Boolean) {
         scope.launch { if (terbuka) sheetState.expand() else sheetState.partialExpand() }
     }
@@ -315,6 +319,7 @@ fun PetaScreen(
         scope.launch { pagerState.animateScrollToPage(indeks) }
     }
 
+    // Tutup detail dengan animasi, baru jalankan [lalu].
     fun tutupSheetDetail(lalu: () -> Unit = {}) {
         scope.launch { sheetDetailState.hide() }.invokeOnCompletion {
             viewModel.tutupDetail()
@@ -651,6 +656,7 @@ private fun IsiRingkas(
     }
 }
 
+// Satu baris ikon dan pesan saat panel ringkas tidak punya kartu untuk ditampilkan.
 @Composable
 private fun PesanRingkas(ikon: ImageVector, teks: String) {
     Row(
@@ -1004,6 +1010,7 @@ private fun ringkasanRute(panel: PanelRute): String {
     }
 }
 
+// Tombol filter yang bisa dinyalakan dan dimatikan.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FilterChipSederhana(label: String, selected: Boolean, onClick: () -> Unit) {
@@ -1031,6 +1038,7 @@ private fun IkonBank(ukuran: Dp) {
     )
 }
 
+// Satu Bank Sampah di daftar: nama, alamat, jarak, dan status buka.
 @Composable
 private fun BankSampahCard(
     item: BankSampahItem,
@@ -1079,24 +1087,7 @@ private fun BankSampahCard(
     }
 }
 
-@Composable
-private fun InfoKecil(icon: ImageVector, teks: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(14.dp),
-        )
-        Spacer(Modifier.width(4.dp))
-        Text(
-            text = teks,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
+// Isi panel detail: alamat, jarak, jadwal, kontak, serta tombol setor dan petunjuk arah.
 @Composable
 private fun DetailBankSampah(
     item: BankSampahItem,
@@ -1209,6 +1200,7 @@ private fun JadwalOperasional(item: BankSampahItem, hariIni: HariOperasional) {
     }
 }
 
+// Satu baris detail: ikon, label, dan nilainya.
 @Composable
 private fun BarisDetail(icon: ImageVector, label: String, nilai: String) {
     Row(Modifier.padding(vertical = 6.dp)) {

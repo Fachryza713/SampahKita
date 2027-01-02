@@ -1,9 +1,9 @@
 package com.sampahkita.app.data.rute
 
 import com.sampahkita.app.data.lokasi.Koordinat
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.io.IOException
 
 class RuteOsrmTest {
 

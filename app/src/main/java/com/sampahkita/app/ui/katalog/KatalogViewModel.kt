@@ -15,6 +15,7 @@ import com.sampahkita.app.ui.common.UiState
 import com.sampahkita.app.ui.common.asUiState
 import com.sampahkita.app.ui.common.formatAngkaJumlah
 import com.sampahkita.app.ui.common.map
+import kotlin.math.roundToLong
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,12 +28,12 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlin.math.roundToLong
 
 /** Langkah dan batas per kategori; angkanya sama untuk kg maupun liter. */
 const val LANGKAH_KG = 0.5
 const val MAKS_KG = 100.0
 
+// Semua yang ditampilkan halaman Katalog.
 @Immutable
 data class KatalogUiState(
     val bankList: List<BankSampah> = emptyList(),
@@ -61,6 +62,7 @@ private data class DataKatalog(
     val kategori: List<KategoriSampah>,
 )
 
+// Logika Katalog: pilih Bank Sampah, ambil harganya, dan hitung simulasi.
 @OptIn(ExperimentalCoroutinesApi::class)
 class KatalogViewModel(
     private val kategoriRepository: KategoriRepository,
@@ -80,6 +82,7 @@ class KatalogViewModel(
         hasil.map { d -> l.copy(bankList = d.bankList, bankTerpilih = d.bankTerpilih, kategori = d.kategori) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
+    // Harga mengikuti Bank Sampah yang dipilih; jika belum memilih, pakai yang pertama.
     private fun dataKatalog(): Flow<DataKatalog> {
         val banks = bankSampahRepository.bankSampah()
         val terpilih = combine(banks, bankDipilihId) { list, id -> list.firstOrNull { it.id == id } ?: list.firstOrNull() }
@@ -88,14 +91,18 @@ class KatalogViewModel(
         return combine(banks, terpilih, kategori) { list, bank, k -> DataKatalog(list, bank, k) }
     }
 
+    // Ganti Bank Sampah; daftar harga ikut berubah.
     fun pilihBank(bank: BankSampah) {
         bankDipilihId.value = bank.id
     }
 
+    // Tombol "Coba lagi": ulangi pengambilan data dari awal.
     fun cobaLagi() = muatUlang.update { it + 1 }
 
+    // Tombol + di baris berat.
     fun tambah(kategoriId: String) = ubahBerat(kategoriId) { it + LANGKAH_KG }
 
+    // Tombol − di baris berat.
     fun kurangi(kategoriId: String) = ubahBerat(kategoriId) { it - LANGKAH_KG }
 
     /** Input diketik: terima angka dengan koma/titik desimal. */
@@ -113,8 +120,10 @@ class KatalogViewModel(
         }
     }
 
+    // Kosongkan semua isian simulasi.
     fun reset() = lokal.update { it.copy(berat = emptyMap(), inputTeks = emptyMap(), melebihiMaks = emptySet()) }
 
+    // Ubah berat satu kategori dan jaga tetap di antara 0 dan batas maksimal.
     private fun ubahBerat(kategoriId: String, ubah: (Double) -> Double) {
         lokal.update { s ->
             val baru = ubah(s.berat[kategoriId] ?: 0.0).coerceIn(0.0, MAKS_KG)
@@ -126,6 +135,7 @@ class KatalogViewModel(
         }
     }
 
+    // Factory: cara membuat ViewModel ini dengan repository dari AppContainer (DI manual).
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {

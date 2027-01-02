@@ -28,11 +28,14 @@ class ListenerBersama<T>(
     private val scope: CoroutineScope,
     private val sumber: () -> Flow<T>,
 ) {
+    // Satu listener yang sedang berjalan beserta hasil terakhirnya.
     private class Bagian<T>(val job: Job, val hasil: SharedFlow<Result<T>>)
 
+    // Pengunci supaya dua layar yang dibuka bersamaan tidak memasang dua listener.
     private val kunci = Any()
     private var aktif: Bagian<T>? = null
 
+    // Dipakai tiap layar: ikut listener yang sudah ada. Jika listener error, dilepas supaya bisa dicoba lagi.
     fun asFlow(): Flow<T> = flow {
         val bagian = ambil()
         bagian.hasil.collect { hasil ->
@@ -44,10 +47,12 @@ class ListenerBersama<T>(
         }
     }
 
+    // Pakai listener yang aktif, atau buat baru jika belum ada.
     private fun ambil(): Bagian<T> = synchronized(kunci) {
         aktif ?: buat().also { aktif = it }
     }
 
+    // Pasang listener baru dan bagikan hasilnya ke semua layar.
     private fun buat(): Bagian<T> {
         // Job sendiri per listener, agar coroutine berbaginya bisa dihentikan setelah error.
         val job = SupervisorJob(scope.coroutineContext[Job])
@@ -62,6 +67,7 @@ class ListenerBersama<T>(
         return Bagian(job, hasil)
     }
 
+    // Hentikan listener yang error supaya percobaan berikutnya memasang yang baru.
     private fun lepas(bagian: Bagian<T>) {
         synchronized(kunci) { if (aktif === bagian) aktif = null }
         bagian.job.cancel()

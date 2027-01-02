@@ -15,6 +15,7 @@ enum class HariOperasional(val hari: DayOfWeek, val label: String) {
     MINGGU(DayOfWeek.SUNDAY, "Minggu"),
     ;
 
+    // Ubah hari dari kalender Java ke [HariOperasional].
     companion object {
         fun dari(hari: DayOfWeek): HariOperasional = entries.first { it.hari == hari }
     }
@@ -23,6 +24,7 @@ enum class HariOperasional(val hari: DayOfWeek, val label: String) {
 /** Jam operasional satu hari: [buka] termasuk, [tutup] tidak (tutup 15.00 = 15.00 sudah tutup). */
 data class JamBukaTutup(val buka: LocalTime, val tutup: LocalTime)
 
+// Data satu Bank Sampah: nama, alamat, titik peta, jarak, dan jadwal buka.
 data class BankSampah(
     val id: String,
     val nama: String,

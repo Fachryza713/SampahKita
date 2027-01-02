@@ -48,11 +48,13 @@ private val FORMAT_WAKTU: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-
 fun Timestamp?.keTeksWaktu(zona: ZoneId = ZoneId.systemDefault()): String =
     LocalDateTime.ofInstant(this?.toInstant() ?: Instant.now(), zona).format(FORMAT_WAKTU)
 
+// Teks dari Firestore menjadi enum. Teks yang tidak dikenal memakai nilai [bawaan], jadi aplikasi tidak crash.
 private inline fun <reified T : Enum<T>> String.keEnum(bawaan: T): T =
     enumValues<T>().firstOrNull { it.name == this } ?: bawaan
 
 // ---------- users ----------
 
+// Dokumen `users` menjadi [User].
 fun UserDto.toDomain(): User = User(
     id = id,
     nama = nama,
@@ -82,6 +84,7 @@ fun User.toDto(): UserDto = UserDto(
 
 // ---------- notifikasi ----------
 
+// Dokumen notifikasi menjadi [Notifikasi].
 fun NotifikasiDto.toDomain(): Notifikasi = Notifikasi(
     id = id,
     judul = judul,
@@ -147,6 +150,7 @@ fun bacaJamOperasional(data: Map<String, List<String>>): Map<HariOperasional, Ja
         else hari to JamBukaTutup(buka, tutup)
     }.toMap()
 
+// "08:00" menjadi jam; null jika formatnya salah.
 private fun String.keJam(): LocalTime? = runCatching { LocalTime.parse(trim(), BACA_JAM_FIRESTORE) }.getOrNull()
 
 /** Kebalikan [bacaJamOperasional]: jadwal domain → {"SENIN": ["08:00", "15:00"]}. */
@@ -185,6 +189,7 @@ fun BankSampah.toDto(): BankSampahDto = BankSampahDto(
 
 // ---------- tiket ----------
 
+// Satu item tiket/transaksi menjadi [ItemSetor].
 fun ItemTiketDto.toDomain(): ItemSetor = denganSatuan().let { item ->
     ItemSetor(
         kategoriId = item.kategoriId,
@@ -237,20 +242,14 @@ fun TiketDto.toDomain(sekarang: Instant = Instant.now()): TiketSetor {
 
 // ---------- transaksi ----------
 
+// Status di database menjadi status yang tampil: DISETUJUI dan SELESAI sama-sama "Berhasil".
 fun StatusTransaksiFirestore.toDomain(): StatusTransaksi = when (this) {
     StatusTransaksiFirestore.MENUNGGU -> StatusTransaksi.MENUNGGU_VALIDASI
     StatusTransaksiFirestore.DISETUJUI, StatusTransaksiFirestore.SELESAI -> StatusTransaksi.BERHASIL
     StatusTransaksiFirestore.DITOLAK -> StatusTransaksi.DITOLAK
 }
 
-/** BERHASIL disimpan sebagai SELESAI untuk setoran dan DISETUJUI untuk pencairan. */
-fun StatusTransaksi.toFirestore(jenis: JenisTransaksi): StatusTransaksiFirestore = when (this) {
-    StatusTransaksi.MENUNGGU_VALIDASI -> StatusTransaksiFirestore.MENUNGGU
-    StatusTransaksi.DITOLAK -> StatusTransaksiFirestore.DITOLAK
-    StatusTransaksi.BERHASIL ->
-        if (jenis == JenisTransaksi.SETOR) StatusTransaksiFirestore.SELESAI else StatusTransaksiFirestore.DISETUJUI
-}
-
+// Dokumen `transaksi` menjadi [Transaksi] untuk riwayat.
 fun TransaksiDto.toDomain(): Transaksi = Transaksi(
     id = id,
     jenis = jenis.keEnum(JenisTransaksi.SETOR),

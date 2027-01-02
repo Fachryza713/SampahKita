@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
+// Tiket setor: dibuat nasabah, dicari dan dikonfirmasi petugas.
 interface TiketRepository {
     /** Tiket milik nasabah, terbaru dulu (real-time). */
     fun tiketSaya(nasabahId: String): Flow<List<TiketSetor>>
@@ -38,6 +39,7 @@ interface TiketRepository {
     fun tiket(nasabahId: String, tiketId: String): Flow<TiketSetor?> =
         tiketSaya(nasabahId).map { list -> list.firstOrNull { it.id == tiketId } }.distinctUntilChanged()
 
+    // Nasabah: batalkan tiket yang belum dipindai.
     suspend fun batalkan(tiketId: String)
 
     /** Petugas: cari tiket berdasarkan kode QR (tidak peka huruf besar/kecil). null jika tidak ada. */

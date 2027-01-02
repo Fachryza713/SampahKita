@@ -4,6 +4,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
+// Ukuran huruf bawaan Material 3 sebagai dasar.
 private val Bawaan = Typography()
 
 /**

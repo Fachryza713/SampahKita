@@ -34,6 +34,7 @@ import kotlinx.coroutines.launch
 /** Field form Lengkapi Profil: seperti Daftar, tanpa email & password. */
 val FIELD_LENGKAPI_PROFIL = listOf(FieldDaftar.NAMA, FieldDaftar.USERNAME, FieldDaftar.NO_HP)
 
+// Semua yang ditampilkan halaman Lengkapi Profil.
 @Immutable
 data class LengkapiProfilUiState(
     /** Email akun Google; hanya ditampilkan, tidak bisa diubah. */
@@ -57,6 +58,7 @@ data class LengkapiProfilUiState(
     /** true setelah logout selesai → ke Login. */
     val keluar: Boolean = false,
 ) {
+    // Cek satu kolom; null berarti valid.
     fun validasi(field: FieldDaftar): String? = when (field) {
         FieldDaftar.NAMA -> validasiNama(nama)
         FieldDaftar.USERNAME -> validasiUsername(usernameNormal)
@@ -79,6 +81,7 @@ data class LengkapiProfilUiState(
     val bisaSimpan: Boolean get() = formValid && !sibuk
 }
 
+// Logika Lengkapi Profil: akun Google baru wajib mengisi username dan no. HP dulu.
 @OptIn(FlowPreview::class)
 class LengkapiProfilViewModel(private val authRepository: AuthRepository) : ViewModel() {
 
@@ -110,6 +113,7 @@ class LengkapiProfilViewModel(private val authRepository: AuthRepository) : View
         }
     }
 
+    // Dipanggil setiap kali nama diketik.
     fun onNamaChange(v: String) = ubah { copy(nama = v) }
 
     /** Teks tidak diubah ke huruf kecil di sini (lihat RegisterViewModel.onUsernameChange). */
@@ -118,13 +122,16 @@ class LengkapiProfilViewModel(private val authRepository: AuthRepository) : View
         usernameDiketik.value = normalisasiUsername(v)
     }
 
+    // Hanya menerima angka, +, spasi, dan strip.
     fun onNoHpChange(v: String) = ubah { copy(noHp = v.filter { it.isDigit() || it == '+' || it == ' ' || it == '-' }) }
 
+    // Centang persetujuan syarat dan ketentuan.
     fun onSetujuChange(v: Boolean) = ubah { copy(setuju = v) }
 
     /** Field kehilangan fokus setelah difokuskan → mulai tampilkan error-nya. */
     fun sentuh(field: FieldDaftar) = _uiState.update { it.copy(disentuh = it.disentuh + field) }
 
+    // Simpan profil. Jika belum lengkap, tampilkan error di semua kolom.
     fun simpan() {
         val s = _uiState.value
         if (!s.bisaSimpan) {
@@ -162,6 +169,7 @@ class LengkapiProfilViewModel(private val authRepository: AuthRepository) : View
         _uiState.update { it.copy(tampilDialogBatal = true) }
     }
 
+    // Tetap di halaman ini (batal keluar).
     fun tutupDialogBatal() = _uiState.update { it.copy(tampilDialogBatal = false) }
 
     /**
@@ -181,6 +189,7 @@ class LengkapiProfilViewModel(private val authRepository: AuthRepository) : View
     private fun ubah(perubahan: LengkapiProfilUiState.() -> LengkapiProfilUiState) =
         _uiState.update { it.perubahan().copy(error = null) }
 
+    // Factory: cara membuat ViewModel ini dengan repository dari AppContainer (DI manual).
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer { LengkapiProfilViewModel(appContainer().authRepository) }

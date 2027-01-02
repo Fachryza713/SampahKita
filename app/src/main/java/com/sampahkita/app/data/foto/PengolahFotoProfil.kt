@@ -17,11 +17,11 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Mengubah foto pilihan user menjadi JPEG persegi kecil untuk disimpan di Firestore. */
 interface PengolahFoto {
@@ -36,6 +36,7 @@ interface PengolahFoto {
 /** Folder di cacheDir untuk foto dari kamera; harus sama dengan res/xml/file_paths.xml. */
 private const val FOLDER_KAMERA = "kamera"
 
+// Nama FileProvider aplikasi ini; harus sama dengan yang ada di AndroidManifest.
 private fun otoritasFileProvider(context: Context) = "${context.packageName}.fileprovider"
 
 /** Buat file kosong untuk `ActivityResultContracts.TakePicture` dan kembalikan Uri FileProvider-nya. */
@@ -51,6 +52,7 @@ fun hapusBerkasKamera(context: Context) {
     File(context.cacheDir, FOLDER_KAMERA).deleteRecursively()
 }
 
+// Mengolah foto di HP sebelum diunggah: cek format, potong persegi, perkecil, lalu kompres ke JPEG.
 class PengolahFotoProfil(context: Context) : PengolahFoto {
 
     private val appContext = context.applicationContext
@@ -106,6 +108,7 @@ class PengolahFotoProfil(context: Context) : PengolahFoto {
             ?.takeIf { it > 0 }
     }
 
+    // Baca file foto menjadi bitmap. Android 9+ memakai ImageDecoder, versi lama memakai BitmapFactory.
     private fun decode(uri: Uri, format: FormatFoto): Bitmap =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             decodeImageDecoder(uri)
@@ -163,6 +166,7 @@ class PengolahFotoProfil(context: Context) : PengolahFoto {
         return hasil
     }
 
+    // Perkecil foto persegi ke ukuran [sisi] lalu simpan sebagai JPEG dengan [kualitas] tertentu.
     private fun encodeJpeg(persegi: Bitmap, sisi: Int, kualitas: Int): ByteArray {
         val bitmap = if (sisi == persegi.width) persegi else Bitmap.createScaledBitmap(persegi, sisi, sisi, true)
         return try {
@@ -175,6 +179,7 @@ class PengolahFotoProfil(context: Context) : PengolahFoto {
         }
     }
 
+    // Label Logcat untuk file ini.
     private companion object {
         const val TAG = "PengolahFotoProfil"
     }

@@ -70,5 +70,6 @@ fun ConnectivityManager.onlineFlow(): Flow<Boolean> = callbackFlow {
     awaitClose { runCatching { unregisterNetworkCallback(callback) } }
 }.distinctUntilChanged()
 
+// Cek langsung apakah jaringan yang aktif punya akses internet.
 private fun ConnectivityManager.sedangOnline(): Boolean =
     getNetworkCapabilities(activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true

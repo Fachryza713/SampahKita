@@ -29,16 +29,15 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.sampahkita.app.ui.components.SkeletonBox
+import java.time.LocalDateTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import java.time.LocalDateTime
 
 /*
  * QR selalu hitam di atas putih, juga di tema gelap: banyak pemindai gagal membaca QR terbalik
  * (terang di atas gelap). Karena itu warnanya sengaja tidak diambil dari MaterialTheme.
  */
-private val QR_HITAM = Color.Black
 private val QR_PUTIH = Color.White
 
 /** Margin QR (quiet zone) dalam modul; kotak putih di sekelilingnya menambah ruang. */

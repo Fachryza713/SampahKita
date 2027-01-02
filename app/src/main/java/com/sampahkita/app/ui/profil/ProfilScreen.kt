@@ -70,6 +70,7 @@ import com.sampahkita.app.ui.theme.latarHalaman
 import com.sampahkita.app.ui.theme.warnaBarAtas
 import kotlinx.coroutines.launch
 
+// Halaman Profil: data akun, menu akun, tentang aplikasi, dan tombol keluar.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfilScreen(
@@ -208,6 +209,7 @@ fun ProfilScreen(
     }
 }
 
+// Kartu atas: foto, nama, email, dan peran.
 @Composable
 private fun HeaderProfil(user: User?) {
     KartuUtama(Modifier.padding(top = 4.dp)) {
@@ -259,6 +261,7 @@ private fun HeaderProfil(user: User?) {
     }
 }
 
+// Judul kecil di atas setiap kelompok menu.
 @Composable
 private fun JudulBagian(teks: String) {
     Text(
@@ -270,6 +273,7 @@ private fun JudulBagian(teks: String) {
     )
 }
 
+// Kartu pembungkus satu kelompok menu.
 @Composable
 private fun KartuBagian(content: @Composable () -> Unit) {
     Kartu(
@@ -277,6 +281,7 @@ private fun KartuBagian(content: @Composable () -> Unit) {
     ) { content() }
 }
 
+// Satu baris menu: bisa diketuk, atau hanya menampilkan nilai.
 @Composable
 private fun BarisMenu(
     icon: ImageVector,

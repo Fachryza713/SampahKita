@@ -58,8 +58,10 @@ import com.sampahkita.app.ui.theme.ThemeToggleButton
 import com.sampahkita.app.ui.theme.latarHalaman
 import com.sampahkita.app.ui.theme.warnaBarAtas
 
+// Beranda hanya menampilkan 3 pengajuan; sisanya di halaman Validasi Pencairan.
 private const val MAKS_PENGAJUAN_DI_BERANDA = 3
 
+// Beranda petugas: statistik hari ini, tombol scan, dan pencairan yang menunggu.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomePetugasScreen(
@@ -218,6 +220,7 @@ fun HomePetugasScreen(
     }
 }
 
+// Satu angka statistik dengan labelnya.
 @Composable
 private fun Stat(label: String, nilai: String, modifier: Modifier = Modifier) {
     Column(modifier) {
@@ -231,6 +234,7 @@ private fun Stat(label: String, nilai: String, modifier: Modifier = Modifier) {
     }
 }
 
+// Satu pengajuan pencairan versi ringkas.
 @Composable
 private fun PengajuanRingkas(item: PengajuanItem) {
     Kartu {

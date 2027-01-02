@@ -3,17 +3,17 @@ package com.sampahkita.app.domain
 import com.sampahkita.app.data.dummy.DummyData
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.HariOperasional
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class StatusOperasionalTest {
 

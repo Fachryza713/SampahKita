@@ -1,7 +1,9 @@
 package com.sampahkita.app.data.model
 
+// Peran akun: menentukan beranda dan menu bawah yang tampil.
 enum class Role { NASABAH, PETUGAS }
 
+// Profil pengguna beserta saldo dan total sampah yang sudah disetor.
 data class User(
     val id: String,
     val nama: String,

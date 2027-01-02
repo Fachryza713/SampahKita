@@ -6,11 +6,11 @@ import com.sampahkita.app.data.model.KategoriSampah
 import com.sampahkita.app.data.remote.dto.HargaDto
 import com.sampahkita.app.data.remote.dto.KategoriDto
 import com.sampahkita.app.data.repository.KategoriRepository
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Kategori ada di `kategori/{id}`, harganya per Bank Sampah di `bankSampah/{bankId}/harga/{kategoriId}`.
@@ -32,6 +32,7 @@ class FirestoreKategoriRepository(
     /** Satu listener harga per Bank Sampah, dipakai bersama layar yang menampilkan unit yang sama. */
     private val hargaPerBank = ConcurrentHashMap<String, ListenerBersama<Map<String, Long>>>()
 
+    // Harga hari ini di satu Bank Sampah (kategoriId ke harga), dipantau real-time dan dibagi ke semua layar.
     private fun harga(bankSampahId: String): Flow<Map<String, Long>> =
         hargaPerBank.getOrPut(bankSampahId) {
             ListenerBersama(scope) {

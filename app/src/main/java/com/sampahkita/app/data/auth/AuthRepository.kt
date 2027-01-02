@@ -4,6 +4,8 @@ import android.app.Activity
 import com.sampahkita.app.data.model.User
 import kotlinx.coroutines.flow.Flow
 
+// Daftar kemampuan akun: login, daftar, login Google, ubah/lupa password, logout. Isinya ada di
+// FirebaseAuthRepository (asli) dan FakeAuthRepository (data palsu).
 interface AuthRepository {
     /**
      * Status sesi real-time. Emisi pertama baru dikirim setelah status diketahui
@@ -71,6 +73,7 @@ interface AuthRepository {
 
 /** Status sesi di HP ini. */
 sealed interface StatusSesi {
+    // Belum login: tampilkan halaman Login.
     data object BelumMasuk : StatusSesi
 
     /**
@@ -79,6 +82,7 @@ sealed interface StatusSesi {
      */
     data class PerluLengkapiProfil(val uid: String, val email: String, val namaGoogle: String?) : StatusSesi
 
+    // Sudah login: [user] berisi profil dan perannya (nasabah/petugas).
     data class Masuk(val user: User) : StatusSesi
 }
 

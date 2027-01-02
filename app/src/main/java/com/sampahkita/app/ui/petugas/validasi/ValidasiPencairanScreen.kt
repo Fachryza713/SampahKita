@@ -60,6 +60,7 @@ import com.sampahkita.app.ui.petugas.PengajuanItem
 import com.sampahkita.app.ui.theme.latarHalaman
 import com.sampahkita.app.ui.theme.warnaBarAtas
 
+// Halaman Validasi: petugas menyetujui atau menolak pencairan saldo.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ValidasiPencairanScreen(viewModel: ValidasiPencairanViewModel = viewModel(factory = ValidasiPencairanViewModel.Factory)) {
@@ -161,6 +162,7 @@ fun ValidasiPencairanScreen(viewModel: ValidasiPencairanViewModel = viewModel(fa
     }
 }
 
+// Satu pengajuan dengan tombol Tolak dan Setujui.
 @Composable
 private fun PengajuanCard(
     item: PengajuanItem,

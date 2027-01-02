@@ -78,6 +78,7 @@ import com.sampahkita.app.ui.theme.latarHalaman
 import com.sampahkita.app.ui.theme.warnaBarAtas
 import kotlinx.coroutines.launch
 
+// Halaman Notifikasi: daftar per waktu, tandai dibaca, dan geser untuk menghapus.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotifikasiScreen(
@@ -168,6 +169,7 @@ fun NotifikasiScreen(
     }
 }
 
+// Daftar yang bisa di-scroll; halaman berikutnya dimuat saat mendekati akhir.
 @Composable
 private fun DaftarNotifikasi(
     state: NotifikasiUiState,
@@ -262,6 +264,7 @@ private fun ItemGeserHapus(
     }
 }
 
+// Satu kartu notifikasi; latarnya kehijauan jika belum dibaca.
 @Composable
 private fun ItemNotifikasi(n: Notifikasi, waktu: String, onClick: () -> Unit) {
     val warna = MaterialTheme.colorScheme
@@ -310,6 +313,7 @@ private fun ItemNotifikasi(n: Notifikasi, waktu: String, onClick: () -> Unit) {
     }
 }
 
+// Ikon sesuai jenis notifikasi.
 private fun ikonTipe(tipe: TipeNotifikasi): ImageVector = when (tipe) {
     TipeNotifikasi.SETOR -> Icons.Outlined.Recycling
     TipeNotifikasi.PENCAIRAN -> IkonSampahKita.Pencairan

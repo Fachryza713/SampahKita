@@ -62,6 +62,7 @@ import com.sampahkita.app.ui.register.IndikatorKekuatan
 import com.sampahkita.app.ui.theme.latarHalaman
 import com.sampahkita.app.ui.theme.warnaBarAtas
 
+// Halaman Ubah Password: password lama, password baru, dan konfirmasi.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UbahPasswordScreen(
@@ -85,6 +86,7 @@ fun UbahPasswordScreen(
         if (state.tersimpan) onBerhasil(PESAN_PASSWORD_DIUBAH)
     }
 
+    // Kolom password dengan ikon mata; dipakai untuk ketiga kolom.
     @Composable
     fun FieldPasswordDenganMata(
         field: FieldPassword,

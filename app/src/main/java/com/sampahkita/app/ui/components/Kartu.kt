@@ -144,6 +144,7 @@ fun KartuUtama(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
 /** Daun pada logo Daun Kardus; kotak batasnya (29, 26) sampai (78, 75) di kanvas 108 x 108. */
 private const val DAUN_LOGO = "M29,75V59A33,33 0 0 1 62,26H78V42A33,33 0 0 1 45,75Z"
 
+// Gambar satu daun tipis sebagai hiasan latar kartu utama.
 private fun DrawScope.hiasanDaun(
     daun: Path,
     warna: Color,

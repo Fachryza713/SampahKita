@@ -9,7 +9,9 @@ import com.google.firebase.firestore.persistentCacheSettings
 import com.sampahkita.app.di.AppContainer
 import com.sampahkita.app.notifikasi.buatKanalNotifikasi
 
+// Dijalankan sekali saat proses aplikasi dimulai, sebelum MainActivity. Menyiapkan semua yang dipakai bersama.
 class SampahKitaApp : Application() {
+    // Tempat semua repository; dipakai oleh setiap ViewModel.
     lateinit var container: AppContainer
         private set
 
@@ -22,6 +24,7 @@ class SampahKitaApp : Application() {
                 setLocalCacheSettings(persistentCacheSettings {})
             }
         }
+        // Siapkan repository, kanal notifikasi, lalu mulai memantau notifikasi baru.
         container = AppContainer(this)
         buatKanalNotifikasi(this)
         container.pemantauNotifikasi.mulai()

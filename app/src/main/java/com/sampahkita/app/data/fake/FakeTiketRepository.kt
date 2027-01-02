@@ -14,6 +14,8 @@ import com.sampahkita.app.data.repository.buatKodeTiket
 import com.sampahkita.app.data.repository.keteranganSetor
 import com.sampahkita.app.data.repository.subtotal
 import com.sampahkita.app.data.repository.totalSatuan
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -21,8 +23,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 
 /** Menyimpan tiket di memori (hilang saat aplikasi ditutup). */
 class FakeTiketRepository(
@@ -122,10 +122,12 @@ class FakeTiketRepository(
         return if (status == StatusTiket.MENUNGGU && lewat) copy(status = StatusTiket.KEDALUWARSA) else this
     }
 
+    // Ubah satu tiket berdasarkan id; tiket lain tetap.
     private fun ubah(tiketId: String, ubah: (TiketSetor) -> TiketSetor) {
         semuaTiket.update { list -> list.map { if (it.id == tiketId) ubah(it) else it } }
     }
 
+    // Format waktu yang dipakai semua data: "2026-11-18 10:15".
     private companion object {
         val FORMAT_WAKTU: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
     }

@@ -1,12 +1,13 @@
 package com.sampahkita.app.data.repository
 
 import com.sampahkita.app.data.model.Transaksi
-import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
 
 /** Jumlah transaksi per halaman riwayat. */
 const val BATAS_HALAMAN = 50
 
+// Riwayat transaksi untuk Buku Tabungan, beranda, dan rekap.
 interface TransaksiRepository {
     /** Riwayat milik [userId], terbaru dulu, maksimal [batas] transaksi (real-time). */
     fun riwayat(userId: String, batas: Int = BATAS_HALAMAN): Flow<List<Transaksi>>

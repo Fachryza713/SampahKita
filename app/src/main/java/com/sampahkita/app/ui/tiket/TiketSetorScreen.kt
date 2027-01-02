@@ -27,7 +27,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -41,8 +40,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -60,10 +57,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,14 +76,12 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.model.BankSampah
 import com.sampahkita.app.data.model.StatusTiket
 import com.sampahkita.app.data.model.TiketSetor
-import com.sampahkita.app.domain.statusOperasional
 import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatHargaSatuan
 import com.sampahkita.app.ui.common.formatJumlah
@@ -100,20 +95,20 @@ import com.sampahkita.app.ui.components.KartuUtama
 import com.sampahkita.app.ui.components.KontenUiState
 import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.ModifierTombolStepper
+import com.sampahkita.app.ui.components.PilihBankDropdown
 import com.sampahkita.app.ui.components.SkeletonBox
 import com.sampahkita.app.ui.components.SkeletonKartu
-import com.sampahkita.app.ui.components.ringkasanBank
 import com.sampahkita.app.ui.theme.IkonSampahKita
 import com.sampahkita.app.ui.theme.LocalKedalaman
 import com.sampahkita.app.ui.theme.latarHalaman
 import com.sampahkita.app.ui.theme.warnaBarAtas
 import com.sampahkita.app.ui.theme.warnaKategori
 import com.sampahkita.app.util.buatIsiQr
-import kotlinx.coroutines.launch
 import java.time.LocalDateTime
-import java.time.ZonedDateTime
 import kotlin.math.roundToLong
+import kotlinx.coroutines.launch
 
+// Halaman Setor Sampah, dua langkah: isi form tiket, lalu tampilkan QR (Drop-Off Pass).
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TiketSetorScreen(
@@ -139,6 +134,7 @@ fun TiketSetorScreen(
         onDispose { if (activity?.isChangingConfigurations != true) viewModel.tutupTiketSelesai() }
     }
 
+    // Salin kode tiket ke clipboard.
     fun salinKode(kode: String) {
         scope.launch {
             clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Kode tiket", kode)))
@@ -213,6 +209,7 @@ fun TiketSetorScreen(
 
 // ================= Langkah 1 — Form tiket =================
 
+// Form: pilih Bank Sampah, pilih jenis sampah, atur perkiraan jumlah, lalu buat tiket.
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun FormTiket(
@@ -233,7 +230,7 @@ private fun FormTiket(
         LabelLangkah("Langkah 1 dari 2 · Isi tiket setor")
 
         JudulBagian("Bank Sampah tujuan")
-        PilihBankDropdown(state.bankList, state.bankTerpilih, onPilihBank)
+        PilihBankDropdown(state.bankList, state.bankTerpilih, onPilihBank, label = null)
 
         JudulBagian("Kategori sampah")
         FlowRow(
@@ -351,56 +348,9 @@ private fun FormTiket(
     }
 }
 
-@Composable
-private fun PilihBankDropdown(
-    bankList: List<BankSampah>,
-    terpilih: BankSampah?,
-    onPilih: (BankSampah) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        Kartu(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Storefront, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    text = terpilih?.nama ?: "Pilih Bank Sampah",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Pilih Bank Sampah")
-            }
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            // Status dihitung saat menu dibuka (jam & zona waktu HP).
-            val sekarang = ZonedDateTime.now()
-            bankList.forEach { bank ->
-                DropdownMenuItem(
-                    text = {
-                        Column {
-                            Text(bank.nama)
-                            Text(
-                                text = ringkasanBank(bank, statusOperasional(bank, sekarang)),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    },
-                    onClick = {
-                        onPilih(bank)
-                        expanded = false
-                    },
-                )
-            }
-        }
-    }
-}
-
 // ================= Langkah 2 — Drop-Off Pass =================
 
+// Pilih tampilan sesuai status tiket: kartu QR atau ringkasan setoran yang sudah selesai.
 @Composable
 private fun DropOffPass(
     tiket: TiketSetor,
@@ -430,6 +380,7 @@ private fun DropOffPass(
     }
 }
 
+// Kartu QR: kode, sisa waktu, rincian, serta tombol batal dan kembali.
 @Composable
 private fun KartuDropOffPass(
     tiket: TiketSetor,
@@ -753,6 +704,7 @@ private fun SetoranDikonfirmasi(tiket: TiketSetor, onKembaliKeBeranda: () -> Uni
     }
 }
 
+// Label status tiket dengan warna sesuai statusnya.
 @Composable
 fun BadgeStatusTiket(status: StatusTiket) {
     val c = MaterialTheme.colorScheme
@@ -774,6 +726,7 @@ fun BadgeStatusTiket(status: StatusTiket) {
     )
 }
 
+// Penanda langkah, mis. "Langkah 1 dari 2".
 @Composable
 private fun LabelLangkah(teks: String) {
     Text(
@@ -786,6 +739,7 @@ private fun LabelLangkah(teks: String) {
     )
 }
 
+// Judul kecil di atas tiap bagian form.
 @Composable
 private fun JudulBagian(teks: String) {
     Text(

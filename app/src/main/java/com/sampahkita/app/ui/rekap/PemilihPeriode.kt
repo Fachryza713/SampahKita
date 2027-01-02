@@ -150,6 +150,7 @@ fun PemilihPeriode(
     }
 }
 
+// Teks periode yang sedang tampil, mis. "Desember 2026".
 @Composable
 private fun JudulPeriode(judul: String, modifier: Modifier = Modifier) {
     Text(
@@ -162,6 +163,7 @@ private fun JudulPeriode(judul: String, modifier: Modifier = Modifier) {
     )
 }
 
+// Panah untuk pindah ke bulan/tahun sebelumnya atau berikutnya.
 @Composable
 private fun TombolPanah(kiri: Boolean, deskripsi: String, aktif: Boolean = true, onClick: () -> Unit) {
     IconButton(onClick = onClick, enabled = aktif, modifier = Modifier.size(48.dp)) {
@@ -219,6 +221,7 @@ private fun DialogBulan(
     )
 }
 
+// Satu bulan di dialog pilih bulan; bulan terpilih berwarna penuh.
 @Composable
 private fun TombolBulan(
     bulan: YearMonth,
@@ -316,18 +319,21 @@ private fun DialogRentang(
     }
 }
 
+// Petunjuk atau rentang tanggal yang sudah dipilih, di atas kalender.
 private fun teksRentang(mulai: LocalDate?, selesai: LocalDate?): String = when {
     mulai == null -> "Ketuk tanggal mulai, lalu tanggal selesai"
     selesai == null -> "${judulPeriode(PeriodeRekap.Rentang(mulai, mulai))} - ..."
     else -> judulPeriode(PeriodeRekap.Rentang(mulai, selesai))
 }
 
+// Tanggal setelah hari ini tidak bisa dipilih.
 @OptIn(ExperimentalMaterial3Api::class)
 private class SampaiHariIni(private val hariIni: LocalDate) : SelectableDates {
     override fun isSelectableDate(utcTimeMillis: Long): Boolean = tanggalDariPemilih(utcTimeMillis) <= hariIni
     override fun isSelectableYear(year: Int): Boolean = year <= hariIni.year
 }
 
+// Paksa kalender berbahasa Indonesia walau bahasa HP berbeda.
 @Composable
 private fun BahasaIndonesia(content: @Composable () -> Unit) {
     val konfigurasiAsli = LocalConfiguration.current

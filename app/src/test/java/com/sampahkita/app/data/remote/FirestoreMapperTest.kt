@@ -19,6 +19,11 @@ import com.sampahkita.app.data.remote.dto.TiketDto
 import com.sampahkita.app.data.remote.dto.TransaksiDto
 import com.sampahkita.app.data.remote.dto.UserDto
 import com.sampahkita.app.data.repository.totalSatuan
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -26,11 +31,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
 
 class FirestoreMapperTest {
 
@@ -44,14 +44,11 @@ class FirestoreMapperTest {
     }
 
     @Test
-    fun statusTransaksiBolakBalik() {
-        for (jenis in JenisTransaksi.entries) {
-            for (status in StatusTransaksi.entries) {
-                assertEquals(status, status.toFirestore(jenis).toDomain())
-            }
-        }
-        assertEquals(StatusTransaksiFirestore.SELESAI, StatusTransaksi.BERHASIL.toFirestore(JenisTransaksi.SETOR))
-        assertEquals(StatusTransaksiFirestore.DISETUJUI, StatusTransaksi.BERHASIL.toFirestore(JenisTransaksi.PENCAIRAN))
+    fun statusTransaksiKeDomain() {
+        assertEquals(StatusTransaksi.MENUNGGU_VALIDASI, StatusTransaksiFirestore.MENUNGGU.toDomain())
+        assertEquals(StatusTransaksi.BERHASIL, StatusTransaksiFirestore.SELESAI.toDomain())
+        assertEquals(StatusTransaksi.BERHASIL, StatusTransaksiFirestore.DISETUJUI.toDomain())
+        assertEquals(StatusTransaksi.DITOLAK, StatusTransaksiFirestore.DITOLAK.toDomain())
     }
 
     @Test

@@ -15,11 +15,13 @@ sealed interface PeriodeRekap {
     val mulai: LocalDate
     val selesai: LocalDate
 
+    // Satu bulan penuh: tanggal 1 sampai akhir bulan.
     data class Bulanan(val bulan: YearMonth) : PeriodeRekap {
         override val mulai: LocalDate get() = bulan.atDay(1)
         override val selesai: LocalDate get() = bulan.atEndOfMonth()
     }
 
+    // Rentang tanggal pilihan pengguna; tanggal awal dan akhir ikut dihitung.
     data class Rentang(override val mulai: LocalDate, override val selesai: LocalDate) : PeriodeRekap
 }
 

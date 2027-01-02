@@ -52,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sampahkita.app.data.model.KategoriSampah
-import com.sampahkita.app.ui.common.PilihBankDropdown
 import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatAngkaJumlah
 import com.sampahkita.app.ui.common.formatHargaSatuan
@@ -64,6 +63,7 @@ import com.sampahkita.app.ui.components.Kartu
 import com.sampahkita.app.ui.components.KontenUiState
 import com.sampahkita.app.ui.components.LoadingState
 import com.sampahkita.app.ui.components.ModifierTombolStepper
+import com.sampahkita.app.ui.components.PilihBankDropdown
 import com.sampahkita.app.ui.components.SkeletonBaris
 import com.sampahkita.app.ui.components.SkeletonKartu
 import com.sampahkita.app.ui.components.SkeletonTeks
@@ -71,6 +71,7 @@ import com.sampahkita.app.ui.theme.IkonSampahKita
 import com.sampahkita.app.ui.theme.latarHalaman
 import com.sampahkita.app.ui.theme.warnaBarAtas
 
+// Halaman Katalog: harga tiap jenis sampah per Bank Sampah dan simulasi pendapatan.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KatalogScreen(
@@ -172,6 +173,7 @@ fun KatalogScreen(
     }
 }
 
+// Satu baris jenis sampah dan harganya.
 @Composable
 private fun KategoriHargaItem(kategori: KategoriSampah) {
     Kartu {
@@ -194,6 +196,7 @@ private fun KategoriHargaItem(kategori: KategoriSampah) {
     }
 }
 
+// Kartu simulasi: isi perkiraan berat, estimasi rupiah langsung dihitung.
 @Composable
 private fun SimulasiCard(
     state: KatalogUiState,
@@ -277,11 +280,13 @@ private fun SimulasiCard(
  * total/aktifnya benar-benar berubah.
  */
 
+// Kosongkan isian simulasi.
 @Composable
 private fun TombolReset(aktif: () -> Boolean, onClick: () -> Unit) {
     TextButton(onClick = onClick, enabled = aktif()) { Text("Reset") }
 }
 
+// Hasil hitungan simulasi.
 @Composable
 private fun TeksEstimasi(totalEstimasi: () -> Long) {
     Text(
@@ -292,6 +297,7 @@ private fun TeksEstimasi(totalEstimasi: () -> Long) {
     )
 }
 
+// Lanjut membuat tiket dengan isian simulasi yang sama.
 @Composable
 private fun TombolBuatTiket(aktif: () -> Boolean, onClick: () -> Unit) {
     Button(
@@ -305,6 +311,7 @@ private fun TombolBuatTiket(aktif: () -> Boolean, onClick: () -> Unit) {
     }
 }
 
+// Satu baris isian berat: tombol kurang, kolom angka, tombol tambah.
 @Composable
 private fun BeratRow(
     kategori: KategoriSampah,

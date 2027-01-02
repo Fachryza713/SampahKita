@@ -28,6 +28,8 @@ import com.sampahkita.app.ui.common.UiState
 import com.sampahkita.app.ui.common.asUiState
 import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.map
+import java.time.YearMonth
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,9 +44,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.YearMonth
-import kotlin.coroutines.cancellation.CancellationException
 
+// Tab filter riwayat.
 enum class FilterTabungan(val label: String) {
     SEMUA("Semua"),
     SETOR("Setor"),
@@ -55,6 +56,7 @@ enum class FilterTabungan(val label: String) {
 @Immutable
 data class KelompokBulan(val bulan: YearMonth, val transaksi: List<Transaksi>)
 
+// Semua yang ditampilkan Buku Tabungan.
 @Immutable
 data class TabunganUiState(
     val user: User? = null,
@@ -82,10 +84,13 @@ data class TabunganUiState(
         )
     }
 
+    // Jumlah setoran pada bulan berjalan.
     val setoranBulanIni: Int by lazy { jumlahSetoranBulan(semua, bulanIni) }
 
+    // Cari kategori dari id-nya.
     fun kategoriById(id: String) = kategori.firstOrNull { it.id == id }
 
+    // Cari Bank Sampah dari id-nya.
     fun bankById(id: String?) = bankList.firstOrNull { it.id == id }
 }
 
@@ -96,6 +101,7 @@ fun kelompokkanPerBulan(transaksi: List<Transaksi>): List<KelompokBulan> =
         .groupBy { YearMonth.parse(it.tanggal.take(7)) }
         .map { (bulan, list) -> KelompokBulan(bulan, list) }
 
+// Hitung berapa kali setor pada satu bulan.
 fun jumlahSetoranBulan(transaksi: List<Transaksi>, bulan: YearMonth): Int =
     transaksi.count { it.jenis == JenisTransaksi.SETOR && it.tanggal.startsWith(bulan.toString()) }
 
@@ -109,6 +115,7 @@ private data class DataTabungan(
     val tiketMenunggu: List<TiketSetor>,
 )
 
+// Logika Buku Tabungan: riwayat per halaman, filter, dan detail transaksi.
 @OptIn(ExperimentalCoroutinesApi::class)
 class TabunganViewModel(
     private val authRepository: AuthRepository,
@@ -143,6 +150,7 @@ class TabunganViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
+    // Pantau profil, riwayat, kategori, Bank Sampah, dan tiket yang masih menunggu.
     private fun dataTabungan(): Flow<DataTabungan> =
         authRepository.currentUser.map { it?.id }.distinctUntilChanged().flatMapLatest { uid ->
             val riwayat = if (uid == null) {
@@ -166,6 +174,7 @@ class TabunganViewModel(
             }
         }
 
+    // Jika dibuka dari notifikasi, langsung tampilkan transaksinya.
     init {
         bukaDariNotifikasi()
     }
@@ -205,12 +214,16 @@ class TabunganViewModel(
         if (s.bisaMuatLagi && s.semua.size >= batas.value) batas.update { it + BATAS_HALAMAN }
     }
 
+    // Tombol "Coba lagi": ulangi pengambilan data dari awal.
     fun cobaLagi() = muatUlang.update { it + 1 }
 
+    // Ganti tab Semua / Setor / Pencairan.
     fun pilihFilter(filter: FilterTabungan) = lokal.update { it.copy(filter = filter) }
 
+    // Buka detail transaksi; null = tutup.
     fun pilihTransaksi(transaksi: Transaksi?) = lokal.update { it.copy(terpilih = transaksi) }
 
+    // Factory: cara membuat ViewModel ini dengan repository dari AppContainer (DI manual).
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {

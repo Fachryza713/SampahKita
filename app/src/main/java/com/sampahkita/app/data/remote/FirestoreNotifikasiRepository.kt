@@ -25,8 +25,10 @@ private const val BATAS_PANTAU_POPUP = 20L
 /** Query di sini cukup indeks satu field (otomatis), tanpa indeks komposit. */
 class FirestoreNotifikasiRepository(private val db: FirebaseFirestore) : NotifikasiRepository {
 
+    // Lokasi kotak masuk notifikasi milik satu pengguna di Firestore.
     private fun koleksi(uid: String) = db.collection(FirestorePaths.notifikasi(uid))
 
+    // Query notifikasi terbaru dulu, dibatasi [batas] dokumen.
     private fun terbaru(uid: String, batas: Long) =
         koleksi(uid).orderBy(Field.CREATED_AT, Query.Direction.DESCENDING).limit(batas)
 
@@ -86,6 +88,7 @@ class FirestoreNotifikasiRepository(private val db: FirebaseFirestore) : Notifik
             .addOnFailureListener { Log.w(TAG, "Gagal menghapus notifikasi", it) }
     }
 
+    // Label Logcat untuk file ini.
     private companion object {
         const val TAG = "NotifikasiRepo"
     }

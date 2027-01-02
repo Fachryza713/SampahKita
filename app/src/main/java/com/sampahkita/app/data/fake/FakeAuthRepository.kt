@@ -191,6 +191,7 @@ class FakeAuthRepository(
         googleTanpaProfil.value = null
     }
 
+    // Akun Google contoh untuk mencoba alur akun baru tanpa Firebase.
     companion object {
         /** Akun Google palsu untuk mencoba alur Lengkapi Profil dengan USE_FAKE_DATA. */
         const val EMAIL_GOOGLE = "pengguna.google@gmail.com"

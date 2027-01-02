@@ -3,8 +3,8 @@ package com.sampahkita.app.navigation
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
@@ -35,6 +35,7 @@ data class BottomNavItem(
     val iconTerpilih: ImageVector,
 )
 
+// Menu bawah untuk nasabah.
 val nasabahNavItems = listOf(
     BottomNavItem(Screen.Home, "Beranda", IkonSampahKita.Beranda, IkonSampahKita.BerandaIsi),
     BottomNavItem(Screen.Peta, "Peta", IkonSampahKita.Peta, IkonSampahKita.PetaIsi),
@@ -43,6 +44,7 @@ val nasabahNavItems = listOf(
     BottomNavItem(Screen.Profil, "Profil", IkonSampahKita.Profil, IkonSampahKita.ProfilIsi),
 )
 
+// Menu bawah untuk petugas.
 val petugasNavItems = listOf(
     BottomNavItem(Screen.HomePetugas, "Beranda", IkonSampahKita.Beranda, IkonSampahKita.BerandaIsi),
     BottomNavItem(Screen.Scan, "Scan", IkonSampahKita.Scan, IkonSampahKita.ScanIsi),
@@ -51,11 +53,13 @@ val petugasNavItems = listOf(
     BottomNavItem(Screen.Profil, "Profil", IkonSampahKita.Profil, IkonSampahKita.ProfilIsi),
 )
 
+// Pilih isi menu bawah sesuai peran akun.
 fun navItemsFor(role: Role): List<BottomNavItem> =
     if (role == Role.PETUGAS) petugasNavItems else nasabahNavItems
 
 private val BentukBar = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
 
+// Menu bawah: menyorot halaman yang aktif dan memanggil [onItemClick] saat diketuk.
 @Composable
 fun BottomNavBar(
     items: List<BottomNavItem>,

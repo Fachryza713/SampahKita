@@ -15,8 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Category
@@ -70,6 +70,7 @@ import com.sampahkita.app.ui.theme.LocalKedalaman
 import com.sampahkita.app.ui.theme.latarHalaman
 import com.sampahkita.app.ui.theme.warnaBarAtas
 
+// Halaman Kelola Katalog: petugas mengubah harga hari ini dan menandai unitnya tutup.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KelolaKatalogScreen(viewModel: KelolaKatalogViewModel = viewModel(factory = KelolaKatalogViewModel.Factory)) {
@@ -239,6 +240,7 @@ private fun KartuTutupHariIni(tutup: Boolean, enabled: Boolean, onUbah: (Boolean
     }
 }
 
+// Satu jenis sampah; harga lama dicoret jika ada harga baru yang belum disimpan.
 @Composable
 private fun HargaItem(kategori: KategoriSampah, hargaBaru: Long?, onEdit: () -> Unit) {
     Kartu(

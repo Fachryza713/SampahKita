@@ -11,41 +11,41 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.auth.StatusSesi
 import com.sampahkita.app.data.model.Role
 import com.sampahkita.app.data.preferences.ThemeMode
-import com.sampahkita.app.ui.home.HomeScreen
-import com.sampahkita.app.ui.peta.PetaScreen
-import com.sampahkita.app.ui.katalog.KatalogScreen
-import com.sampahkita.app.ui.tiket.TiketSetorScreen
-import com.sampahkita.app.ui.tabungan.TabunganScreen
-import com.sampahkita.app.ui.pencairan.PencairanScreen
-import com.sampahkita.app.ui.profil.ProfilScreen
-import com.sampahkita.app.ui.editprofil.EditProfilScreen
-import com.sampahkita.app.ui.ubahpassword.UbahPasswordScreen
-import com.sampahkita.app.ui.register.RegisterScreen
-import androidx.navigation.NavType
-import androidx.navigation.navArgument
 import com.sampahkita.app.ui.components.BannerOffline
+import com.sampahkita.app.ui.editprofil.EditProfilScreen
+import com.sampahkita.app.ui.home.HomeScreen
+import com.sampahkita.app.ui.katalog.KatalogScreen
 import com.sampahkita.app.ui.lengkapiprofil.LengkapiProfilScreen
 import com.sampahkita.app.ui.login.LoginScreen
 import com.sampahkita.app.ui.lupapassword.LupaPasswordScreen
 import com.sampahkita.app.ui.notifikasi.MintaIzinNotifikasi
 import com.sampahkita.app.ui.notifikasi.NotifikasiScreen
 import com.sampahkita.app.ui.notifikasi.TujuanNotifikasi
+import com.sampahkita.app.ui.pencairan.PencairanScreen
+import com.sampahkita.app.ui.peta.PetaScreen
 import com.sampahkita.app.ui.petugas.home.HomePetugasScreen
 import com.sampahkita.app.ui.petugas.katalog.KelolaKatalogScreen
 import com.sampahkita.app.ui.petugas.rekap.RekapPetugasScreen
 import com.sampahkita.app.ui.petugas.scan.ScanScreen
 import com.sampahkita.app.ui.petugas.validasi.ValidasiPencairanScreen
+import com.sampahkita.app.ui.profil.ProfilScreen
+import com.sampahkita.app.ui.register.RegisterScreen
 import com.sampahkita.app.ui.rekap.RekapScreen
+import com.sampahkita.app.ui.tabungan.TabunganScreen
 import com.sampahkita.app.ui.theme.isDarkTheme
 import com.sampahkita.app.ui.theme.toggledThemeMode
+import com.sampahkita.app.ui.tiket.TiketSetorScreen
+import com.sampahkita.app.ui.ubahpassword.UbahPasswordScreen
 
 /** Kunci SavedStateHandle entri Profil: pesan Snackbar dari layar Edit Profil / Ubah Password. */
 private const val KUNCI_PESAN_PROFIL = "pesan_profil"
@@ -78,7 +78,8 @@ private val ruteSebelumMasuk = setOf(
     Screen.LupaPassword.route,
 )
 
-
+// Peta perpindahan halaman: mendaftarkan semua halaman, menu bawah, banner offline, dan aturan halaman mana
+// yang boleh dibuka.
 @Composable
 fun AppNavHost(
     authRepository: AuthRepository,
@@ -170,6 +171,7 @@ fun AppNavHost(
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding),
         ) {
+            // ---------- Sebelum masuk akun ----------
             composable(Screen.Login.route) {
                 LoginScreen(
                     onLoginBerhasil = { user ->
@@ -209,6 +211,7 @@ fun AppNavHost(
                     onPerluLengkapiProfil = { navController.gantiSemuaDengan(Screen.LengkapiProfil.route) },
                 )
             }
+            // ---------- Nasabah ----------
             composable(Screen.Home.route) {
                 HomeScreen(
                     isDark = isDark,
@@ -339,6 +342,7 @@ fun AppNavHost(
             composable(Screen.Scan.route) { ScanScreen() }
             composable(Screen.KelolaKatalog.route) { KelolaKatalogScreen() }
             composable(Screen.ValidasiPencairan.route) { ValidasiPencairanScreen() }
+            // ---------- Nasabah dan petugas ----------
             composable(Screen.Profil.route) { entry ->
                 val pesanHasil by entry.savedStateHandle.getStateFlow<String?>(KUNCI_PESAN_PROFIL, null)
                     .collectAsStateWithLifecycle()

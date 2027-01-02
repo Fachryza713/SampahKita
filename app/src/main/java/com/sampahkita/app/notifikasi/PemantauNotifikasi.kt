@@ -17,6 +17,7 @@ import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.model.Notifikasi
 import com.sampahkita.app.data.repository.NotifikasiRepository
 import com.sampahkita.app.data.repository.UserRepository
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.catch
@@ -26,7 +27,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
-import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Pop-up notifikasi sistem selama proses aplikasi hidup (foreground maupun latar belakang):
@@ -90,6 +90,7 @@ class PemantauNotifikasi(
         null
     }
 
+    // Simpan token HP ke profil pengguna; gagal tidak mengganggu aplikasi, cukup dicatat.
     private suspend fun simpanToken(uid: String, token: String) {
         try {
             userRepository.simpanFcmToken(uid, token)
@@ -100,6 +101,7 @@ class PemantauNotifikasi(
         }
     }
 
+    // Munculkan pop-up notifikasi Android. Jika diketuk, aplikasi membuka halaman Notifikasi.
     private fun tampilkan(n: Notifikasi) {
         val izin = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
@@ -134,6 +136,7 @@ class PemantauNotifikasi(
         }
     }
 
+    // Label Logcat untuk file ini.
     private companion object {
         const val TAG = "PemantauNotifikasi"
     }

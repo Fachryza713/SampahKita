@@ -27,6 +27,12 @@ import com.sampahkita.app.ui.common.asUiState
 import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.map
 import com.sampahkita.app.ui.common.toPesanIndonesia
+import java.time.Duration
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.roundToLong
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -44,18 +50,13 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Duration
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-import kotlin.coroutines.cancellation.CancellationException
-import kotlin.math.roundToLong
 
 /** Langkah, batas, dan jumlah awal per kategori; angkanya sama untuk kg maupun liter. */
 private const val LANGKAH_KG = 0.5
 private const val MAKS_KG = 100.0
 private const val BERAT_AWAL_KG = 1.0
 
+// Format waktu yang dipakai semua data: "2026-11-18 10:15".
 private val FORMAT_WAKTU_TIKET: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
 /** Hitung mundur masa berlaku, mis. "23:41:07"; null jika sudah lewat atau format tidak dikenal. */
@@ -67,6 +68,7 @@ fun teksSisaWaktu(berlakuSampai: String, sekarang: LocalDateTime): String? {
     return String.format(Locale.ROOT, "%02d:%02d:%02d", detik / 3600, (detik % 3600) / 60, detik % 60)
 }
 
+// Semua yang ditampilkan halaman Setor Sampah.
 @Immutable
 data class TiketSetorUiState(
     val bankList: List<BankSampah> = emptyList(),
@@ -95,14 +97,18 @@ data class TiketSetorUiState(
         }
     }
 
+    // Total kg dan liter dihitung terpisah karena satuannya berbeda.
     val totalKg: Double get() = totalSatuan(itemDipilih, SatuanSampah.KG)
     val totalLiter: Double get() = totalSatuan(itemDipilih, SatuanSampah.LITER)
 
+    // Tombol aktif jika bank dan minimal satu kategori sudah dipilih.
     val bisaBuatTiket: Boolean
         get() = bankTerpilih != null && dipilih.isNotEmpty() && !isMembuat
 
+    // Cari Bank Sampah dari id-nya.
     fun bankById(id: String): BankSampah? = bankList.firstOrNull { it.id == id }
 
+    // Cari kategori dari id-nya.
     fun kategoriById(id: String): KategoriSampah? = kategori.firstOrNull { it.id == id }
 }
 
@@ -114,6 +120,7 @@ private data class DataTiket(
     val tiketDitampilkan: TiketSetor?,
 )
 
+// Logika Setor Sampah: isi form, hitung estimasi, buat tiket, pantau sampai dikonfirmasi petugas.
 @OptIn(ExperimentalCoroutinesApi::class)
 class TiketSetorViewModel(
     private val authRepository: AuthRepository,
@@ -163,6 +170,7 @@ class TiketSetorViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
+    // Gabungkan Bank Sampah, harga, dan tiket aktif. Harga mengikuti bank yang dipilih atau bank pada tiket.
     private fun dataTiket(): Flow<DataTiket> =
         authRepository.currentUser.map { it?.id }.distinctUntilChanged().flatMapLatest { uid ->
             val banks = bankSampahRepository.bankSampah()
@@ -176,6 +184,7 @@ class TiketSetorViewModel(
             combine(banks, terpilih, kategori, tiket) { list, bank, k, t -> DataTiket(list, bank, k, t) }
         }
 
+    // Tiket yang QR-nya sedang ditampilkan; null = tampilkan form.
     private fun tiketDitampilkan(uid: String): Flow<TiketSetor?> = tiketDipantauId.flatMapLatest { id ->
         if (id != null) {
             tiketRepository.tiket(uid, id)
@@ -185,6 +194,7 @@ class TiketSetorViewModel(
         }
     }
 
+    // Ganti tiket yang dipantau; null = tidak ada.
     private fun pantau(tiketId: String?) {
         savedStateHandle[Screen.TiketSetor.ARG_TIKET_ID] = tiketId
     }
@@ -198,10 +208,12 @@ class TiketSetorViewModel(
         if (tiket.statusPada(LocalDateTime.now()) != StatusTiket.MENUNGGU) pantau(null)
     }
 
+    // Ganti Bank Sampah tujuan; harga ikut berubah.
     fun pilihBank(bank: BankSampah) {
         bankDipilihId.value = bank.id
     }
 
+    // Tombol "Coba lagi": ulangi pengambilan data dari awal.
     fun cobaLagi() = muatUlang.update { it + 1 }
 
     /** Chip multi-pilih: pilih dengan jumlah awal 1 (kg atau liter), atau batalkan pilihan. */
@@ -210,10 +222,13 @@ class TiketSetorViewModel(
         s.copy(dipilih = baru)
     }
 
+    // Tombol +: tambah 0,5.
     fun tambah(kategoriId: String) = ubahBerat(kategoriId, +LANGKAH_KG)
 
+    // Tombol −: kurang 0,5.
     fun kurangi(kategoriId: String) = ubahBerat(kategoriId, -LANGKAH_KG)
 
+    // Simpan tiket ke database lalu tampilkan QR-nya.
     fun buatTiket() {
         // Dibaca langsung dari state lokal: uiState gabungan bisa belum diperbarui saat ketukan ganda.
         if (lokal.value.isMembuat) return
@@ -238,6 +253,7 @@ class TiketSetorViewModel(
         }
     }
 
+    // Batalkan tiket; QR tidak bisa dipindai lagi.
     fun batalkanTiket() {
         if (lokal.value.isMembatalkan) return
         val tiket = uiState.value.dataOrNull()?.tiketDitampilkan ?: return
@@ -258,11 +274,13 @@ class TiketSetorViewModel(
         }
     }
 
+    // Ubah jumlah satu kategori dan jaga tetap di antara 0,5 dan 100.
     private fun ubahBerat(kategoriId: String, delta: Double) = lokal.update { s ->
         val sekarang = s.dipilih[kategoriId] ?: return@update s
         s.copy(dipilih = s.dipilih + (kategoriId to (sekarang + delta).coerceIn(LANGKAH_KG, MAKS_KG)))
     }
 
+    // Factory: cara membuat ViewModel ini dengan repository dari AppContainer (DI manual).
     companion object {
         const val MIN_KG = LANGKAH_KG
         const val MAX_KG = MAKS_KG

@@ -86,8 +86,10 @@ import com.sampahkita.app.ui.theme.warnaBarAtas
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
+// Judul kelompok bulan, mis. "November 2026".
 private val formatBulan = DateTimeFormatter.ofPattern("MMMM yyyy", LocaleIndonesia)
 
+// Halaman Buku Tabungan: saldo, tiket menunggu, filter, dan riwayat per bulan.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TabunganScreen(
@@ -204,6 +206,7 @@ private fun DaftarTransaksi(
 
 // ---------- Ringkasan ----------
 
+// Kartu saldo aktif, total daur ulang, dan jumlah setoran bulan ini.
 @Composable
 private fun Ringkasan(state: TabunganUiState, onLihatRekap: () -> Unit, modifier: Modifier = Modifier) {
     KartuUtama(modifier) {
@@ -227,6 +230,7 @@ private fun Ringkasan(state: TabunganUiState, onLihatRekap: () -> Unit, modifier
     }
 }
 
+// Satu angka kecil dengan labelnya.
 @Composable
 private fun StatKecil(label: String, nilai: String, modifier: Modifier = Modifier) {
     Column(modifier) {
@@ -279,6 +283,7 @@ private fun TiketMenunggu(
 
 // ---------- Daftar ----------
 
+// Judul bulan di antara daftar transaksi.
 @Composable
 private fun HeaderBulan(bulan: YearMonth) {
     Text(
@@ -290,6 +295,7 @@ private fun HeaderBulan(bulan: YearMonth) {
     )
 }
 
+// Panah naik hijau untuk setor, panah turun merah untuk pencairan.
 @Composable
 private fun IkonJenis(jenis: JenisTransaksi, ukuran: Int = 40) {
     val isSetor = jenis == JenisTransaksi.SETOR
@@ -302,13 +308,16 @@ private fun IkonJenis(jenis: JenisTransaksi, ukuran: Int = 40) {
     )
 }
 
+// Hijau untuk setor, merah untuk pencairan.
 @Composable
 private fun warnaNominal(jenis: JenisTransaksi): Color =
     if (jenis == JenisTransaksi.SETOR) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
 
+// "+Rp9.500" untuk setor, "−Rp20.000" untuk pencairan.
 private fun teksNominal(t: Transaksi): String =
     (if (t.jenis == JenisTransaksi.SETOR) "+" else "−") + formatRupiah(t.nominal)
 
+// Satu transaksi di daftar; ketuk untuk melihat detail.
 @Composable
 private fun TransaksiRow(t: Transaksi, onClick: () -> Unit) {
     Kartu(
@@ -345,6 +354,7 @@ private fun TransaksiRow(t: Transaksi, onClick: () -> Unit) {
     }
 }
 
+// Label status transaksi dengan warna sesuai statusnya.
 @Composable
 private fun BadgeStatus(status: StatusTransaksi) {
     val (latar, teks) = when (status) {
@@ -366,6 +376,7 @@ private fun BadgeStatus(status: StatusTransaksi) {
 
 // ---------- Detail ----------
 
+// Isi panel detail: waktu, Bank Sampah, petugas, dan rincian per jenis sampah.
 @Composable
 private fun DetailTransaksi(t: Transaksi, state: TabunganUiState) {
     Column(
@@ -441,6 +452,7 @@ private fun DetailTransaksi(t: Transaksi, state: TabunganUiState) {
     }
 }
 
+// Satu baris detail: ikon, label, dan nilainya.
 @Composable
 private fun BarisInfo(icon: ImageVector, label: String, nilai: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {

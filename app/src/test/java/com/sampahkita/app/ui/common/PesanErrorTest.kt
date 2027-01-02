@@ -2,10 +2,10 @@ package com.sampahkita.app.ui.common
 
 import com.sampahkita.app.data.auth.AuthException
 import com.sampahkita.app.data.repository.OperasiGagalException
-import org.junit.Assert.assertEquals
-import org.junit.Test
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import org.junit.Assert.assertEquals
+import org.junit.Test
 
 /**
  * Exception Firebase (FirebaseFirestoreException, FirebaseNetworkException) tidak bisa dibuat di

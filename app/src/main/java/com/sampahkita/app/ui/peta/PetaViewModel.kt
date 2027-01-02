@@ -24,6 +24,8 @@ import com.sampahkita.app.ui.common.UiState
 import com.sampahkita.app.ui.common.asUiState
 import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.map
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.ceil
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -37,8 +39,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.coroutines.cancellation.CancellationException
-import kotlin.math.ceil
 
 /** Bank Sampah beserta status buka/tutup pada menit ini. */
 @Immutable
@@ -60,6 +60,7 @@ data class PanelRute(
 /** Alasan lokasi HP belum bisa dipakai (rute, tombol "Lokasi saya"). */
 enum class KendalaLokasi { TANPA_IZIN, LOKASI_MATI, BELUM_ADA }
 
+// Semua yang ditampilkan halaman Peta.
 @Immutable
 data class PetaUiState(
     val query: String = "",
@@ -98,12 +99,14 @@ data class PetaUiState(
     /** Semua Bank Sampah selalu tampil di peta; pencarian hanya menyaring daftar. */
     val penanda: List<PenandaBank> by lazy { semua.map { PenandaBank(it.bank.id, it.bank.lat, it.bank.lng) } }
 
+    // Data lengkap Bank Sampah yang sedang disorot.
     val terpilih: BankSampahItem? get() = semua.firstOrNull { it.bank.id == terpilihId }
 }
 
 /** Lokasi HP boleh bergeser sejauh ini sebelum rute di cache dianggap usang (hanya saat diketuk ulang). */
 private const val BATAS_GESER_CACHE_KM = 0.5
 
+// Logika Peta: pencarian, filter, lokasi HP, dan rute.
 @OptIn(ExperimentalCoroutinesApi::class)
 class PetaViewModel(
     private val bankSampahRepository: BankSampahRepository,
@@ -141,10 +144,13 @@ class PetaViewModel(
 
     // ---------- Lokasi ----------
 
+    // Pemantauan lokasi yang sedang berjalan.
     private var jobPantau: Job? = null
 
+    // Benar jika izin lokasi sudah diberikan.
     fun izinLokasiDiberikan(): Boolean = lokasiProvider.izinDiberikan()
 
+    // Supaya penjelasan izin tidak muncul berulang kali.
     fun tandaiSudahMintaIzin() {
         sudahMintaIzinLokasi = true
     }
@@ -175,16 +181,21 @@ class PetaViewModel(
         }
     }
 
+    // Lokasi HP terakhir; null jika belum ada.
     fun lokasiSaya(): Koordinat? = lokasiProvider.lokasi.value
 
     // ---------- Daftar & pilihan ----------
 
+    // Tombol "Coba lagi": ulangi pengambilan data dari awal.
     fun cobaLagi() = muatUlang.update { it + 1 }
 
+    // Teks pencarian diketik.
     fun onQueryChange(query: String) = lokal.update { it.copy(query = query) }
 
+    // Filter "Terdekat": urut jarak atau urut nama.
     fun toggleTerdekat() = lokal.update { it.copy(filterTerdekat = !it.filterTerdekat) }
 
+    // Filter "Buka Sekarang".
     fun toggleBukaSekarang() = lokal.update { it.copy(filterBukaSekarang = !it.filterBukaSekarang) }
 
     /** Tombol di hasil kosong: kosongkan pencarian dan filter "Buka Sekarang". */
@@ -207,11 +218,14 @@ class PetaViewModel(
 
     // ---------- Rute ----------
 
+    // Penanda rute di cache: Bank Sampah mana dan naik apa.
     private data class KunciRute(val bankId: String, val mode: ModeRute)
+    // Rute yang disimpan beserta titik berangkatnya.
     private class RuteTersimpan(val asal: Koordinat, val rute: Rute)
 
     /** Rute terakhir per bank + mode, agar ketukan ulang tidak meminta ke server lagi. */
     private val cacheRute = HashMap<KunciRute, RuteTersimpan>()
+    // Permintaan rute yang sedang berjalan.
     private var jobRute: Job? = null
 
     /** Mode rute yang terakhir diminta; dipakai tombol "Petunjuk arah" (awal: Motor). */
@@ -275,11 +289,13 @@ class PetaViewModel(
         return mintaRute(rute.bankId, mode)
     }
 
+    // Hapus rute dari peta dan batalkan permintaan yang masih berjalan.
     fun tutupRute() {
         jobRute?.cancel()
         lokal.update { it.copy(rute = null) }
     }
 
+    // Isi panel dengan garis, jarak (km), dan waktu tempuh (dibulatkan ke atas, minimal 1 menit).
     private fun tampilkanRute(kunci: KunciRute, rute: Rute) = ubahPanel(kunci) {
         it.copy(
             memuat = false,
@@ -295,6 +311,7 @@ class PetaViewModel(
         if (panel != null && panel.bankId == kunci.bankId && panel.mode == kunci.mode) s.copy(rute = ubah(panel)) else s
     }
 
+    // Factory: cara membuat ViewModel ini dengan repository dari AppContainer (DI manual).
     companion object {
         private const val TAG = "PetaViewModel"
 

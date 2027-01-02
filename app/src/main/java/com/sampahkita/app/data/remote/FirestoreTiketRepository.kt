@@ -29,13 +29,13 @@ import com.sampahkita.app.data.repository.buatKodeTiket
 import com.sampahkita.app.data.repository.bulatkanJumlah
 import com.sampahkita.app.data.repository.totalSatuan
 import com.sampahkita.app.ui.common.formatRupiah
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.tasks.await
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToLong
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.tasks.await
 
 /** Tiket terbaru yang dipantau di HP nasabah. */
 private const val BATAS_TIKET_SAYA = 20L
@@ -199,9 +199,11 @@ class FirestoreTiketRepository(
     }
 }
 
+// Waktu Java menjadi format waktu Firestore.
 private fun Instant.keTimestamp(): Timestamp = Timestamp(epochSecond, nano)
 
 /** Id dokumen dari QR: cegah path Firestore tidak valid seperti "a/b". */
 private val POLA_ID_TIKET = Regex("[A-Za-z0-9_-]{1,64}")
 
+// Benar jika id tiket dari QR aman dipakai sebagai alamat dokumen.
 private fun idTiketValid(tiketId: String): Boolean = POLA_ID_TIKET.matches(tiketId)

@@ -24,6 +24,7 @@ import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatRupiah
 import com.sampahkita.app.ui.common.map
 import com.sampahkita.app.ui.common.toPesanIndonesia
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -40,7 +41,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.coroutines.cancellation.CancellationException
 
 /** Nominal minimal satu kali pencairan. Ubah di sini saja. */
 const val MIN_PENCAIRAN: Long = 10_000
@@ -56,6 +56,7 @@ fun validasiNominal(nominal: Long?, saldoTersedia: Long): String? = when {
     else -> null
 }
 
+// Semua yang ditampilkan halaman Pencairan.
 @Immutable
 data class PencairanUiState(
     val saldo: Long = 0,
@@ -100,6 +101,7 @@ private data class DataPencairan(
     val batas: Int,
 )
 
+// Logika Pencairan: cek nominal terhadap saldo tersedia, lalu kirim pengajuan ke petugas.
 @OptIn(ExperimentalCoroutinesApi::class)
 class PencairanViewModel(
     private val authRepository: AuthRepository,
@@ -138,6 +140,7 @@ class PencairanViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
+    // Pantau saldo, pengajuan, dan daftar Bank Sampah milik pengguna yang login.
     private fun dataPencairan(): Flow<DataPencairan> =
         authRepository.currentUser.map { it?.id }.distinctUntilChanged().flatMapLatest { uid ->
             val pengajuan = if (uid == null) {
@@ -156,6 +159,7 @@ class PencairanViewModel(
     /** Form lengkap (saldo, pengajuan, bank) saat ini. */
     private val sekarang: PencairanUiState? get() = uiState.value.dataOrNull()
 
+    // Tombol "Coba lagi": ulangi pengambilan data dari awal.
     fun cobaLagi() = muatUlang.update { it + 1 }
 
     /** Dipanggil saat riwayat pengajuan di-scroll mendekati akhir. */
@@ -165,14 +169,17 @@ class PencairanViewModel(
         if (s.bisaMuatLagi && s.pengajuan.size >= batas.value) batas.update { it + BATAS_HALAMAN }
     }
 
+    // Nominal diketik: hanya angka, maksimal 9 digit.
     fun onNominalChange(teks: String) = lokal.update {
         it.copy(inputNominal = teks.filter(Char::isDigit).trimStart('0').take(9), tampilkanError = true)
     }
 
+    // Tombol nominal siap pakai.
     fun pilihNominalCepat(nominal: Long) = lokal.update {
         it.copy(inputNominal = nominal.toString(), tampilkanError = true)
     }
 
+    // Isi nominal dengan semua saldo yang tersedia.
     fun pilihSemuaSaldo() {
         val tersedia = sekarang?.saldoTersedia ?: return
         lokal.update {
@@ -180,6 +187,7 @@ class PencairanViewModel(
         }
     }
 
+    // Bank Sampah tempat uang diambil.
     fun pilihBank(bank: BankSampah) = lokal.update { it.copy(bankTerpilih = bank) }
 
     /** Tombol "Ajukan Pencairan": validasi dulu, lalu tampilkan dialog konfirmasi. */
@@ -192,8 +200,10 @@ class PencairanViewModel(
         lokal.update { if (bisa) it.copy(konfirmasi = true) else it.copy(tampilkanError = true) }
     }
 
+    // Tutup dialog konfirmasi.
     fun batalKonfirmasi() = lokal.update { it.copy(konfirmasi = false) }
 
+    // Kirim pengajuan setelah dikonfirmasi. Ditolak jika offline atau masih mengirim.
     fun ajukan() {
         // Dibaca langsung dari state lokal: uiState gabungan bisa belum diperbarui saat ketukan ganda.
         if (lokal.value.isMengirim) return
@@ -225,6 +235,7 @@ class PencairanViewModel(
         }
     }
 
+    // Factory: cara membuat ViewModel ini dengan repository dari AppContainer (DI manual).
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {

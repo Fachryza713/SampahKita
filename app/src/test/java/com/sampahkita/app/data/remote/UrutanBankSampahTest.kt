@@ -7,11 +7,11 @@ import com.sampahkita.app.data.repository.POLA_KODE_TIKET
 import com.sampahkita.app.data.repository.buatKodeTiket
 import com.sampahkita.app.data.repository.urutkanBankSampah
 import com.sampahkita.app.ui.common.formatJarak
+import java.time.LocalDate
+import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
-import kotlin.random.Random
 
 class UrutanBankSampahTest {
 

@@ -28,6 +28,7 @@ const val PESAN_FOTO_RUSAK = "Foto tidak bisa dibaca, coba foto lain."
 /** Foto ditolak; [message] siap ditampilkan ke user. */
 class FotoTidakValidException(pesan: String) : Exception(pesan)
 
+// Format foto yang boleh dipilih sebagai foto profil.
 enum class FormatFoto { PNG, JPEG, HEIF }
 
 /** MIME dari `contentResolver.getType()` → format yang diterima; null untuk GIF, WebP, dll. */

@@ -47,6 +47,7 @@ import com.sampahkita.app.data.model.User
 import com.sampahkita.app.data.remote.dto.NotifikasiDto
 import com.sampahkita.app.data.remote.dto.UserDto
 import com.sampahkita.app.data.remote.dto.UsernameDto
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
@@ -59,7 +60,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.tasks.await
-import kotlin.coroutines.cancellation.CancellationException
 
 const val PESAN_KREDENSIAL_SALAH = "Username/email atau password salah"
 
@@ -479,6 +479,7 @@ class FirebaseAuthRepository(
         }
     }
 
+    // Ambil token Google dari akun yang dipilih; token ini ditukar dengan sesi Firebase.
     private fun idTokenDari(credential: Credential): String? {
         val tipeGoogle = credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL ||
             credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_SIWG_CREDENTIAL
@@ -515,6 +516,7 @@ class FirebaseAuthRepository(
         }
     }
 
+    // Label Logcat untuk file ini.
     private companion object {
         const val TAG = "FirebaseAuthRepo"
     }

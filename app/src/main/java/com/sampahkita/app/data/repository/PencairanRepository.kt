@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.Flow
 fun isiNotifPengajuan(namaNasabah: String, nominal: Long, namaBank: String): String =
     "$namaNasabah mengajukan pencairan ${formatRupiah(nominal)} di $namaBank."
 
+// Pencairan saldo: nasabah mengajukan, petugas menyetujui atau menolak.
 interface PencairanRepository {
     /** Nasabah: pengajuan pencairan miliknya, terbaru dulu, maksimal [batas] (real-time). */
     fun pengajuanSaya(nasabahId: String, batas: Int = BATAS_HALAMAN): Flow<List<Transaksi>>

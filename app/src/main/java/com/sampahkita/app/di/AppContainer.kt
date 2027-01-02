@@ -12,8 +12,6 @@ import com.google.firebase.firestore.firestore
 import com.sampahkita.app.SampahKitaApp
 import com.sampahkita.app.data.auth.AuthRepository
 import com.sampahkita.app.data.fake.FakeAuthRepository
-import com.sampahkita.app.data.koneksi.PemantauKoneksi
-import com.sampahkita.app.data.koneksi.StatusKoneksi
 import com.sampahkita.app.data.fake.FakeBankSampahRepository
 import com.sampahkita.app.data.fake.FakeKategoriRepository
 import com.sampahkita.app.data.fake.FakeNotifikasiRepository
@@ -22,6 +20,8 @@ import com.sampahkita.app.data.fake.FakeTransaksiRepository
 import com.sampahkita.app.data.fake.FakeUserRepository
 import com.sampahkita.app.data.foto.PengolahFoto
 import com.sampahkita.app.data.foto.PengolahFotoProfil
+import com.sampahkita.app.data.koneksi.PemantauKoneksi
+import com.sampahkita.app.data.koneksi.StatusKoneksi
 import com.sampahkita.app.data.lokasi.LokasiProvider
 import com.sampahkita.app.data.preferences.NotifikasiPreferences
 import com.sampahkita.app.data.preferences.ThemePreferences

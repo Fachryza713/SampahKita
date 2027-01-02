@@ -104,6 +104,7 @@ fun RekapPetugasScreen(
     }
 }
 
+// Satu nasabah di daftar rekap: donat kecil, nama, dan total sampahnya.
 @Composable
 private fun BarisNasabah(nasabah: RekapNasabah, kategori: List<KategoriSampah>, onClick: () -> Unit) {
     val rekap = nasabah.rekap
@@ -148,6 +149,7 @@ private fun BarisNasabah(nasabah: RekapNasabah, kategori: List<KategoriSampah>, 
     }
 }
 
+// Isi panel rekap satu nasabah: grafik dan rupiah per jenis.
 @Composable
 private fun DetailNasabah(nasabah: RekapNasabah, kategori: List<KategoriSampah>, periode: String, kunci: String) {
     val rekap = nasabah.rekap
@@ -176,6 +178,7 @@ private fun DetailNasabah(nasabah: RekapNasabah, kategori: List<KategoriSampah>,
     }
 }
 
+// Daftar rupiah tiap jenis sampah dan totalnya.
 @Composable
 private fun RupiahPerJenis(rekap: RekapSetoran, kategori: List<KategoriSampah>) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 8.dp)) {
@@ -195,6 +198,7 @@ private fun RupiahPerJenis(rekap: RekapSetoran, kategori: List<KategoriSampah>) 
     }
 }
 
+// Satu baris label dan rupiah.
 @Composable
 private fun BarisRupiah(label: String, rupiah: Long, tebal: Boolean = false, awalan: @Composable () -> Unit = {}) {
     val berat = if (tebal) FontWeight.Bold else null

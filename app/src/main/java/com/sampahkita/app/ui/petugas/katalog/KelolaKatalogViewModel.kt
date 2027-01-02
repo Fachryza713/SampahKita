@@ -21,6 +21,8 @@ import com.sampahkita.app.ui.common.dataOrNull
 import com.sampahkita.app.ui.common.formatHargaSatuan
 import com.sampahkita.app.ui.common.map
 import com.sampahkita.app.ui.common.toPesanIndonesia
+import java.time.LocalDate
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -36,9 +38,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import kotlin.coroutines.cancellation.CancellationException
 
+// Batas harga supaya salah ketik (kelebihan nol) tidak tersimpan.
 const val HARGA_MAKS: Long = 1_000_000
 
 /** null jika valid; selain itu pesan error. */
@@ -51,6 +52,7 @@ fun validasiHarga(teks: String, satuan: SatuanSampah = SatuanSampah.KG): String?
     }
 }
 
+// Semua yang ditampilkan halaman Kelola Katalog.
 @Immutable
 data class KelolaKatalogUiState(
     val unit: BankSampah? = null,
@@ -70,15 +72,18 @@ data class KelolaKatalogUiState(
     /** Saklar "Tutup hari ini" aktif untuk hari ini (otomatis mati esok hari). */
     val tutupHariIni: Boolean get() = unit?.tutupPada(hariIni) == true
 
+    // Harga baru jika sudah diubah, selain itu harga tersimpan.
     fun hargaTampil(k: KategoriSampah): Long = draft[k.id] ?: k.hargaPerKg
 
     /** Hanya hitung perubahan yang benar-benar berbeda dari harga tersimpan. */
     val adaPerubahan: Boolean
         get() = kategori.any { k -> draft[k.id]?.let { it != k.hargaPerKg } == true }
 
+    // Pesan error untuk harga yang sedang diketik; null jika valid.
     val errorInput: String? get() = validasiHarga(inputHarga, sedangDiedit?.satuan ?: SatuanSampah.KG)
 }
 
+// Logika Kelola Katalog: perubahan ditampung dulu sebagai draft, baru disimpan sekaligus.
 @OptIn(ExperimentalCoroutinesApi::class)
 class KelolaKatalogViewModel(
     private val authRepository: AuthRepository,
@@ -102,6 +107,7 @@ class KelolaKatalogViewModel(
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
+    // Pantau Bank Sampah milik petugas beserta harganya.
     private fun dataUnit(): Flow<Pair<BankSampah?, List<KategoriSampah>>> =
         authRepository.currentUser.map { it?.bankSampahId }.distinctUntilChanged().flatMapLatest { unitId ->
             if (unitId == null) {
@@ -114,18 +120,23 @@ class KelolaKatalogViewModel(
             }
         }
 
+    // Tombol "Coba lagi": ulangi pengambilan data dari awal.
     fun cobaLagi() = muatUlang.update { it + 1 }
 
+    // Buka dialog ubah harga.
     fun mulaiEdit(k: KategoriSampah) = lokal.update {
         it.copy(sedangDiedit = k, inputHarga = it.hargaTampil(k).toString())
     }
 
+    // Harga diketik: hanya angka, tanpa nol di depan.
     fun onInputHarga(teks: String) = lokal.update {
         it.copy(inputHarga = teks.filter(Char::isDigit).trimStart('0').take(7))
     }
 
+    // Tutup dialog tanpa mengubah harga.
     fun batalEdit() = lokal.update { it.copy(sedangDiedit = null, inputHarga = "") }
 
+    // Simpan harga baru ke draft (belum ke database).
     fun terapkanEdit() = lokal.update { s ->
         val k = s.sedangDiedit ?: return@update s
         if (s.errorInput != null) return@update s
@@ -154,6 +165,7 @@ class KelolaKatalogViewModel(
         }
     }
 
+    // Kirim semua harga yang berubah ke database; nasabah langsung melihat harga baru.
     fun simpan() {
         // Dibaca langsung dari state lokal: uiState gabungan bisa belum diperbarui saat ketukan ganda.
         if (lokal.value.isMenyimpan) return
@@ -178,6 +190,7 @@ class KelolaKatalogViewModel(
         }
     }
 
+    // Factory: cara membuat ViewModel ini dengan repository dari AppContainer (DI manual).
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {

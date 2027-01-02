@@ -3,6 +3,7 @@ package com.sampahkita.app.data.repository
 import com.sampahkita.app.data.model.KategoriSampah
 import kotlinx.coroutines.flow.Flow
 
+// Sumber data kategori sampah dan harganya.
 interface KategoriRepository {
     /**
      * Daftar kategori beserta harga hari ini di [bankSampahId] (real-time).

@@ -16,6 +16,7 @@ package com.sampahkita.app.data.remote
  * ```
  */
 object FirestorePaths {
+    // Nama koleksi; ditulis sekali di sini supaya tidak salah ketik di file lain.
     const val USERS = "users"
     const val NOTIFIKASI = "notifikasi"
     const val USERNAMES = "usernames"
@@ -26,9 +27,13 @@ object FirestorePaths {
     const val TRANSAKSI = "transaksi"
     const val FOTO_PROFIL = "fotoProfil"
 
-    fun user(uid: String) = "$USERS/$uid"
+    // Alamat kotak masuk notifikasi satu pengguna.
     fun notifikasi(uid: String) = "$USERS/$uid/$NOTIFIKASI"
+
+    // Alamat dokumen penanda bahwa sebuah username sudah dipakai.
     fun username(username: String) = "$USERNAMES/${username.lowercase()}"
+
+    // Alamat daftar harga milik satu Bank Sampah.
     fun harga(bankId: String) = "$BANK_SAMPAH/$bankId/$HARGA"
 }
 
@@ -49,9 +54,7 @@ object Field {
 
     // users
     const val USERNAME = "username"
-    const val EMAIL = "email"
     const val NO_HP = "noHp"
-    const val ROLE = "role"
     const val SALDO = "saldo"
     const val TOTAL_KG = "totalKg"
     const val TOTAL_LITER = "totalLiter"
@@ -62,49 +65,28 @@ object Field {
     const val FOTO = "foto"
 
     // users/{uid}/notifikasi
-    const val JUDUL = "judul"
-    const val ISI = "isi"
-    const val TIPE = "tipe"
-    const val REF_ID = "refId"
     const val DIBACA = "dibaca"
 
     // usernames
     const val UID = "uid"
 
     // kategori
-    const val IKON = "ikon"
     const val URUTAN = "urutan"
 
     // bankSampah (+ harga)
-    const val ALAMAT = "alamat"
-    const val LAT = "lat"
-    const val LNG = "lng"
-    const val JAM_OPERASIONAL = "jamOperasional"
-    const val JAM_PERKIRAAN = "jamPerkiraan"
     const val TUTUP_HARI_INI = "tutupHariIni"
     const val TUTUP_TANGGAL = "tutupTanggal"
-    const val KONTAK = "kontak"
-    const val PETUGAS_IDS = "petugasIds"
-    const val HARGA_PER_KG = "hargaPerKg"
-    const val UPDATED_BY = "updatedBy"
 
     // tiket
-    const val KODE = "kode"
     const val NASABAH_ID = "nasabahId"
-    const val NASABAH_NAMA = "nasabahNama"
     const val ITEMS = "items"
-    const val ESTIMASI_TOTAL = "estimasiTotal"
     const val TOTAL = "total"
-    const val EXPIRES_AT = "expiresAt"
     const val SELESAI_AT = "selesaiAt"
 
     // transaksi
     const val USER_ID = "userId"
-    const val USER_NAMA = "userNama"
     const val PETUGAS_NAMA = "petugasNama"
     const val JENIS = "jenis"
-    const val NOMINAL = "nominal"
-    const val KETERANGAN = "keterangan"
     const val TIKET_ID = "tiketId"
     const val ALASAN_TOLAK = "alasanTolak"
 }

@@ -9,14 +9,20 @@ import kotlinx.coroutines.flow.map
 /** Kondisi data satu layar. */
 @Immutable
 sealed interface UiState<out T> {
+    // Data sedang dimuat: tampilkan skeleton.
     data object Loading : UiState<Nothing>
+    // Data berhasil dimuat.
     data class Success<out T>(val data: T) : UiState<T>
+    // Berhasil dimuat tetapi kosong.
     data object Empty : UiState<Nothing>
+    // Gagal dimuat: tampilkan [pesan] dan tombol "Coba lagi".
     data class Error(val pesan: String) : UiState<Nothing>
 }
 
+// Ambil datanya jika sukses, selain itu null.
 fun <T> UiState<T>.dataOrNull(): T? = (this as? UiState.Success)?.data
 
+// Ubah isi data tanpa mengubah statusnya (loading/kosong/error tetap sama).
 inline fun <T, R> UiState<T>.map(ubah: (T) -> R): UiState<R> = when (this) {
     is UiState.Success -> UiState.Success(ubah(data))
     UiState.Loading -> UiState.Loading

@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.update
 /** Jumlah transaksi di "Aktivitas Terakhir". */
 private const val JUMLAH_AKTIVITAS = 3
 
+// Semua yang ditampilkan beranda nasabah.
 @Immutable
 data class HomeUiState(
     val user: User? = null,
@@ -56,6 +57,7 @@ data class HomeUiState(
     val tiketAktif: TiketSetor? = null,
 )
 
+// Logika beranda: menggabungkan profil, harga, Bank Sampah, transaksi, dan tiket menjadi satu state.
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(
     private val authRepository: AuthRepository,
@@ -78,6 +80,7 @@ class HomeViewModel(
         .onEach { _isRefreshing.value = false }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
+    // Pantau semua data beranda sekaligus. Harga diambil dari Bank Sampah urutan pertama (terdekat).
     private fun dataBeranda(): Flow<HomeUiState> =
         authRepository.currentUser.map { it?.id }.distinctUntilChanged().flatMapLatest { uid ->
             if (uid == null) return@flatMapLatest flowOf(HomeUiState())
@@ -116,6 +119,7 @@ class HomeViewModel(
         muatUlang.update { it + 1 }
     }
 
+    // Factory: cara membuat ViewModel ini dengan repository dari AppContainer (DI manual).
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {

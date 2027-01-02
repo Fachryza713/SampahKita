@@ -58,8 +58,10 @@ class PemuatFotoProfil(private val userRepository: UserRepository) {
             (value.asAndroidBitmap().byteCount / 1024).coerceAtLeast(1)
     }
 
+    // Kunci cache: foto baru punya versi baru, jadi foto lama tidak terpakai lagi.
     private fun kunci(uid: String, versi: Long) = "$uid-$versi"
 
+    // Foto yang sudah pernah dimuat, supaya avatar langsung tampil.
     fun dariCache(uid: String, versi: Long?): ImageBitmap? = versi?.let { cache.get(kunci(uid, it)) }
 
     /** Foto [uid] versi [versi]; null jika tidak ada, gagal dimuat, atau rusak (tampilkan inisial). */
@@ -74,12 +76,14 @@ class PemuatFotoProfil(private val userRepository: UserRepository) {
             .flowOn(Dispatchers.Default)
     }
 
+    // Byte JPEG menjadi gambar; null jika rusak.
     private fun decode(bytes: ByteArray): ImageBitmap? {
         // JPEG tanpa transparansi: RGB_565 cukup dan memakai separuh memori.
         val opsi = BitmapFactory.Options().apply { inPreferredConfig = android.graphics.Bitmap.Config.RGB_565 }
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opsi)?.asImageBitmap()
     }
 
+    // Label Logcat untuk file ini.
     private companion object {
         const val TAG = "PemuatFotoProfil"
     }
